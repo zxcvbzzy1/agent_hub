@@ -1,0 +1,38 @@
+version: "2"
+linters:
+  enable: [depguard, funlen, revive]
+  settings:
+    funlen:
+      lines: 78
+      statements: -1
+      ignore-comments: false
+    revive:
+      rules:
+        - name: file-length-limit
+          arguments: [{max: 800, skipComments: false, skipBlankLines: false}]
+    depguard:
+      rules:
+        domain:
+          files: ["**/internal/domain/**"]
+          list-mode: strict
+          allow: [$gostd, agenthub/internal/domain]
+        usecase:
+          files: ["**/internal/usecase/**", "!$test"]
+          list-mode: strict
+          allow:
+            - $gostd
+            - agenthub/internal/domain
+        transport:
+          files: ["**/internal/transport/**"]
+          deny:
+            - pkg: agenthub/internal/infra
+              desc: transport 只能通过 usecase 访问外部系统
+            - pkg: agenthub/internal/usecase
+              desc: transport 依赖自己声明的接口
+        infra:
+          files: ["**/internal/infra/**"]
+          deny:
+            - pkg: agenthub/internal/transport
+              desc: infra 不能反向依赖入口层
+            - pkg: agenthub/internal/usecase
+              desc: infra 隐式实现接口，不导入 usecase

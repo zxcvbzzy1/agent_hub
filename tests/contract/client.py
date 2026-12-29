@@ -1,0 +1,171 @@
+"""契约用例访问后端的唯一入口。新旧后端的路径若有差异，只改这个文件。"""
+from __future__ import annotations
+
+import json
+import threading
+import time
+import uuid
+from collections.abc import Callable
+from typing import Any
+
+import httpx
+
+API = "/api/im"
+WAIT = 15.0
+
+
+def wait_until(probe: Callable[[], Any], what: str, timeout: float = WAIT) -> Any:
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        value = probe()
+        if value:
+            return value
+        time.sleep(0.1)
+    raise AssertionError(f"{timeout:.0f} 秒内没有等到：{what}")
+
+
+class EventStream:
+    """在后台线程里读 SSE，按到达顺序保存 (id, event, data)。"""
+
+    def __init__(self, base_url: str, path: str, headers: dict, params: dict | None = None):
+        self.frames: list[tuple[str, str, dict]] = []
+        self.status = 0
+        self.content_type = ""
+        self._opened = threading.Event()
+        self._client = httpx.Client(base_url=base_url, trust_env=False, timeout=httpx.Timeout(10, read=60))
+        self._args = (path, headers, params)
+        self._thread = threading.Thread(target=self._read, daemon=True)
+
+    def __enter__(self) -> "EventStream":
+        self._thread.start()
+        assert self._opened.wait(10), "SSE 没有返回响应头"
+        return self
+
+    def __exit__(self, *_):
+        self._client.close()
+
+    def _read(self):
+        path, headers, params = self._args
+        try:
+            with self._client.stream("GET", path, headers=headers, params=params) as response:
+                self.status = response.status_code
+                self.content_type = response.headers.get("content-type", "")
+                self._opened.set()
+                self._parse(response.iter_lines())
+        except (httpx.HTTPError, RuntimeError):
+            pass  # 用例结束时会主动关闭连接
+        finally:
+            self._opened.set()
+
+    def _parse(self, lines):
+        frame: dict[str, str] = {}
+        for line in lines:
+            if line:
+                key, _, value = line.partition(":")
+                frame[key] = value.removeprefix(" ")
+            elif frame.get("data"):
+                self.frames.append((frame.get("id", ""), frame.get("event", ""), json.loads(frame["data"])))
+                frame = {}
+            else:
+                frame = {}
+
+    def names(self) -> list[str]:
+        return [name for _, name, _ in list(self.frames)]
+
+    def wait(self, name: str, match: Callable[[dict], bool] = lambda _: True, timeout: float = WAIT):
+        return wait_until(lambda: next((f for f in list(self.frames) if f[1] == name and match(f[2])), None),
+                          f"SSE 事件 {name}", timeout)
+
+
+class User:
+    """一个已注册用户，以及这个用户能做的操作。"""
+
+    def __init__(self, base_url: str):
+        self.base_url = base_url
+        self.http = httpx.Client(base_url=base_url, trust_env=False, timeout=30)
+        self.name = "contract_" + uuid.uuid4().hex[:12]
+        self.password = "Contract-" + uuid.uuid4().hex[:8]
+        body = {"username": self.name, "email": f"{self.name}@example.com", "password": self.password}
+        item = self.ok(self.http.post(f"{API}/auth/register", json=body))["item"]
+        self.id, self.token = item["user"]["user_id"], item["token"]
+        self.http.cookies.clear()  # 用例只用 Bearer，避免 Cookie 掩盖鉴权问题
+        self.http.headers["Authorization"] = f"Bearer {self.token}"
+
+    @staticmethod
+    def ok(response: httpx.Response) -> dict:
+        assert response.is_success, f"{response.request.method} {response.request.url.path} -> {response.status_code} {response.text}"
+        return response.json()
+
+    def create_agent(self, *tools: str) -> str:
+        body = {"name": "契约智能体", "role_prompt": "契约测试", "tool_names": list(tools)}
+        return self.ok(self.http.post(f"{API}/agents", json=body))["item"]["agent_id"]
+
+    def create_conversation(self, agent_id: str, title: str = "契约会话") -> str:
+        response = self.http.post(f"{API}/agents/{agent_id}/conversations", json={"title": title})
+        return self.ok(response)["item"]["conversation_id"]
+
+    def post_message(self, conversation_id: str, text: str, file_ids=(), **fields) -> httpx.Response:
+        parts = [{"type": "text", "text": text}] + [{"type": "file", "file_id": fid} for fid in file_ids]
+        return self.http.post(f"{API}/conversations/{conversation_id}/messages", json={"content_parts": parts, **fields})
+
+    def send(self, conversation_id: str, text: str, file_ids=(), **fields) -> dict:
+        return self.ok(self.post_message(conversation_id, text, file_ids, **fields))["item"]
+
+    def start_reply(self, conversation_id: str, message_id: str) -> httpx.Response:
+        return self.http.post(f"{API}/conversations/{conversation_id}/reply", json={"message_id": message_id})
+
+    def ask(self, conversation_id: str, text: str, file_ids=(), **fields) -> tuple[dict, str]:
+        """发送消息并启动执行，返回 (消息, run_id)。"""
+        message = self.send(conversation_id, text, file_ids, **fields)
+        return message, self.ok(self.start_reply(conversation_id, message["message_id"]))["item"]["run_id"]
+
+    def messages(self, conversation_id: str, **params) -> dict:
+        return self.ok(self.http.get(f"{API}/conversations/{conversation_id}/messages", params=params))
+
+    def message(self, conversation_id: str, message_id: str) -> dict:
+        return next(m for m in self.messages(conversation_id)["items"] if m["message_id"] == message_id)
+
+    def wait_status(self, conversation_id: str, message_id: str, status: str, timeout: float = WAIT) -> dict:
+        def probe():
+            message = self.message(conversation_id, message_id)
+            return message if message["status"] == status else None
+        return wait_until(probe, f"消息状态 {status}", timeout)
+
+    def answer_of(self, conversation_id: str, run_id: str) -> str:
+        """等待一次执行的最终回复，返回文本。"""
+        def probe():
+            return next((m for m in self.messages(conversation_id)["items"]
+                         if m["sender_type"] == "agent" and m["run_id"] == run_id and m["status"] == "finished"), None)
+        parts = wait_until(probe, "智能体回复")["content_parts"]
+        return "".join(part.get("text", "") for part in parts if part["type"] == "text")
+
+    def events(self, conversation_id: str, last_id: str = "") -> EventStream:
+        headers = {"Authorization": f"Bearer {self.token}"}
+        if last_id:
+            headers["Last-Event-ID"] = last_id
+        return EventStream(self.base_url, f"{API}/conversations/{conversation_id}/events", headers)
+
+    def run_events(self, run_id: str) -> list[dict]:
+        return self.ok(self.http.get(f"{API}/runs/{run_id}/events"))["items"]
+
+    def cancel_run(self, run_id: str) -> httpx.Response:
+        return self.http.post(f"{API}/runs/{run_id}/cancel")
+
+    def questions(self, run_id: str) -> list[dict]:
+        return self.ok(self.http.get(f"{API}/runs/{run_id}/confirmations"))["items"]
+
+    def wait_question(self, run_id: str) -> dict:
+        return wait_until(lambda: self.questions(run_id), "待回答的问题")[0]
+
+    def answer(self, question: dict, answers: list[dict], file_ids=()) -> httpx.Response:
+        path = f"{API}/runs/{question['run_id']}/confirmations/{question['confirmation_id']}/answer"
+        return self.http.post(path, json={"answers": answers, "file_ids": list(file_ids)})
+
+    def upload(self, name: str, content: bytes, mime: str = "text/plain") -> dict:
+        return self.ok(self.http.post(f"{API}/files/upload", files={"file": (name, content, mime)}))["item"]
+
+    def download(self, file_id: str) -> httpx.Response:
+        return self.http.get(f"{API}/files/{file_id}/download")
+
+    def delete_file(self, file_id: str) -> httpx.Response:
+        return self.http.delete(f"{API}/files/{file_id}")
