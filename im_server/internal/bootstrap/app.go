@@ -13,11 +13,12 @@ import (
 	"golang.org/x/sync/errgroup"
 
 	"agenthub/internal/config"
+	"agenthub/internal/infra/agentflow"
+	"agenthub/internal/infra/localfs"
 	"agenthub/internal/infra/mongostore"
 	"agenthub/internal/infra/redisstore"
-	"agenthub/internal/infra/security"
 	"agenthub/internal/transport/httpapi"
-	"agenthub/internal/usecase/auth"
+	"agenthub/internal/transport/worker"
 )
 
 const (
@@ -34,6 +35,7 @@ type closer interface {
 // App 是装配好的服务。
 type App struct {
 	server  *http.Server
+	worker  *worker.Worker
 	logger  *slog.Logger
 	closers []closer
 }
@@ -48,39 +50,55 @@ func New(ctx context.Context, cfg config.Config, logger *slog.Logger) (_ *App, e
 			err = errors.Join(err, app.close(context.WithoutCancel(ctx)))
 		}
 	}()
-
-	mongo, err := mongostore.Connect(ctx, cfg.Mongo.URL, cfg.Mongo.Database)
+	res, err := app.open(ctx, cfg)
 	if err != nil {
 		return nil, err
 	}
-	app.closers = append(app.closers, mongo)
-	if err := mongo.EnsureIndexes(ctx); err != nil {
-		return nil, err
-	}
-	redis, err := redisstore.Connect(ctx, cfg.Redis.URL, cfg.Redis.KeyPrefix)
+	built, deps, err := build(cfg, res, logger)
 	if err != nil {
 		return nil, err
 	}
-	app.closers = append(app.closers, redis)
-
-	authService, err := auth.New(auth.Deps{
-		Users: mongostore.NewUsers(mongo), Sessions: mongostore.NewSessions(mongo),
-		Hasher: security.Argon2id{}, Tokens: security.Tokens{}, IDs: security.UUIDs{},
-		Now: time.Now, TTL: cfg.Auth.SessionTTL,
-	})
-	if err != nil {
-		return nil, fmt.Errorf("build auth service: %w", err)
-	}
-	router := httpapi.NewRouter(httpapi.Deps{
-		Auth: authService, Logger: logger, AllowedOrigins: cfg.HTTP.AllowedOrigins,
-		Checks: map[string]httpapi.Pinger{"mongo": mongo, "redis": redis},
-	})
+	app.worker = built.worker
+	closing := make(chan struct{})
+	deps.AllowedOrigins, deps.Closing = cfg.HTTP.AllowedOrigins, closing
 	// 不设置 WriteTimeout：SSE 连接会保持很久。
 	app.server = &http.Server{
-		Addr: cfg.HTTP.Listen, Handler: router,
+		Addr: cfg.HTTP.Listen, Handler: httpapi.NewRouter(deps),
 		ReadHeaderTimeout: readHeaderTimeout, IdleTimeout: idleTimeout,
 	}
+	app.server.RegisterOnShutdown(func() { close(closing) })
 	return app, nil
+}
+
+// open 打开全部外部连接，并登记关闭顺序。
+func (a *App) open(ctx context.Context, cfg config.Config) (resources, error) {
+	var res resources
+	var err error
+	if res.mongo, err = mongostore.Connect(ctx, cfg.Mongo.URL, cfg.Mongo.Database); err != nil {
+		return res, err
+	}
+	a.closers = append(a.closers, res.mongo)
+	if err := res.mongo.EnsureIndexes(ctx); err != nil {
+		return res, err
+	}
+	if res.redis, err = redisstore.Connect(ctx, cfg.Redis.URL, cfg.Redis.KeyPrefix); err != nil {
+		return res, err
+	}
+	a.closers = append(a.closers, res.redis)
+	flow := agentflow.Options{Address: cfg.AgentFlow.Address, Token: cfg.AgentFlow.Token, CAFile: cfg.AgentFlow.TLSCA}
+	if res.flow, err = agentflow.Dial(flow); err != nil {
+		return res, err
+	}
+	a.closers = append(a.closers, res.flow)
+	if res.files, err = localfs.Open(cfg.Storage.Root, "files"); err != nil {
+		return res, err
+	}
+	a.closers = append(a.closers, res.files)
+	if res.artifacts, err = localfs.Open(cfg.Storage.Root, "artifacts"); err != nil {
+		return res, err
+	}
+	a.closers = append(a.closers, res.artifacts)
+	return res, nil
 }
 
 // Run 启动服务，直到 ctx 取消或监听失败，然后等待请求结束并关闭连接。
@@ -97,13 +115,21 @@ func (a *App) Run(ctx context.Context) error {
 		}
 		return nil
 	})
+	group.Go(func() error { return a.worker.Run(groupCtx) })
 	group.Go(func() error {
 		<-groupCtx.Done()
 		stopCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), shutdownTimeout)
 		defer cancel()
-		return errors.Join(a.server.Shutdown(stopCtx), a.close(stopCtx))
+		if err := a.server.Shutdown(stopCtx); err != nil {
+			return fmt.Errorf("stop http server: %w", err)
+		}
+		return nil
 	})
-	return group.Wait()
+	err = group.Wait()
+	// 请求和后台任务都退出以后才关闭连接。
+	closeCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), shutdownTimeout)
+	defer cancel()
+	return errors.Join(err, a.close(closeCtx))
 }
 
 func (a *App) close(ctx context.Context) error {

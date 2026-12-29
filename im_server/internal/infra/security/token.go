@@ -30,8 +30,8 @@ func (Tokens) Digest(token string) string {
 	return hex.EncodeToString(sum[:])
 }
 
-// UUIDs 生成随机 UUID。
+// UUIDs 生成按时间递增的 UUID（第 7 版），同一时刻的数据也能按编号排序。
 type UUIDs struct{}
 
 // NewID 返回一个新的 UUID。
-func (UUIDs) NewID() string { return uuid.NewString() }
+func (UUIDs) NewID() string { return uuid.Must(uuid.NewV7()).String() }

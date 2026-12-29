@@ -2,6 +2,7 @@ package config
 
 import (
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -27,6 +28,16 @@ func TestParseValid(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, 7*24*time.Hour, cfg.Auth.SessionTTL)
 	assert.Equal(t, "im_test", cfg.Mongo.Database)
+}
+
+func TestLoadResolvesPathsFromTheConfigFile(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "im_server.yaml")
+	require.NoError(t, os.WriteFile(path, []byte(valid), 0o600))
+	cfg, err := Load(path)
+	require.NoError(t, err)
+	assert.Equal(t, filepath.Join(dir, "data"), cfg.Storage.Root)
+	assert.Empty(t, cfg.AgentFlow.TLSCA)
 }
 
 func TestParseRejects(t *testing.T) {

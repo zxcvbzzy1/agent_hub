@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -31,10 +32,11 @@ type HTTP struct {
 	AllowedOrigins []string `yaml:"allowed_origins"`
 }
 
-// AgentFlow 是 Python 服务的 gRPC 地址和令牌。
+// AgentFlow 是 Python 服务的 gRPC 地址和令牌。TLSCA 是签发对方证书的 CA，不在同一台机器时必填。
 type AgentFlow struct {
 	Address string `yaml:"address"`
 	Token   string `yaml:"token"`
+	TLSCA   string `yaml:"tls_ca"`
 }
 
 // Mongo 是聊天业务的数据库。
@@ -70,7 +72,21 @@ func Load(path string) (Config, error) {
 	if err != nil {
 		return Config{}, fmt.Errorf("config %s: %w", path, err)
 	}
+	base, err := filepath.Abs(filepath.Dir(path))
+	if err != nil {
+		return Config{}, fmt.Errorf("config directory: %w", err)
+	}
+	cfg.locate(base)
 	return cfg, nil
+}
+
+// locate 让相对路径以配置文件所在目录为准，与启动时的当前目录无关。
+func (c *Config) locate(base string) {
+	for _, path := range []*string{&c.Storage.Root, &c.AgentFlow.TLSCA} {
+		if *path != "" && !filepath.IsAbs(*path) {
+			*path = filepath.Join(base, *path)
+		}
+	}
 }
 
 func parse(r io.Reader) (Config, error) {

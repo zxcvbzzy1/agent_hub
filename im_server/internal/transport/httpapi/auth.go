@@ -1,7 +1,6 @@
 package httpapi
 
 import (
-	"net/http"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -79,8 +78,6 @@ func (h authHandler) logout(c *gin.Context) {
 	c.Header("Cache-Control", "no-store")
 	item(c, gin.H{"logged_out": true})
 }
-
-func item(c *gin.Context, value any) { c.JSON(http.StatusOK, gin.H{"item": value}) }
 
 func toUserResponse(u identity.User) userResponse {
 	return userResponse{

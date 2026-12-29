@@ -8,12 +8,20 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	"agenthub/internal/domain/fault"
 	"agenthub/internal/domain/identity"
 )
 
 // abort 返回与旧接口相同的错误格式。
 func abort(c *gin.Context, status int, detail string) {
 	c.AbortWithStatusJSON(status, gin.H{"detail": detail})
+}
+
+var faultStatus = map[fault.Kind]int{
+	fault.KindInvalid: http.StatusBadRequest, fault.KindNotFound: http.StatusNotFound,
+	fault.KindConflict: http.StatusConflict, fault.KindGone: http.StatusGone,
+	fault.KindTooLarge: http.StatusRequestEntityTooLarge, fault.KindUnavailable: http.StatusServiceUnavailable,
+	fault.KindTimeout: http.StatusGatewayTimeout,
 }
 
 type errorWriter struct{ logger *slog.Logger }
@@ -33,8 +41,14 @@ func (w errorWriter) write(c *gin.Context, err error) {
 	case errors.Is(err, identity.ErrSessionInvalid):
 		c.Header("WWW-Authenticate", "Bearer")
 		abort(c, http.StatusUnauthorized, identity.ErrSessionInvalid.Error())
-	case errors.Is(err, context.Canceled):
-		c.Abort()
+	case c.Request.Context().Err() != nil && errors.Is(err, context.Canceled):
+		c.Abort() // 客户端已经断开，不需要响应
+	case faultStatus[fault.KindOf(err)] != 0:
+		status := faultStatus[fault.KindOf(err)]
+		if status >= http.StatusInternalServerError {
+			w.logger.WarnContext(c.Request.Context(), "dependency failed", "path", c.FullPath(), "error", err)
+		}
+		abort(c, status, fault.MessageOf(err))
 	default:
 		w.logger.ErrorContext(c.Request.Context(), "request failed", "path", c.FullPath(), "error", err)
 		abort(c, http.StatusInternalServerError, "服务器内部错误")

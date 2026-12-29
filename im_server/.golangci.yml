@@ -13,7 +13,7 @@ linters:
     depguard:
       rules:
         domain:
-          files: ["**/internal/domain/**"]
+          files: ["**/internal/domain/**", "!$test"]
           list-mode: strict
           allow: [$gostd, agenthub/internal/domain]
         usecase:

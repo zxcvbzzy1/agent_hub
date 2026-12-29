@@ -19,6 +19,9 @@ import (
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
+	"google.golang.org/grpc"
+	"google.golang.org/grpc/health"
+	healthpb "google.golang.org/grpc/health/grpc_health_v1"
 
 	"agenthub/internal/config"
 )
@@ -38,8 +41,21 @@ func testConfig(t *testing.T) config.Config {
 		Env: "dev", HTTP: config.HTTP{Listen: address},
 		Mongo: config.Mongo{URL: mongoURL, Database: fmt.Sprintf("im_server_test_%d", time.Now().UnixNano())},
 		Redis: config.Redis{URL: redisURL, KeyPrefix: "agenthub-dev:im"},
-		Auth:  config.Auth{SessionTTL: time.Hour},
+		Auth:  config.Auth{SessionTTL: time.Hour}, Storage: config.Storage{Root: t.TempDir()},
+		AgentFlow: config.AgentFlow{Address: startAgentFlow(t), Token: "test"},
 	}
+}
+
+// startAgentFlow 启动一个只有健康检查的 gRPC 服务。
+func startAgentFlow(t *testing.T) string {
+	t.Helper()
+	listener, err := (&net.ListenConfig{}).Listen(t.Context(), "tcp", "127.0.0.1:0")
+	require.NoError(t, err)
+	server := grpc.NewServer()
+	healthpb.RegisterHealthServer(server, health.NewServer())
+	go func() { _ = server.Serve(listener) }()
+	t.Cleanup(server.Stop)
+	return listener.Addr().String()
 }
 
 func startApp(t *testing.T, cfg config.Config) *mongo.Database {

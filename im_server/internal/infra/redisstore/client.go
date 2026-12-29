@@ -8,6 +8,8 @@ import (
 	"github.com/redis/go-redis/v9"
 )
 
+const poolSize = 500
+
 // Client 持有 Redis 连接和键前缀。
 type Client struct {
 	rdb    *redis.Client
@@ -20,6 +22,8 @@ func Connect(ctx context.Context, url, prefix string) (*Client, error) {
 	if err != nil {
 		return nil, fmt.Errorf("parse redis url: invalid format")
 	}
+	// 每个打开的页面占用一个连接等待新事件。
+	opts.PoolSize = poolSize
 	c := &Client{rdb: redis.NewClient(opts), prefix: prefix}
 	if err := c.Ping(ctx); err != nil {
 		_ = c.rdb.Close()
