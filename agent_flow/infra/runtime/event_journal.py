@@ -135,10 +135,9 @@ return 1
 class EventJournal:
     group = 'archive-v1'
 
-    def __init__(self, runtime, *, ttl=172800):
+    def __init__(self, runtime, store, *, ttl=172800):
         self.runtime, self.redis, self.ttl = runtime, runtime.redis, ttl
-        self.store = None
-        self.namespace = 'service'
+        self.store, self.namespace = store, store.event_namespace
         self.aof_enabled = None
         self.task = None
         self._start_lock = asyncio.Lock()
@@ -147,15 +146,6 @@ class EventJournal:
         self.batch_size = 500
         self.claim_idle_ms = 30000
         self.claim_cursor = '0-0'
-
-    def bind(self, store):
-        namespace = getattr(store, 'event_namespace', 'service')
-        if self.store is not None and namespace != self.namespace:
-            raise ValueError('A runtime cannot archive events into multiple databases')
-        if self.store is None and hasattr(store, 'ensure_index'):
-            for collection in ('events', 'im_events'):
-                store.ensure_index(collection, [('event_id', 1)], unique=True)
-        self.store, self.namespace = store, namespace
 
     def key(self, suffix):
         return self.runtime.key(f'events:v3:{self.namespace}:{suffix}')
@@ -174,11 +164,16 @@ class EventJournal:
 
     async def start(self):
         async with self._start_lock:
-            if self.task or self.store is None:
+            if self.task:
                 return
+            await asyncio.to_thread(self._ensure_indexes)
             await self.ensure_group()
             self.stop.clear()
             self.task = asyncio.create_task(self._work(), name='event-archive')
+
+    def _ensure_indexes(self):
+        self.store.ensure_index('events', [('event_id', 1)], unique=True)
+        self.store.ensure_index('events', [('run_id', 1), ('created_at', 1), ('event_id', 1)])
 
     async def ensure_group(self):
         try:
@@ -225,10 +220,8 @@ class EventJournal:
         return await self._append(category, scope, event)
 
     async def _append(self, category, scope, event, *, durable=False):
-        if durable and self.store is None:
-            raise RuntimeError('Event archive store is not bound')
         keys = self.keys(category, scope)
-        collection = ('im_events' if category == 'scope' else 'events') if durable else ''
+        collection = 'events' if durable else ''
         cursor = await self.redis.eval(_APPEND, 8, *keys, self.queue,
             self.key(f'{category}:{scope}:dedup'), self.key(f'{category}:scopes'), event['event_id'], encode(event), uuid.uuid4().hex,
             self.runtime.retention, self.runtime.maxlen,
@@ -315,7 +308,7 @@ class EventJournal:
 
     @staticmethod
     def query(category, scope):
-        return ('im_events', {'scope_id': scope, 'version': 2}) if category == 'scope' else ('events', {'run_id': scope})
+        return 'events', {'run_id': scope}
 
     async def events(self, category, scope, *, user_id='service'):
         events, _, _ = await self.snapshot(category, scope, lambda: self.history(category, scope), user_id=user_id)
@@ -325,7 +318,7 @@ class EventJournal:
         """Tombstones survive cache expiry and prevent delayed archive resurrection."""
         keys = self.keys(category, scope)
         async with self.lock('archive'), self.lock(f'flow:{category}:{scope}'):
-            events = await self.events(category, scope) if self.store else []
+            events = await self.events(category, scope)
             live = await self.redis.xrange(keys[0])
             events = {e['event_id']: e for e in [*events, *(json.loads(f['event']) for _, f in live)]}
             ids = [eid for eid, event in events.items() if predicate is None or predicate(event)]
@@ -339,9 +332,8 @@ class EventJournal:
             removed = [rid for rid, fields in live if json.loads(fields['event'])['event_id'] in ids]
             if removed:
                 await self.redis.xdel(keys[0], *removed)
-            if self.store:
-                await asyncio.to_thread(self.store.delete_many, collection,
-                                        query if predicate is None else {'event_id': {'$in': ids}})
+            await asyncio.to_thread(self.store.delete_many, collection,
+                                    query if predicate is None else {'event_id': {'$in': ids}})
             return len(ids)
 
     async def flush_once(self):

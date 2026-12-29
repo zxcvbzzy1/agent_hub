@@ -1,3 +1,4 @@
+"""计划相关的上下文来源。"""
 from __future__ import annotations
 
 from domain.context.providers import ContextProvider
@@ -14,12 +15,8 @@ class AvailableExecutorsProvider(ContextProvider):
 
         parts = ["## 可用执行者"]
         for executor_id, executor in executors.items():
-            if isinstance(executor, dict):
-                name = executor.get("name") or executor_id
-                description = executor.get("description") or ""
-            else:
-                name = getattr(executor, "name", executor_id)
-                description = getattr(executor, "description", "")
+            name = executor.get("name") or executor_id
+            description = executor.get("description") or ""
 
             line = f"- executor_id: {executor_id}; name: {name}"
             if description:
@@ -40,25 +37,9 @@ class ExecutorStatusProvider(ContextProvider):
 
         parts = ["## 执行者状态"]
         for executor_id, executor in executors.items():
-            if isinstance(executor, dict):
-                name = executor.get("name", executor_id)
-                is_finished = executor.get("is_finished", False)
-                recent_result = (
-                    executor.get("final")
-                    or executor.get("finish_reason")
-                    or executor.get("last_result")
-                    or ""
-                )
-            else:
-                name = getattr(executor, "name", executor_id)
-                executor_state = getattr(executor, "states", {})
-                is_finished = executor_state.get("is_finished", False)
-                recent_result = (
-                    executor_state.get("final")
-                    or executor_state.get("finish_reason")
-                    or ""
-                )
-
+            name = executor.get("name", executor_id)
+            is_finished = executor.get("is_finished", False)
+            recent_result = executor.get("final") or executor.get("finish_reason") or ""
             status = "finished" if is_finished else "available"
             line = f"- executor_id: {executor_id}; name: {name}; status: {status}"
             if recent_result:
@@ -120,16 +101,8 @@ class PlanStepPromptProvider(ContextProvider):
         if not step:
             return []
 
-        if isinstance(step, dict):
-            step_id = step.get("step_id", "")
-            title = step.get("title", "")
-            instruction = step.get("instruction", "")
-            depends_on = step.get("depends_on", [])
-        else:
-            step_id = getattr(step, "step_id", "")
-            title = getattr(step, "title", "")
-            instruction = getattr(step, "instruction", "")
-            depends_on = getattr(step, "depends_on", [])
+        step_id, title = step.get("step_id", ""), step.get("title", "")
+        instruction, depends_on = step.get("instruction", ""), step.get("depends_on", [])
 
         dependency_observations = []
         for plan_step in state.get("plan", {}).get("steps", []):
@@ -142,8 +115,6 @@ class PlanStepPromptProvider(ContextProvider):
 
         return [
             "\n".join([
-                # f"原始用户需求：\n{state.get('prompt', '')}",
-                # "",
                 "你是一个严格执行当前计划步骤的agent，请根据以下信息完成当前步骤：",
                 "当前计划步骤：",
                 f"- step_id: {step_id}",
@@ -154,6 +125,25 @@ class PlanStepPromptProvider(ContextProvider):
                 "依赖步骤观察结果：",
                 "\n".join(dependency_observations) if dependency_observations else "无",
                 "",
-                "请严格只完成当前步骤，并在完成时输出 is_finished=true。",
+                "请严格只完成当前步骤，完成后直接给出这一步的结果。",
             ])
         ]
+
+
+class DelegatesProvider(ContextProvider):
+    """主智能体可以请来协助的智能体。没有可选对象时不输出。"""
+    name = "delegates"
+
+    def get(self, state: dict) -> list[str]:
+        delegates = state.get("delegates") or []
+        if not delegates:
+            return []
+        parts = ["## 可以请来协助的智能体"]
+        for item in delegates:
+            line = f"- agent_id: {item['agent_id']}; name: {item['name']}"
+            if item.get("description"):
+                line += f"; description: {item['description']}"
+            if item.get("required"):
+                line += "; 用户点名，必须请它参与"
+            parts.append(line)
+        return ["\n".join(parts)]

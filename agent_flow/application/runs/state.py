@@ -1,0 +1,90 @@
+"""运行状态以数据库为准；Redis 只缓存快照并控制执行。"""
+from __future__ import annotations
+
+import asyncio
+import logging
+import time
+from typing import Any
+
+from application.events.stream import ACTIVE_STATUSES
+from application.memory.coordinator import RunMemoryCoordinator
+from application.ports.repositories import RunRepository
+from application.ports.runtime import ExecutionControl, RunCache, RuntimeUnavailable
+from domain.errors import StateConflict
+from domain.execution import ExecutionRevoked, current_execution_guard, ensure_execution_active
+
+log = logging.getLogger(__name__)
+FINAL_STATUSES = frozenset({"finished", "failed", "cancelled"})
+
+
+class RunStates:
+    def __init__(self, runs: RunRepository, control: ExecutionControl, cache: RunCache,
+                 memory: RunMemoryCoordinator):
+        self._runs, self._control, self._cache, self._memory = runs, control, cache, memory
+
+    async def load(self, run_id: str) -> dict[str, Any] | None:
+        """直接读数据库。执行决定不能依赖缓存。"""
+        return await asyncio.to_thread(self._runs.get, run_id)
+
+    async def view(self, run_id: str) -> dict[str, Any] | None:
+        """给界面看的状态，附带取消请求和执行进程的健康情况。"""
+        record = await self._cache.get(run_id, lambda: self._runs.get(run_id))
+        if not record or record["status"] not in ACTIVE_STATUSES:
+            return {**record, "cancel_requested": False} if record else None
+        try:
+            control = await self._control.observe(run_id) or {}
+        except RuntimeUnavailable:
+            return {**record, "cancel_requested": False,
+                    "execution_health": {"status": "unavailable", "observed_at": time.time()}}
+        health = control.get("execution_health", {"status": "healthy", "failed_probes": 0})
+        return {**record, "cancel_requested": bool(control.get("cancel_requested")),
+                "execution_health": {**health, "observed_at": time.time()}}
+
+    async def create(self, record: dict[str, Any]) -> tuple[dict[str, Any], bool]:
+        result = await asyncio.to_thread(self._runs.create, record)
+        await self._cache.invalidate(record["run_id"])
+        return result
+
+    async def update(self, run_id: str, changes: dict[str, Any]) -> dict[str, Any]:
+        """结束状态不可覆盖，延迟到达的旧执行方也不能再修改。"""
+        guard = current_execution_guard.get()
+        if guard is not None and not guard.finalizing:
+            await ensure_execution_active()
+        item = await asyncio.to_thread(self._runs.update_active, run_id, changes)
+        if item is None:
+            if await self.load(run_id) is not None:
+                raise ExecutionRevoked(f"Run 已结束: {run_id}")
+            raise KeyError(f"Run 不存在: {run_id}")
+        if changes.get("status") in FINAL_STATUSES and guard is not None and guard.run_id == run_id:
+            guard.commit_terminal()
+        await self._cache.invalidate(run_id)
+        return item
+
+    async def finish(self, run_id: str) -> None:
+        """最终消息和事件都写完后才释放控制，删除操作据此等待执行方。"""
+        record = await self.load(run_id)
+        if not record or record["status"] not in FINAL_STATUSES:
+            return
+        await self._memory.archive(record)
+        await self._cache.invalidate(run_id)
+        await self._control.release(run_id, record["status"])
+
+    async def delete(self, run_id: str, delete_events) -> dict[str, int]:
+        await self._wait_released(run_id)
+        await self._memory.forget_run(run_id)
+        events = await delete_events(run_id)
+        removed = await asyncio.to_thread(self._runs.delete, run_id)
+        await self._control.delete_runtime(run_id)
+        return {"events": events, "runs": removed}
+
+    async def _wait_released(self, run_id: str) -> None:
+        control = await self._control.get_state(run_id)
+        if not control or control.get("status") not in ACTIVE_STATUSES or not control.get("owner_worker"):
+            return
+        await self._control.request_cancel(run_id)
+        for _ in range(50):
+            await asyncio.sleep(0.1)
+            control = await self._control.get_state(run_id)
+            if not control or control.get("status") not in ACTIVE_STATUSES:
+                return
+        raise StateConflict("执行仍在停止中，请稍后重试删除")

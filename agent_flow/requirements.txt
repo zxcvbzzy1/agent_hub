@@ -1,0 +1,16 @@
+# agent_flow 单独的依赖，需要 Python 3.11 以上。
+bashlex==0.18
+grpcio==1.86.1
+grpcio-health-checking==1.86.1
+httpx>=0.28,<1
+json_repair==0.60.0
+langfuse==5.3.0
+openai==3.76.1
+openai-agents==0.30.0
+openinference-instrumentation-openai-agents==2.9.4
+pillow>=12,<13
+pydantic>=2.12,<3
+pymongo>=4.17,<5
+PyYAML>=6,<7
+redis>=5.0,<9
+typesafe-sdk==0.7.1

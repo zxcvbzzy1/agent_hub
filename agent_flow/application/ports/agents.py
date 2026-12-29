@@ -1,0 +1,122 @@
+"""运行智能体所需的外部能力。"""
+from __future__ import annotations
+
+from collections.abc import Awaitable, Callable, Sequence
+from contextlib import AbstractAsyncContextManager, AbstractContextManager
+from dataclasses import dataclass
+from typing import Any, Protocol
+
+from domain.agent.agent import Agent
+from domain.agent.images import ImageReference
+from domain.tool import ReviewDecision, Tool, ToolContext, ToolResult
+
+ToolHandler = Callable[[ToolContext, dict[str, Any]], Awaitable[Any]]
+ToolReview = Callable[[Agent, dict[str, Any]], ReviewDecision]
+
+
+@dataclass(frozen=True)
+class ToolBinding:
+    """工具说明、执行函数和执行前的审核规则。"""
+
+    tool: Tool
+    handler: ToolHandler
+    review: ToolReview | None = None
+
+
+class ToolCalls(Protocol):
+    """工具适配器：权限、审批、执行、事件和记录都在里面，两种工具调用方式共用。"""
+
+    def available(self, agent: Agent) -> list[Tool]: ...
+
+    async def invoke(self, agent: Agent, name: str, arguments: dict[str, Any], *,
+                     think: str = "", reasoning: str = "", call_id: str = "") -> ToolResult: ...
+
+
+class ModelCall(Protocol):
+    """一次模型调用的上报。"""
+
+    id: str
+
+    def report(self, item: dict[str, Any]) -> None: ...
+
+    async def delta(self, text: str) -> None: ...
+
+    async def complete(self, content: str) -> None: ...
+
+
+class ModelLimits(Protocol):
+    model: str
+    max_tokens: int
+    context_window: int
+
+
+class ModelCalls(Protocol):
+    """把模型调用的过程写成运行事件，并检查输入是否超过上下文容量。"""
+
+    def call(self, agent: Agent, role: str, limits: ModelLimits, messages: list[dict[str, Any]],
+             tools: Sequence[Tool] = (), *, measured: bool = True) -> AbstractAsyncContextManager[ModelCall]: ...
+
+    def over_capacity(self, agent: Agent, role: str, limits: ModelLimits, messages: list[dict[str, Any]],
+                      tools: Sequence[Tool] = ()) -> bool: ...
+
+    async def confirm_retry(self, agent: Agent) -> None:
+        """输入超过容量时询问用户；用户不重试则取消任务。"""
+        ...
+
+    async def publish(self, agent: Agent, name: str, payload: dict[str, Any]) -> None: ...
+
+
+class TextModel(ModelLimits, Protocol):
+    """普通文本补全，用于摘要、总结和创建助手，不带工具。"""
+
+    async def chat(self, messages: list[dict[str, Any]], *, max_tokens: int | None = None) -> str: ...
+
+    def ready(self) -> bool: ...
+
+
+class AgentTextModel(Protocol):
+    """替某个智能体做一次不带工具的补全，过程写成运行事件。"""
+
+    def limits(self, agent: Agent) -> ModelLimits: ...
+
+    async def complete(self, agent: Agent, messages: list[dict[str, Any]], *, role: str,
+                       max_tokens: int | None = None) -> str: ...
+
+
+class AgentRunner(Protocol):
+    """推理循环。原生工具调用和 JSON 方式各有一个实现。"""
+
+    async def run(self, agent: Agent) -> None:
+        """agent.begin 已经调用过；结束时由实现调用 agent.finish。"""
+        ...
+
+    async def generate_plan(self, planner: Agent, state: dict[str, Any], executor_ids: list[str]) -> list[dict]: ...
+
+    async def replan(self, planner: Agent, state: dict[str, Any]) -> dict[str, Any]: ...
+
+
+class ImageRuntime(Protocol):
+    """在一次任务内读取、校验并缓存图片。"""
+
+    def scope(self) -> AbstractAsyncContextManager[Any]: ...
+
+    async def load(self, images: list[ImageReference], work_path: str) -> list[str]: ...
+
+
+class Span(Protocol):
+    def finish(self, output: Any = None, *, success: bool = True, usage: dict[str, int] | None = None) -> None: ...
+
+
+class Observer(Protocol):
+    """运行监控。没有配置时什么也不做，出错也不影响运行。"""
+
+    def run(self, record: dict[str, Any]) -> AbstractContextManager[Span]: ...
+
+    def agent(self, agent: Agent, phase: str) -> AbstractContextManager[Span]: ...
+
+    def tool(self, agent: Agent, name: str, arguments: dict[str, Any]) -> AbstractContextManager[Span]: ...
+
+    def generation(self, agent: Agent, role: str, model: str,
+                   messages: list[dict[str, Any]]) -> AbstractContextManager[Span]: ...
+
+    def close(self) -> None: ...

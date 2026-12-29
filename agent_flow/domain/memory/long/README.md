@@ -2,50 +2,28 @@
 
 ## 分层与接入
 
-- **L3**：`agent_flow/store/{user_id}/{room_id}/{conversation_id}/runs/{run_id}.md`，不可变 UTF-8 原文。更新、聚合写入同级 `derived/{source_id}.md`。私聊房间标识为 `direct`。
-- **L2**：MongoDB `long_memory_sources` 和 `long_memory_blocks`；结构见 `models.py`。文件路径相对 store；行号从 1 开始，首尾均包含。规则块正文等于文件对应完整行；JEV 提取块正文是提取结果，行号仅定位原文证据，不要求逐字相等。
-- **L1**：每用户一份逻辑 `MEMORY.md`，后台按新增 L2 增量整合。`MemoryDocumentProvider` 在运行开始绑定已发布文件快照，不按当前问题动态召回。旧 `LongTermMemoryProvider` 仅用于 BM25 诊断格式化。
+- **L3**：`{storage.root}/long_memory/{user_id}/standalone/{conversation_id}/runs/{run_id}.md`，不可变 UTF-8 原文。更新、聚合写入同级 `derived/{source_id}.md`。
+- **L2**：MongoDB `long_memory_sources` 和 `long_memory_blocks`；结构见 `models.py`。文件路径相对 `long_memory` 目录；行号从 1 开始，首尾均包含。规则块正文等于文件对应完整行；JEV 提取块正文是提取结果，行号仅定位原文证据，不要求逐字相等。
+- **L1**：每用户一份逻辑 `MEMORY.md`，后台按新增 L2 增量整合。`MemoryDocumentProvider` 在运行开始绑定已发布文件快照，不按当前问题动态召回。
 
-领域模块定义模型、运行时选项、模型接口和版本化提示词，`infra/memory/` 实现 MongoDB、文件系统、JEV SDK 和提取 LLM 适配器，`application/services/long_memory.py` 提供归档、生命周期和运行时召回，`bootstrap/long_memory.py` 的 `build_long_memory()` 负责组装；`memory_processing.py` 编排后台批次。`infra` 不导入 `application`。IM 个人检索配置与管理分页位于 `im_backend`，通过 `settings_loader` 将检索设置传给下一次运行。API 与 IM lifespan 启停记忆处理服务；`/memory` 提供记忆查询、检索测试和记忆生成管理。
+代码位置：
 
-IM 群聊派发、私聊回复和重新生成均以**登录用户**构造 `MemoryScope`。旧调用未提供可信身份时跳过长期记忆，不使用公共默认用户。内部 `create_run` 可传 `memory_scope` 和 `user_question`；后者是完整用户原问题，独立于执行用的拼接 prompt。
+| 目录 | 内容 |
+| --- | --- |
+| `domain/memory/long/` | 模型、分块、检索、批次状态、接口和版本化提示词 |
+| `application/memory/` | `service.py` 归档、生命周期和召回；`processing.py` 后台批次；`documents.py` L1 整合；`management.py` 用户查看和管理；`commands.py` 用户明确要求的修改；`coordinator.py` 与运行的衔接 |
+| `infra/memory/`、`infra/jev/` | MongoDB、文件、Redis 检查点、JEV SDK 和提取模型 |
+| `bootstrap/long_memory.py` | 装配。服务启动和停止时同时启停后台处理 |
+| `rpc/memory.py` | gRPC 接口。会话名称由 `im_server` 补充 |
 
-ReAct、Plan、私聊在运行前读取一次 L1 文件。Plan 的 planner 和 executors 共用文件版本，默认 step prompt 不重复附加长期记忆。上下文中声明 `{"provider_id": "long_term_memory", "enabled": false, "params": {}}` 可禁用注入。仅启用的 Provider 注入计入使用次数，每块每 run 一次。
+运行请求里没有可信的用户编号时跳过长期记忆，不使用公共默认用户。每个运行开始前读取一次 L1 文件，同一次运行里的所有智能体共用这个版本。上下文中声明 `{"provider_id": "long_term_memory", "enabled": false, "params": {}}` 可以禁用注入。每块每次运行只计一次使用次数。
 
-终态归档位于 `RunStateService.finish_control`，在释放运行控制之前执行，覆盖成功、失败、取消与失联收尾。它从事件历史接口收集当前 run 的 `agent.think`，保留事件、执行和智能体 ID；不归档其他 reasoning 或流式增量事件。归档失败保留 run 结果，将 `memory_status=failed` 和 `memory_error` 写入 run；无身份写 `memory_status=skipped`。
-
-## 使用服务
-
-以下调用为内部 Python 接口；调用方负责提供可信用户身份。服务操作为同步存储操作，异步运行接入已通过 `asyncio.to_thread` 调用。
-
-```python
-from domain.memory.long import MemoryScope
-
-memory = bridge.long_memory  # 或 ServiceContainer.long_memory
-scope = MemoryScope(user_id, room_id, conversation_id)
-hits = memory.recall(scope, "之前如何配置 Python 项目？", run_id=run_id)
-
-# 内容更新生成新版本，返回新块；标签/metadata 可单独修改。
-updated = memory.update_memory(user_id, block_id, content="新的记忆内容", tags=["python"])
-memory.update_memory(user_id, updated["block_id"], expires_at=None)  # 清除过期时间
-
-# 聚合需要同一用户至少两个不同的有效块；内容由调用方提供。
-merged = memory.aggregate_memories(user_id, block_ids, "调用方整理后的内容", scope)
-memory.expire_memory(user_id, merged["block_id"])
-memory.delete_memory(user_id, block_id)
-
-# 规则模式 L3 已存在、L2 索引失败时，按来源 ID 显式重试。
-memory.reindex_source(source_id)
-# JEV 失败批次使用管理接口重试；reindex 不会绕过筛选将原文发布到 L2。
-memory.processing.repository.retry(user_id, batch_id)
-# 整体归档失败时，运行记录仍存在可重试终态处理。
-await bridge.runs.states.finish_control(run_id)
-```
+**自动归档默认关闭**，由会话设置里的开关决定，随任务固定；关闭时仍然读取 L1。开启后，成功、失败和取消的运行都会在结束时归档，内容包括用户问题、回答和 `agent.think`，不包括流式片段。归档失败不影响运行结果，运行记录写入 `memory_status=failed` 和 `memory_error`；没有用户身份或没有开启时写 `skipped`。
 
 ## 生命周期与默认策略
 
 - `block_id` 对应一个内容版本，`memory_id + version` 关联更新历史。更新后的旧块为 `superseded`，聚合原块为 `merged`，均退出召回。派生块通过 `derived_from_block_ids` 追溯来源。
-- 删除、显式过期会沿派生关系停用后续记忆。删除消息、会话或房间同步停用其来源和派生块，混合来源聚合块整体停用。MD 和数据库历史保留，不使用 MongoDB TTL 物理删除。
+- 删除、显式过期会沿派生关系停用后续记忆。删除会话同步停用其来源和派生块，混合来源聚合块整体停用。MD 和数据库历史保留，不使用 MongoDB TTL 物理删除。
 - `expires_at` 为 UTC Unix 时间戳，默认 `None`。查询时即刻排除过期块；聚合继承原块最早过期时间。重新索引是插入缺失块，不覆盖已存在块的状态、版本、标签或使用次数。
 - 源文档保存分段行号，不通过重新解析用户 Markdown 推断边界；正常分块约 1,000 个估算 token，无重叠，超长单行完整保留。
 - `TokenCounter` 默认 `cjk-char-latin-4-v1`：中文按字符、其余内容按每 4 字符估算，结果不是模型 tokenizer 的精确 token 数。
@@ -55,18 +33,18 @@ await bridge.runs.states.finish_control(run_id)
 
 ## 记忆管理页面与接口
 
-顶部导航“记忆”分为“记忆查询”“L1 文件预览”和“记忆生成”。文件预览包含版本、更新时间、待整合数量、错误及 Markdown 原文；BM25 诊断工具折叠展示，不控制运行时注入。记忆列表支持关键词（正文/标签字面匹配）、状态、房间和会话筛选，多来源记忆可按任一证据的房间或会话筛选；详情区分提取正文、结构、分类概率、所有原文证据和版本关系。过期时间到达后，页面直接显示已过期，无需后台扫描更新状态。列表与详情支持软删除，级联失效派生记忆，并按来源映射移除 L1 段落；不调用模型重建文件。
+顶部导航“记忆”分为“记忆查询”“L1 文件预览”和“记忆生成”。文件预览包含版本、更新时间、待整合数量、错误及 Markdown 原文；BM25 诊断工具折叠展示，不控制运行时注入。记忆列表支持关键词（正文/标签字面匹配）、状态和会话筛选，多来源记忆可按任一证据的会话筛选；详情区分提取正文、结构、分类概率、所有原文证据和版本关系。过期时间到达后，页面直接显示已过期，无需后台扫描更新状态。列表与详情支持软删除，级联失效派生记忆，并按来源映射移除 L1 段落；不调用模型重建文件。
 
 下列接口均需登录，作用域由服务端认证确定，不能通过请求指定其他用户。无法访问的块或来源返回 404。
 
 | `/api/im/memory` 下的接口 | 功能 |
 | --- | --- |
-| `GET /blocks` | 参数 `q/status/room_id/conversation_id/page/page_size`，默认有效状态、每页 20 条，最多 100 条 |
+| `GET /blocks` | 参数 `q/status/conversation_id/page/page_size`，默认有效状态、每页 20 条，最多 100 条 |
 | `GET /blocks/{block_id}` | 正文、来源摘要及版本/派生关联 |
 | `DELETE /blocks/{block_id}` | 删除自己的记忆、失效派生项并清理 L1 引用段落 |
 | `GET /document` | 当前账号已发布的 L1 文件、版本及后台更新状态 |
 | `GET /sources/{source_id}` | 只读来源文件，路径来自已授权来源记录 |
-| `GET /scopes` | 当前用户记忆涉及的房间与会话选项 |
+| `GET /conversations` | 当前用户记忆涉及的会话 |
 | `GET /settings` | 当前配置 `item` 与系统默认值 `defaults` |
 | `PUT /settings` | 保存个人检索配置 |
 | `POST /recall-test` | `{query, config?}`，不传 config 时使用个人已保存配置 |
@@ -81,7 +59,7 @@ await bridge.runs.states.finish_control(run_id)
 
 检索配置只影响 BM25 诊断与显式记忆查询，不改变运行时静态文件注入。已运行任务继续使用启动快照。查询页筛选不改变用户级共享范围。
 
-`recall_result(scope, query, config=...)` 接受运行时 `RecallOptions` 并返回 `RecallResult`，与 `recall(...)` 共用排序、预算选择和 Provider。IM 后端先校验 `RetrievalSettings`，再转换为运行时选项。结果包含有效语料数、匹配数、选中块、前 100 条候选诊断、最终 L1 文本及 token 估算；超出 100 条有截断标识，所有已选块仍完整返回。诊断区分 `selected`、`limit`、`token_budget`；空结果区分 `no_memory`、`no_match`、`token_budget`。BM25 分数不是概率。
+`recall_result(scope, query, config=...)` 接受运行时 `RecallOptions` 并返回 `RecallResult`，与 `recall(...)` 共用排序、预算选择和 Provider。管理接口先校验 `RetrievalSettings`，再转换为运行时选项。结果包含有效语料数、匹配数、选中块、前 100 条候选诊断、最终 L1 文本及 token 估算；超出 100 条有截断标识，所有已选块仍完整返回。诊断区分 `selected`、`limit`、`token_budget`；空结果区分 `no_memory`、`no_match`、`token_budget`。BM25 分数不是概率。
 
 测试是只读操作：不会生成 run、增加使用次数、保存配置或更新记忆。每次默认检索按本次配置创建独立 BM25 实例，不修改共享参数。自定义检索器可通过 `retriever_factory(config)` 扩展，原有显式 `retriever` 注入仍兼容。
 
@@ -91,17 +69,15 @@ await bridge.runs.states.finish_control(run_id)
 
 每次发布写入不可变的 `{user}/l1/{revision}-{uuid}/MEMORY.md`，MongoDB 文档中的 `file_path` 是当前逻辑文件的原子发布指针。不会覆盖 L3 原文。Redis 用户级 L1 租约、MongoDB 写入者标识与 revision CAS 共同防止旧任务覆盖新版本。删除、失效和过期仅按来源映射移除段落，混合来源段落整体移除；读取前再次验证，清理失败时跳过注入，已启动任务保持原快照。
 
-L1 模型复用现有 `MEMORY_EXTRACTION_*` 连接。`MEMORY_DOCUMENT_INPUT_BUDGET` 默认 12000，`MEMORY_DOCUMENT_TOKEN_BUDGET` 默认 4000（估算 token）。输入按完整块分批，单块或输出超限时保留待处理项并报告错误，不截断内容；可通过配置增加预算。
+L1 与提取使用同一个模型连接。配置项 `memory.document_input_budget` 默认 12000，`memory.document_token_budget` 默认 4000（估算 token）。输入按完整块分批，单块或输出超限时保留待处理项并报告错误，不截断内容；可通过配置增加预算。
 
 `manage_memory` 工具提供 search / remember / correct / forget。修改必须引用当前用户明确要求修改记忆的原话，身份取自当前 run 的可信 scope。明确操作建立独立证据源和 L2，不需要开启整段对话自动归档；L1 更新失败时工具明确返回待处理状态。
-
-IM 自动归档默认关闭，由 `im_backend` 的记忆协调器决定，关闭仍读取 L1。独立 agent_flow API 保留原默认归档策略。群工作路径和开关均由 IM 在消息提交时固定快照，延迟启动、重试及重新生成沿用，不修改智能体个人配置。
 
 ## JEV 分类和批量提取
 
 未配置账号的默认值为 `mode=jev`、`run_batch_size=1`、`noul_threshold=0.7`，分别可设置 `jev/rules`、1–100、0–1。生成配置保存在统一设置文档的 `processing` 字段；只对之后归档的 run 生效，已入队来源带有不可变配置快照和版本，旧记忆不重提取。
 
-L3 归档不等待模型。新来源以 `index_status=queued` 持久化；后台按用户和配置版本组批，跨房间与会话。未满 N 个 run 时等待，最早来源满 24 小时自动触发。批次开始后 run 清单固定，后到的来源进入下一批。
+L3 归档不等待模型。新来源以 `index_status=queued` 持久化；后台按用户和配置版本组批，跨会话。未满 N 个 run 时等待，最早来源满 24 小时自动触发。批次开始后 run 清单固定，后到的来源进入下一批。
 
 候选规则分块及 Noul、Choice 的中间结果保存在 Redis，批次终态后写入 MongoDB `long_memory_candidates` 作为最终诊断。Noul ≥ 阈值才分类，否则保留拒绝记录而不进入 L2。Choice 保存五类完整概率、整体置信度和响应实际模型版本，以最高概率选唯一主类别，低置信度不额外拒绝。候选保留 run 状态及 think 事件关联。**所有候选分类完成后才允许任何提取调用**。
 
@@ -121,11 +97,11 @@ L3 归档不等待模型。新来源以 `index_status=queued` 持久化；后台
 
 提取结果直接进入 L2，不创建派生 MD。新增 `section_kind=extracted`、`batch_id`、`evidence_refs` 和 `evidence_source_ids`；单来源字段兼容指向首条证据。元数据保存结构、模型/提示词版本和每条证据的独立 Noul/Choice 结果，不计算混合置信度。整批完成标记是发布开关，未完成输出不参与有效查询或召回。删除任何证据来源会整条停用，并沿手动更新、聚合关系继续传播；读取时再次检查全部证据状态，防止并发删除或重试恢复已停用内容。
 
-两个应用的 lifespan 在启动时扫描恢复，每 30 秒检查数量与等待时间。Redis 用户租约有效期 60 秒、15 秒续约；候选和检查点的每次写入都在同一个 Redis 事务中检查租约及批次 owner，失效 worker 不能续约、删除新租约或更新运行态。续约失败停止当前 worker。应用退出取消后台任务并释放租约，下一次启动复用 Redis 阶段结果。
+服务启动时扫描恢复，每 30 秒检查数量与等待时间。Redis 用户租约有效期 60 秒、15 秒续约；候选和检查点的每次写入都在同一个 Redis 事务中检查租约及批次 owner，失效 worker 不能续约、删除新租约或更新运行态。续约失败停止当前 worker。应用退出取消后台任务并释放租约，下一次启动复用 Redis 阶段结果。
 
-### 存储边界与升级
+### 存储边界
 
-Redis key 前缀为 `REDIS_KEY_PREFIX:memory:{数据库命名空间}`，复用运行时的 Redis URL/prefix；命名空间与 MongoDB 部署及数据库绑定。`lease:<用户哈希>` 带 TTL，`batches` 和 `candidates:<batch_id>` 不自动过期。部署应启用 Redis AOF，未落库任务和失败重试检查点不能作为可随意清空的缓存。
+Redis key 前缀为 `{redis.key_prefix}:memory:{数据库命名空间}`，与运行控制使用同一个 Redis；命名空间与 MongoDB 部署及数据库绑定。`lease:<用户哈希>` 带 TTL，`batches` 和 `candidates:<batch_id>` 不自动过期。部署应启用 Redis AOF，未落库任务和失败重试检查点不能作为可随意清空的缓存。
 
 模型处理结束后，在 Redis 将结果冻结为 `finalizing`。此时不再修改检查点或重新提取，只重放固定结果：写入最终候选诊断与 L2 块 → 写入 MongoDB 终态批次标记 → 标记来源 ready → 确认后删除成功批次的 Redis 运行态。MongoDB 中断时保留待落库快照，后台自动续写；批次完成标记之前的 L2 块不可召回。失败批次保存终态诊断，但保留 Redis 检查点直到成功重试；显式重试增加 attempt，旧 worker 的迟到写入不能覆盖较新终态。
 
@@ -133,18 +109,25 @@ Redis key 前缀为 `REDIS_KEY_PREFIX:memory:{数据库命名空间}`，复用�
 
 删除请求立即停用该批次全部来源及 L2/派生记忆，并按引用移除 L1 段落，不调用模型。后台每 30 秒扫描待清理标记，获得用户处理租约后重试 L1 清理，再物理删除失效 L2、批次、候选和 Redis 运行态；失败保留待清理标记，重启后继续。清理完成的批次从列表消失，仅保留精简删除标记防止迟到写入重建。L3 原文、来源删除标记和已启动任务的 L1 历史快照沿用既有保留策略。
 
-升级时先停止旧版本 worker，再启动新版本，不能让 Mongo 租约和 Redis 租约两套 worker 并行运行。启动时合并旧配置：`long_memory_settings.config` → `retrieval`，旧 `long_memory_processing_settings` → `processing`，保留原 revision，确认目标保存后移除旧配置记录。旧 Mongo 租约记录在启动时清理。后台在获得 Redis 用户租约后，将旧非终态批次与候选复制到 Redis，确认后移除 Mongo 中间记录；旧完成/失败批次保留终态信息，移除运行态字段。迁移可重复执行，不重写 L3，也不修改已排队来源的配置快照。
+配置在 `config/agent_flow.yaml` 的 `memory` 一节：
 
-服务端依赖 `typesafe-sdk==0.7.1`、`pydantic>=2.12,<3`。JEV 使用 [官方 Python SDK](https://docs.typesafe.ai/sdk/python)。配置 `TYPESAFE_API_KEY`，可通过 `MEMORY_JEV_MODEL` 覆盖默认 `jev-latest`。SDK 调用封装在通用的 `infra/jev/JevClient`（`noul` / `choice` / 多问题 `ask`，提示词、类别和问题 key 由调用方传入，默认模型取 `JEV_MODEL`），可供召回判断等其他场景复用；`infra/memory/jev.py` 的 `JevClassifier` 只负责注入记忆的版本化提示词和 `memory` 问题 key。提取默认复用现有 LLM，独立连接可设置 `MEMORY_EXTRACTION_MODEL`、`MEMORY_EXTRACTION_BASE_URL` 和 `MEMORY_EXTRACTION_API_KEY`。`MEMORY_EXTRACTION_INPUT_BUDGET` 默认 12000，按候选 JSON 估算，需为提示词和输出预留模型上下文；单候选超限不截断，而是记录错误等待调整预算。浏览器只看到模型名及凭据是否存在，不做自动连通性请求。
+| 配置项 | 含义 |
+| --- | --- |
+| `typesafe_api_key` | JEV 的密钥，只在服务端使用。留空时不分类 |
+| `jev_model` | 分类模型，默认 `jev-latest` |
+| `model`、`base_url`、`api_key` | 提取和整合使用的模型连接，留空时使用 `llm.default` |
+| `extraction_input_budget` | 单次提取的候选数据上限，默认 12000 估算 token。需要为提示词和输出预留空间；单个候选超限时报错并保留，不截断 |
+| `document_input_budget`、`document_token_budget` | L1 整合的输入和输出上限 |
+
+JEV 使用[官方 Python SDK](https://docs.typesafe.ai/sdk/python)，封装在通用的 `infra/jev/JevClient`，提示词、类别和问题编号由调用方传入。`infra/memory/jev.py` 只负责记忆的提示词。浏览器只看到模型凭据是否就绪，不接收密钥。
 
 缺少凭据保留 L3 和失败批次，展示配置错误，不回退规则模式。`rules` 模式继续使用原有即时规则索引。切换模式不转换旧数据，也不改变已排队配置。
 
 ## 验证
 
 ```bash
-/Users/zxcvbzzy1/miniconda3/envs/MY_env/bin/python -m pytest agent_flow/tests/test_long_memory.py agent_flow/tests/test_memory_processing.py agent_flow/tests/test_memory_storage.py agent_flow/tests/test_memory_model_adapters.py agent_flow/tests/test_layer_dependencies.py im_backend/tests/test_memory_management.py im_backend/tests/test_memory_processing_api.py -v
-cd IM_front
-npm run build
+cd agent_flow
+.venv/bin/python -m pytest -q tests/test_long_memory.py tests/test_memory_*.py
 ```
 
-测试使用临时目录、`fakeredis`、`mongomock` 和伪事件/LLM，无需 MongoDB、Redis 服务或真实模型。测试环境需安装 `fakeredis>=2,<3`、`mongomock>=4,<5`；不会回填历史 run。
+测试使用临时目录、`fakeredis`、`mongomock` 和假模型，不需要 MongoDB、Redis 或真实模型。

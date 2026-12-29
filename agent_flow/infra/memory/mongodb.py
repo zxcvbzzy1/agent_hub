@@ -2,8 +2,8 @@ from __future__ import annotations
 
 import time
 
-from infra.db.mongodb import DocumentStore
 from domain.memory.long.processing import ProcessingLeaseLost
+from infra.persistence.mongodb import DocumentStore
 
 SOURCES = "long_memory_sources"
 BLOCKS = "long_memory_blocks"

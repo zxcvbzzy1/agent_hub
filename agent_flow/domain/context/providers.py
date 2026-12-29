@@ -9,12 +9,14 @@ Provider 只格式化，不做任何存储或管理决策。
 """
 
 from __future__ import annotations
-from abc import ABC, abstractmethod
 
-from domain.context.strategy import ContextStrategy, FullHistoryStrategy, ConsumeOnceStrategy, ContextItem
+import json
+from abc import ABC, abstractmethod
+from typing import Protocol
+
+from domain.context.strategy import ConsumeOnceStrategy, ContextItem, ContextStrategy, FullHistoryStrategy
 from domain.memory.short.default_short_term_memory import ShortTermMemory
 from domain.memory.short.short_term_memory import memory_field
-import json
 from domain.tool import Tool
 
 # ── Provider 基类 ────────────────────────────────────────────────────
@@ -22,11 +24,6 @@ from domain.tool import Tool
 class ContextProvider(ABC):
     name:    str
     enabled: bool = True
-
-    @classmethod
-    def disable(cls): cls.enabled = False
-    @classmethod
-    def enable(cls):  cls.enabled = True
 
     @abstractmethod
     def get(self, state: dict) -> list[str]:
@@ -44,12 +41,12 @@ class MemoryProvider(ContextProvider, ABC):
         field:    memory_field,
         strategy: ContextStrategy | None = None,
     ) -> None:
-        self._memory   = memory
-        self._field    = field
-        self._strategy = strategy or FullHistoryStrategy()
+        self._memory = memory
+        self.field = field
+        self.strategy = strategy or FullHistoryStrategy()
 
     def _get_items(self, state: dict) -> list[ContextItem]:
-        return self._strategy.apply(self._memory, self._field, state)
+        return self.strategy.apply(self._memory, self.field, state)
 
 
 # ── 具体 Provider ─────────────────────────────────────────────────
@@ -83,31 +80,43 @@ class StateProvider(ContextProvider):
         return ["\n".join(parts)]
 
 
+class ToolCatalog(Protocol):
+    """工具表的只读视图。"""
+
+    def tools(self) -> list[Tool]: ...
+
+
 class AvailableToolsProvider(ContextProvider):
+    """允许使用的工具：按 field 分组粗选，或按名称细选，二者取并集。"""
     name = "available_tools"
 
-    def __init__(
-        self,
-        available_fields: list[str] | None = None,
-        available_tools: list[str] | None = None,
-    ) -> None:
-        # 按 field 分组粗选，或按具体工具名细选；二者取并集。
-        self._fields = list(available_fields or [])
-        self._tools = list(available_tools or [])
+    def __init__(self, catalog: ToolCatalog, available_fields: list[str] | None = None,
+                 available_tools: list[str] | None = None) -> None:
+        self._catalog = catalog
+        self.fields = list(available_fields or [])
+        self.tool_names = list(available_tools or [])
+
+    def selected(self) -> list[Tool]:
+        return [tool for tool in self._catalog.tools() if tool.field in self.fields or tool.name in self.tool_names]
+
+    def names(self) -> list[str]:
+        return [tool.name for tool in self.selected()]
+
+    def restrict(self, allowed: set[str]) -> None:
+        self.tool_names = [name for name in self.names() if name in allowed]
+        self.fields = []
+
+    def grant(self, *names: str) -> None:
+        self.tool_names = list(dict.fromkeys([*self.tool_names, *names]))
 
     def get(self, state: dict) -> list[str]:
-
+        tools = self.selected()
+        if not tools:
+            return []
         lines = ["当前可用工具："]
-        self.last_tool_names = []
-        for tool in Tool.get_all_tools():
-            if tool.field in self._fields or tool.name in self._tools:
-                self.last_tool_names.append(tool.name)
-                lines.append(
-                    tool.name + "\n"
-                    + tool.description + "\n"
-                    + json.dumps(tool.input_schema, ensure_ascii=False) + "\n"
-                )
-        return ["\n".join(lines)] if len(lines) > 1 else []
+        lines += [f"{tool.name}\n{tool.description}\n{json.dumps(tool.input_schema, ensure_ascii=False)}\n"
+                  for tool in tools]
+        return ["\n".join(lines)]
 
 
 class PinnedContextProvider(ContextProvider):
@@ -143,17 +152,15 @@ class ReActToolFeedbackProvider(MemoryProvider):
             return []
         parts = ["## ReACT 工具反馈：思考→行动→观察"]
         for item in items:
-            # item.content 已是完整 ReACT 块（由 AgentBase._build_react_block 生成）
+            # item.content 已是完整 ReACT 块（由 Agent.record_tool 生成）
             parts.append(f"### {item.source}\n{item.content}")
             if item.metadata.get("summarized"):
                 parts.append(
-                    f'（内容已压缩）'
+                    '（内容已压缩）'
                 )
         return ["\n\n".join(parts)]
 
 
-# 别名：保留旧名以兼容大量已有 import / isinstance 检查（指向同一类对象，
-# isinstance(provider, ToolOutputProvider) 仍正确）。
 ToolOutputProvider = ReActToolFeedbackProvider
 
 
@@ -200,7 +207,7 @@ class SkillProvider(MemoryProvider):
     """召回技能注入：从 memory 的 "skill" 字段取出已召回的技能块再注入。
 
     技能作为“记忆”存储（每条技能一个 memory 条目，key=skill_id，content=已格式化的技能块），
-    由系统检索召回（AgentBase._recall_skills）与 recall_skill 工具共同写入。这里只负责取出
+    由系统检索召回（SkillRecall）与 recall_skill 工具共同写入。这里只负责取出
     并格式化；memory 中无技能时输出为空，对未召回的 Agent（如 planner）完全透明。
     """
 

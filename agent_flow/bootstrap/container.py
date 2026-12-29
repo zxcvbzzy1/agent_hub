@@ -1,0 +1,178 @@
+"""创建全部对象并按依赖关系连接。只有这里知道每个接口用的是哪个实现。"""
+from __future__ import annotations
+
+import asyncio
+import logging
+from pathlib import Path
+
+from application.catalog.agents import AgentCatalogService
+from application.catalog.builder import AgentBuilderService
+from application.catalog.skills import SkillService
+from application.contexts.factory import ContextEngineFactory
+from application.contexts.service import ContextService
+from application.events import HumanConfirmationService, RunEvents
+from application.execution.assembler import AgentAssembler
+from application.execution.compaction import ContextCompactor
+from application.execution.delegation import DelegationService
+from application.execution.executor import AgentExecutionService
+from application.execution.model_calls import ModelCallReporter
+from application.execution.questions import SystemQuestions
+from application.memory.commands import MemoryCommandService
+from application.memory.coordinator import RunMemoryCoordinator
+from application.memory.management import MemoryManagementService
+from application.memory.service import LongTermMemoryService
+from application.ports.agents import Observer
+from application.runs.answers import QuestionAnswerService
+from application.runs.executor import RunExecutor, RunLimits
+from application.runs.service import RunService
+from application.runs.state import RunStates
+from application.tooling.agent_tools import (
+    ask_user_tool,
+    delegate_agent_tool,
+    load_images_tool,
+    manage_memory_tool,
+    recall_skill_tool,
+)
+from application.tooling.artifacts import inline_artifact_tool
+from application.tooling.deploy import deploy_tool
+from application.tooling.diff_editor import diff_editor_tool
+from application.tooling.invoker import ToolInvoker
+from application.tooling.registry import ToolRegistry
+from application.workspaces.edits import FileEditService
+from application.workspaces.inputs import InputFileService
+from application.workspaces.service import WorkspaceService
+from bootstrap.agent_runner import TOOL_CALL_MODE, ToolCallMode, build_agent_runner
+from bootstrap.long_memory import build_long_memory
+from bootstrap.models import build_models
+from bootstrap.observability import build_observer
+from bootstrap.settings import Settings
+from domain.skill.registry import SkillRegistry
+from domain.skill.retriever import BM25SkillRetriever
+from infra.deploy.manager import DeploymentManager
+from infra.llm.images import ImageRuntime
+from infra.llm.text_model import ModelDirectory, StreamingTextModel
+from infra.memory.settings import MongoMemorySettings
+from infra.persistence.mongodb import DocumentStore
+from infra.persistence.repositories import (
+    MongoAgents,
+    MongoContexts,
+    MongoInputFiles,
+    MongoMemoryPages,
+    MongoRuns,
+    MongoWorkspaces,
+)
+from infra.runtime.redis_runtime import RedisRuntime
+from infra.skills.files import SkillFileStore
+from infra.storage.history import LocalEditHistory
+from infra.storage.inputs import LocalFileStore
+from infra.storage.workspaces import LocalWorkspaceStorage
+from infra.tools.files import file_tool
+from infra.tools.shell import bash_tool
+from rpc.server import Services
+
+log = logging.getLogger(__name__)
+BUILTIN_SKILLS = Path(__file__).resolve().parents[1] / "skills"
+
+
+class Container:
+    def __init__(self, settings: Settings, *, models: ModelDirectory | None = None, observer: Observer | None = None,
+                 mode: ToolCallMode = TOOL_CALL_MODE):
+        """models 和 observer 只在测试时传入。"""
+        self.settings = settings
+        self.store = DocumentStore(settings.mongo.url, settings.mongo.database)
+        self.runtime = RedisRuntime(self.store, url=settings.redis.url, prefix=settings.redis.key_prefix)
+        self.models = models or build_models(settings.llm)
+        self.observer = observer or build_observer(settings, automatic=mode is ToolCallMode.NATIVE)
+        self._mode, self._data = mode, settings.storage.root.resolve()
+        self.runs = MongoRuns(self.store)
+        self.events = RunEvents(self.runtime, self.runs)
+        self.registry = ToolRegistry()
+        self.confirmations = HumanConfirmationService(self.runtime, self.events, self.runs)
+        self.invoker = ToolInvoker(self.registry, self.events, self.confirmations, self.observer)
+        self._build_catalog()
+        self._build_workspaces()
+        self._build_memory()
+        self._build_execution()
+
+    def _build_catalog(self) -> None:
+        agents = MongoAgents(self.store)
+        self.contexts = ContextService(MongoContexts(self.store), agents, ContextEngineFactory(self.registry))
+        self.agents = AgentCatalogService(agents, self.contexts, self.registry)
+        skills = SkillRegistry()
+        self.skills = SkillService(SkillFileStore(BUILTIN_SKILLS, self._data / "skills"), skills)
+        self.retriever = BM25SkillRetriever(skills)
+
+    def _build_workspaces(self) -> None:
+        config = self.settings.workspace
+        storage = LocalWorkspaceStorage(config.root, config.allowed_roots)
+        self.workspaces = WorkspaceService(MongoWorkspaces(self.store), storage)
+        self.edits = FileEditService(self.workspaces, storage, LocalEditHistory())
+        self.inputs = InputFileService(MongoInputFiles(self.store), LocalFileStore(self._data / "inputs"))
+        self.deployments = DeploymentManager(self._data / "deployments")
+
+    def _build_memory(self) -> None:
+        preferences = MongoMemorySettings(self.store)
+        self.memory: LongTermMemoryService = build_long_memory(self.settings, self.store, preferences,
+                                                               self._data / "long_memory")
+        self.memory_management = MemoryManagementService(self.memory, MongoMemoryPages(self.store), preferences)
+
+    def _build_execution(self) -> None:
+        limits, observer = self.settings.runner, self.observer
+        questions = SystemQuestions(self.invoker)
+        calls = ModelCallReporter(self.events, questions)
+        text = StreamingTextModel(self.models, calls, observer)
+        images = ImageRuntime(self.models.vision, resolve_upload=self.inputs.exposed_path)
+        runner = build_agent_runner(self._mode, models=self.models, calls=calls, tools=self.invoker, observer=observer,
+                                    max_turns=limits.max_turns, tracing=bool(self.settings.langfuse.base_url))
+        executor = AgentExecutionService(runner, images, self.retriever)
+        assembler = AgentAssembler(self.contexts, ContextCompactor(text, self.events))
+        self._register_tools(executor, DelegationService(assembler, executor, self.events, observer))
+        coordinator = RunMemoryCoordinator(self.memory, self.runs, self.events)
+        states = RunStates(self.runs, self.runtime, self.runtime.cache, coordinator)
+        self.run_service = RunService(
+            runs=self.runs, states=states, events=self.events, log=self.runtime, control=self.runtime,
+            confirmations=self.confirmations, agents=self.agents, workspaces=self.workspaces,
+            executor=RunExecutor(
+                states=states, events=self.events, control=self.runtime, agents=self.agents, assembler=assembler,
+                executor=executor, runner=runner, model=text, images=images, inputs=self.inputs, memory=coordinator,
+                questions=questions, observer=observer, build_step_context=self.contexts.build_engine,
+                limits=RunLimits(limits.max_parallel_agents, limits.max_delegations, limits.max_replan_rounds)))
+
+    def _register_tools(self, executor: AgentExecutionService, delegation: DelegationService) -> None:
+        for binding in (
+                bash_tool(), file_tool(), recall_skill_tool(self.retriever), diff_editor_tool(self.edits),
+                deploy_tool(self.deployments), inline_artifact_tool(), load_images_tool(executor),
+                ask_user_tool(self.confirmations), manage_memory_tool(MemoryCommandService(self.memory, self.runs)),
+                delegate_agent_tool(delegation)):
+            self.registry.add(binding)
+
+    # ── 启动和停止 ───────────────────────────────────────────────
+
+    def services(self) -> Services:
+        return Services(
+            runs=self.run_service, confirmations=self.confirmations, agents=self.agents, contexts=self.contexts,
+            answers=QuestionAnswerService(self.runs, self.inputs, self.confirmations),
+            builder=AgentBuilderService(self.models.text, self.registry), skills=self.skills,
+            memory=self.memory_management, workspaces=self.workspaces, edits=self.edits, inputs=self.inputs,
+            deployments=self.deployments)
+
+    async def start(self) -> None:
+        await asyncio.to_thread(self.agents.ensure_defaults)
+        await asyncio.to_thread(self.skills.load)
+        await self.runtime.start()
+        await self.deployments.start()
+        await self.memory.processing.start()
+        await self.memory.documents.start()
+
+    async def close(self) -> None:
+        """先停止运行中的任务，再关闭它们依赖的连接。某一步出错不影响后面的步骤。"""
+        for name, step in (("runs", self.runtime.close), ("deployments", self.deployments.close),
+                           ("memory documents", self.memory.documents.close),
+                           ("memory processing", self.memory.processing.close), ("text model", self.models.text.close),
+                           ("vision model", self.models.vision.close)):
+            try:
+                await step()
+            except Exception:
+                log.exception("Could not close %s", name)
+        await asyncio.to_thread(self.observer.close)
+        await asyncio.to_thread(self.store.close)

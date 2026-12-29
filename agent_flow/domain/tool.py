@@ -1,61 +1,61 @@
-from dataclasses import dataclass,field
-import json
-from typing import Any, Callable, ClassVar, Dict, List, Literal, Optional
+"""工具的定义、调用上下文和结果。执行方式由应用层和基础设施决定。"""
+from __future__ import annotations
 
-ToolField = Literal[
-    "system",  # 系统"
-    "search",      # 查询
-    "memory",  # 记忆
-    "human",       # 人机协作
-    "write_agent"   # 代理特有工具
-]
+import dataclasses
+from collections.abc import Awaitable, Callable
+from dataclasses import dataclass
+from typing import TYPE_CHECKING, Any, Literal
 
-# 工具返回格式
-@dataclass(frozen=True)
-class Tool_respond:
-    agent_id:str
-    name:str
-    success:bool
-    respond:Optional[any]
-    
+if TYPE_CHECKING:
+    from domain.agent.agent import Agent
 
-# 工具LLM 决策定义格式
+ToolField = Literal["system", "search", "memory", "human", "write_agent"]
+
+
 @dataclass(frozen=True)
 class Tool:
-    _registry: ClassVar[List['Tool']] = []
-    _registry_dict: ClassVar[Dict[str, 'Tool']] = {}
+    """提供给模型的工具说明。"""
 
-    name:        str
+    name: str
     description: str
-    field:Optional[ToolField]
-    input_schema: dict[str, Any]  = field(default_factory=dict)   
-    metadata: dict[str, Any] = field(default_factory=dict)
+    field: ToolField | None = None
+    input_schema: dict[str, Any] = dataclasses.field(default_factory=dict)
+    metadata: dict[str, Any] = dataclasses.field(default_factory=dict)
 
-    def __post_init__(self):
-        Tool._registry.append(self)
-        Tool._registry_dict[self.name] = self
+    def to_dict(self) -> dict[str, Any]:
+        return {"name": self.name, "description": self.description, "input_schema": self.input_schema,
+                "metadata": self.metadata, "field": self.field}
 
-    @classmethod
-    def get_all_tools(cls) -> List['Tool']:
-        """获取所有已实例化的工具"""
-        return cls._registry
-    
-    @classmethod
-    def get_tools_by_metadata(cls, key: str, value: Any) -> List['Tool']:
-        """根据元数据筛选工具"""
-        return [tool for tool in cls._registry if tool.metadata.get(key) == value]
-
-    def to_dict(self) -> dict:
-        return {
-            "name": self.name,
-            "description": self.description,
-            "input_schema": self.input_schema,
-            "metadata": self.metadata,
-            "field": self.field
-        }
-
-    def to_cypher_props(self) -> str:
-        """序列化为 Neo4j 属性字符串（嵌套在节点属性内）。"""
-        return json.dumps(self.to_dict(), ensure_ascii=False)
+    @property
+    def event_prefix(self) -> str:
+        """运行事件里的内部名称，例如 infra.system.recall.skill。"""
+        scope = self.field.replace("_", ".") if self.field else "unknown"
+        return f"infra.{scope}.{self.name.replace('_', '.')}"
 
 
+@dataclass(frozen=True)
+class ToolResult:
+    success: bool
+    respond: Any
+
+
+class ToolError(Exception):
+    """工具可以预期的失败，文字会原样返回给模型。"""
+
+
+@dataclass(frozen=True)
+class ToolContext:
+    """一次工具调用所处的环境，随调用传递，不使用全局变量。"""
+
+    agent: Agent
+    run_id: str
+    call_id: str
+    publish: Callable[[str, dict[str, Any]], Awaitable[None]]
+
+
+@dataclass(frozen=True)
+class ReviewDecision:
+    """执行前审核的结果。verdict 为 ask 时由用户决定。"""
+
+    verdict: Literal["allow", "reject", "ask"]
+    reason: str = ""

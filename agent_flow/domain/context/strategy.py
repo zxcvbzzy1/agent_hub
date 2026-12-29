@@ -1,11 +1,12 @@
 # domain/context/strategy.py
 from __future__ import annotations
+
 import asyncio
 from abc import ABC, abstractmethod
+from collections.abc import Callable
 from dataclasses import dataclass, field
-from typing import Callable
-from domain.memory.short.short_term_memory import ShortTermMemory, memory_field
 
+from domain.memory.short.short_term_memory import ShortTermMemory, memory_field
 
 
 @dataclass
@@ -34,7 +35,7 @@ class ContextStrategy(ABC):
     def apply(self, memory: ShortTermMemory, field: memory_field, state: dict) -> list[ContextItem]:
         ...
 
-    def __or__(self, other: "ContextStrategy") -> "StrategyPipeline":
+    def __or__(self, other: ContextStrategy) -> StrategyPipeline:
         return StrategyPipeline([self, other])
 
     async def prepare(self, memory, field, state, *, summarize=None, notify=None):
@@ -79,7 +80,7 @@ class StrategyPipeline(ContextStrategy):
                 items = s.apply(memory, field, state)
         return items
 
-    def __or__(self, other: "ContextStrategy") -> "StrategyPipeline":
+    def __or__(self, other: ContextStrategy) -> StrategyPipeline:
         return StrategyPipeline([*self._strategies, other])
 
     async def prepare(self, memory, field, state, **callbacks):
@@ -109,6 +110,23 @@ class FullHistoryStrategy(ContextStrategy):
         return items
 
 
+async def summarize_history(summarize, history: list[tuple[str, str]], recent: list[tuple[str, str]]) -> str:
+    """最多尝试三次，仍失败时抛出异常，由调用方保留原文。"""
+    if summarize is None:
+        raise RuntimeError("未配置上下文摘要回调")
+    for attempt in range(3):
+        try:
+            summary = await summarize(history, recent)
+            if not isinstance(summary, str) or not summary.strip():
+                raise ValueError("上下文摘要为空")
+            return summary.strip()
+        except Exception:
+            if attempt == 2:
+                raise
+            await asyncio.sleep(attempt + 1)
+    raise AssertionError("unreachable")
+
+
 class CompactHistoryStrategy(FullHistoryStrategy):
     """Summarize historical facts, retaining recent observations verbatim."""
 
@@ -129,23 +147,12 @@ class CompactHistoryStrategy(FullHistoryStrategy):
         await emit("started")
         recent = snapshot[-self.keep_recent:]
         try:
-            if summarize is None:
-                raise RuntimeError("未配置上下文摘要回调")
-            for attempt in range(3):
-                try:
-                    summary = await summarize(snapshot[:-self.keep_recent], recent)
-                    if not isinstance(summary, str) or not summary.strip():
-                        raise ValueError("上下文摘要为空")
-                    break
-                except Exception:
-                    if attempt == 2:
-                        raise
-                    await asyncio.sleep(attempt + 1)
+            summary = await summarize_history(summarize, snapshot[:-self.keep_recent], recent)
         except Exception as exc:
             await emit("failed", error=str(exc))
             return
         recent_text = "\n\n".join(f"### {name}\n{raw}" for name, raw in recent)
-        combined = ("## 先前工具反馈：重要事实、已有决策与未完成事项\n" + summary.strip() +
+        combined = ("## 先前工具反馈：重要事实、已有决策与未完成事项\n" + summary +
                     "\n\n## 最新工具反馈原文（矛盾时以较新反馈为准）\n" + recent_text)
         committed = memory.replace_prefix(field, snapshot, [(self.summary_key, combined)])
         try:

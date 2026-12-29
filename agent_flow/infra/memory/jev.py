@@ -1,14 +1,11 @@
 """Memory adapter over the generic JEV client: versioned memory prompts and the "memory" question key."""
-import os
-
-from domain.memory.long.prompts import (CATEGORY_DESCRIPTIONS, CHOICE_PROMPT, CHOICE_VERSION,
-                                       GATE_PROMPT, GATE_VERSION)
+from domain.memory.long.prompts import CATEGORY_DESCRIPTIONS, CHOICE_PROMPT, CHOICE_VERSION, GATE_PROMPT, GATE_VERSION
 from infra.jev import JevClient
 
 
 class JevClassifier:
-    def __init__(self, model=None):
-        self.client = JevClient(model or os.getenv("MEMORY_JEV_MODEL"))
+    def __init__(self, client: JevClient):
+        self.client = client
 
     @property
     def model(self):

@@ -1,7 +1,7 @@
 from __future__ import annotations
+
 from abc import ABC, abstractmethod
 from typing import Literal
-
 
 memory_field = Literal[
     "tool_respond",
@@ -12,7 +12,7 @@ memory_field = Literal[
 
 
 class ShortTermMemory(ABC):
-    
+
     def __init__(self,fields:list[memory_field]):
         self.field = fields
 

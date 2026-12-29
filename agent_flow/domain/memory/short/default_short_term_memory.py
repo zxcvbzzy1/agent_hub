@@ -1,7 +1,9 @@
 # domain/memory/default_short_term_memory.py
 from __future__ import annotations
+
 import json
-from domain.memory.short.short_term_memory import ShortTermMemory,memory_field
+
+from domain.memory.short.short_term_memory import ShortTermMemory, memory_field
 
 
 class DefaultShortTermMemory(ShortTermMemory):

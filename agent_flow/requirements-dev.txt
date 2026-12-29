@@ -1,0 +1,11 @@
+# 开发时使用：生成代码、测试和检查。
+-r requirements.txt
+fakeredis
+grpcio-tools==1.86.1
+import-linter==2.18
+lizard==1.26.2
+mongomock
+pytest
+pytest-asyncio
+pytest-timeout
+ruff

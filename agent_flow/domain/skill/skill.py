@@ -20,8 +20,9 @@ class Skill:
     - description: 一句话说明（既给人看，也参与检索匹配）
     - content:     技能正文（真正可执行的方法/步骤/要点）
     - tags:        标签，辅助检索
-    - source:      来源（文件路径等），便于追溯
-    - metadata:    预留扩展位
+    - source:      来源（文件名），便于追溯
+    - owner_id:    创建者；内置技能为空
+    - builtin:     随程序提供，只读
     """
 
     id: str
@@ -30,7 +31,8 @@ class Skill:
     content: str = ""
     tags: list[str] = field(default_factory=list)
     source: str = ""
-    metadata: dict[str, Any] = field(default_factory=dict)
+    owner_id: str = ""
+    builtin: bool = False
 
     def index_text(self) -> str:
         """用于 BM25 检索的索引文本。
@@ -44,6 +46,11 @@ class Skill:
         parts = [name] * 3 + [desc] * 2 + [tags] * 2 + [self.content or ""]
         return " ".join(p for p in parts if p)
 
+    def context_block(self) -> str:
+        """注入上下文时的文字。"""
+        head = f"### {self.name or self.id}" + (f" — {self.description}" if self.description else "")
+        return f"{head}\n{self.content}" if self.content else head
+
     def to_dict(self) -> dict[str, Any]:
         return {
             "id": self.id,
@@ -52,5 +59,6 @@ class Skill:
             "content": self.content,
             "tags": list(self.tags),
             "source": self.source,
-            "metadata": dict(self.metadata),
+            "owner_id": self.owner_id,
+            "builtin": self.builtin,
         }

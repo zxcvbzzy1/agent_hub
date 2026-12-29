@@ -1,6 +1,10 @@
 """Versioned L1 files with a compare-and-swap MongoDB publication pointer."""
 from __future__ import annotations
 
+import time
+import uuid
+from urllib.parse import quote
+
 from pymongo.errors import DuplicateKeyError
 
 COLLECTION = "long_memory_documents"
@@ -30,9 +34,6 @@ class MongoMemoryDocuments:
         return self.store.update_one(COLLECTION, {"user_id": user_id}, {"writer_token": owner})
 
     def publish(self, previous, sections, processed, content):
-        import time
-        import uuid
-        from urllib.parse import quote
         revision = previous["revision"] + 1
         user = quote(previous["user_id"], safe="").replace(".", "%2E")
         # Unique immutable paths also make ambiguous writes safe to retry. L3's

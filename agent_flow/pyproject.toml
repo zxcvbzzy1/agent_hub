@@ -1,0 +1,52 @@
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+extend-exclude = ["gen"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP"]
+ignore = ["E501", "B905"]
+
+[tool.importlinter]
+root_packages = ["domain", "application", "infra", "rpc", "bootstrap", "gen"]
+include_external_packages = true
+
+[[tool.importlinter.contracts]]
+name = "依赖只能指向内层"
+type = "layers"
+layers = ["bootstrap", "rpc | infra", "application", "domain"]
+
+[[tool.importlinter.contracts]]
+name = "领域层只使用标准库和 pydantic"
+type = "forbidden"
+source_modules = ["domain"]
+forbidden_modules = ["agents", "bashlex", "grpc", "httpx", "langfuse", "openai", "PIL", "pymongo", "redis", "yaml", "gen"]
+
+[[tool.importlinter.contracts]]
+name = "应用层不使用第三方客户端"
+type = "forbidden"
+source_modules = ["application"]
+forbidden_modules = ["agents", "bashlex", "grpc", "httpx", "langfuse", "openai", "PIL", "pymongo", "redis", "yaml", "gen"]
+
+[[tool.importlinter.contracts]]
+name = "infra 只能使用应用层的接口"
+type = "forbidden"
+source_modules = ["infra"]
+forbidden_modules = [
+    "application.catalog", "application.contexts", "application.events", "application.execution", "application.memory",
+    "application.runs", "application.tooling", "application.workspaces", "gen", "grpc"]
+allow_indirect_imports = true
+
+[[tool.importlinter.contracts]]
+name = "两种工具调用方式互不依赖"
+type = "independence"
+modules = ["infra.agents_sdk", "infra.json_protocol"]
+
+[[tool.importlinter.contracts]]
+name = "Langfuse 只在 infra.observability 使用"
+type = "forbidden"
+source_modules = [
+    "infra.agents_sdk", "infra.deploy", "infra.jev", "infra.json_protocol", "infra.llm", "infra.memory",
+    "infra.persistence", "infra.runtime", "infra.skills", "infra.storage", "infra.tools", "rpc"]
+forbidden_modules = ["langfuse", "openinference"]
+allow_indirect_imports = true

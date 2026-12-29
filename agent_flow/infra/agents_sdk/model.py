@@ -1,0 +1,132 @@
+"""给 SDK 的模型接口加上共用的超时重试和运行事件。"""
+from __future__ import annotations
+
+import asyncio
+from collections.abc import AsyncIterator
+from typing import Any
+
+from agents import Model, ModelResponse, ModelSettings, OpenAIChatCompletionsModel, Usage
+from agents.items import TResponseInputItem
+from agents.models.chatcmpl_converter import Converter
+from openai import AsyncOpenAI
+
+from application.ports.agents import ModelCalls
+from infra.agents_sdk.session import TurnSession
+from infra.llm.agent_events import AgentEvents
+from infra.llm.gateway import Fragment, ModelGateway
+
+_BODY = {"response.output_text.delta", "response.refusal.delta", "response.function_call_arguments.delta"}
+_THINKING = {"response.reasoning_text.delta", "response.reasoning_summary_text.delta"}
+
+
+def model_settings(gateway: ModelGateway) -> ModelSettings:
+    return ModelSettings(max_tokens=gateway.max_tokens, include_usage=True, extra_body={"reasoning_split": True})
+
+
+def chat_messages(instructions: str | None, items: list[TResponseInputItem]) -> list[dict[str, Any]]:
+    """实际会发送的消息，用来估算用量。"""
+    messages = [dict(message) for message in Converter.items_to_messages(items)]
+    return [{"role": "system", "content": instructions or ""}, *messages]
+
+
+def _classify(event: Any) -> Fragment:
+    if event.type in _BODY:
+        return "body" if event.delta else None
+    if event.type == "response.output_item.added" and event.item.type == "function_call":
+        return "body"
+    return "progress" if event.type in _THINKING and event.delta else None
+
+
+class GatewayModel(Model):
+    def __init__(self, gateway: ModelGateway, calls: ModelCalls, session: TurnSession):
+        self._gateway, self._calls, self._session = gateway, calls, session
+        self._events = AgentEvents(calls)
+        # DeepSeek、GLM 和 MiniMax 都要求把思考内容带回给模型。
+        self._base = OpenAIChatCompletionsModel(gateway.model, _ImageClient(gateway.request_client),
+                                                should_replay_reasoning_content=lambda _: True)
+
+    async def get_response(self, system_instructions, input, model_settings, tools, output_schema, handoffs, tracing,
+                           *, previous_response_id=None, conversation_id=None, prompt=None) -> ModelResponse:
+        self._session.ensure_active()
+        try:
+            return await self._respond(system_instructions, input, model_settings, tools, output_schema, handoffs, tracing)
+        except asyncio.CancelledError as exc:
+            self._session.interrupted = self._session.interrupted or exc
+            raise
+
+    async def _respond(self, system_instructions, input, *options) -> ModelResponse:
+        session = self._session
+        messages = chat_messages(system_instructions, input)
+        response = None
+        async with self._calls.call(session.agent, session.role, self._gateway, messages, session.tools) as call:
+            def open_stream() -> AsyncIterator[Any]:
+                return self._base.stream_response(system_instructions, input, *options)
+
+            stream = self._gateway.attempts(open_stream, _classify, progress=call.report, call_id=call.id)
+            try:
+                async for event in stream:
+                    if event.type == "response.output_text.delta":
+                        await call.delta(event.delta)
+                    elif event.type == "response.completed":
+                        response = event.response
+            finally:
+                await stream.aclose()
+            if response is None:
+                raise RuntimeError("模型没有返回完整的结果")
+            session.think, session.note = _reasoning(response.output), _text(response.output)
+            await call.complete(session.note)
+        await self._publish_turn(response.output)
+        return ModelResponse(output=response.output, usage=_usage(response.usage), response_id=None)
+
+    def stream_response(self, *args: Any, **kwargs: Any) -> AsyncIterator[Any]:
+        raise NotImplementedError("流式片段已经在 get_response 里发布，请使用 Runner.run")
+
+    async def _publish_turn(self, output: list[Any]) -> None:
+        session = self._session
+        if session.think:
+            session.agent.states["think"] += session.think + "\n"
+        await self._events.think(session.agent, session.think)
+        for item in output:
+            if item.type == "function_call":
+                await self._events.tool_reasoning(session.agent, item.name, item.arguments,
+                                                  session.note or session.think)
+
+
+def _text(output: list[Any]) -> str:
+    return "".join(getattr(part, "text", None) or getattr(part, "refusal", None) or ""
+                   for item in output if item.type == "message" for part in item.content)
+
+
+def _reasoning(output: list[Any]) -> str:
+    return "".join(part.text for item in output if item.type == "reasoning"
+                   for part in (item.summary or item.content or []))
+
+
+def _usage(usage: Any) -> Usage:
+    if usage is None:
+        return Usage(requests=1)
+    return Usage(requests=1, input_tokens=usage.input_tokens, output_tokens=usage.output_tokens,
+                 total_tokens=usage.total_tokens, input_tokens_details=usage.input_tokens_details,
+                 output_tokens_details=usage.output_tokens_details)
+
+
+class _ImageClient:
+    """SDK 生成的图片格式是 {"file": {"file_id": …}}，模型服务要求 file_id 在外层。"""
+
+    def __init__(self, client: AsyncOpenAI):
+        self._client = client
+        self.chat = self.completions = self
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self._client, name)
+
+    async def create(self, **params: Any) -> Any:
+        params["messages"] = [{**message, "content": [_flatten(part) for part in message["content"]]}
+                              if isinstance(message.get("content"), list) else message
+                              for message in params["messages"]]
+        return await self._client.chat.completions.create(**params)
+
+
+def _flatten(part: dict[str, Any]) -> dict[str, Any]:
+    file_id = part.get("file", {}).get("file_id") if part.get("type") == "file" else None
+    return {"type": "file", "file_id": file_id} if file_id else part

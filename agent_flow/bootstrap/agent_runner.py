@@ -1,0 +1,25 @@
+"""选择工具调用方式。"""
+from __future__ import annotations
+
+from enum import Enum
+
+from application.ports.agents import AgentRunner, ModelCalls, Observer, ToolCalls
+from infra.llm.text_model import ModelDirectory
+
+
+class ToolCallMode(Enum):
+    NATIVE = "native"  # 模型的原生工具调用，使用 OpenAI Agents SDK
+    JSON = "json"      # 模型输出 JSON，由本项目解析
+
+
+# 改这一处就能切换，应用层、RPC 和前端都不需要改。
+TOOL_CALL_MODE = ToolCallMode.NATIVE
+
+
+def build_agent_runner(mode: ToolCallMode, *, models: ModelDirectory, calls: ModelCalls, tools: ToolCalls,
+                       observer: Observer, max_turns: int, tracing: bool) -> AgentRunner:
+    if mode is ToolCallMode.NATIVE:
+        from infra.agents_sdk.runner import NativeAgentRunner
+        return NativeAgentRunner(models, calls, tools, max_turns=max_turns, tracing=tracing)
+    from infra.json_protocol.runner import JsonAgentRunner
+    return JsonAgentRunner(models, calls, tools, observer, max_turns=max_turns)
