@@ -20,11 +20,21 @@ def test_starting_the_same_message_twice_returns_the_same_run(user, chat):
     user.cancel_run(run_id)
 
 
+def test_task_can_carry_the_message(user, chat):
+    parts = [{"type": "text", "text": "[[echo]] 一次请求"}]
+    path, body = f"{API}/conversations/{chat}/tasks", {"content_parts": parts, "client_message_id": "same"}
+    first = user.ok(user.http.post(path, json=body))
+    assert first["message"]["run_id"] == first["item"]["run_id"]
+    assert user.answer_of(chat, first["item"]["run_id"]) == "契约回复：echo"
+    # 网络重试时提交相同的编号，不会多出一条消息
+    again = user.ok(user.http.post(path.replace("/tasks", "/messages"), json=body))["item"]
+    assert again["message_id"] == first["message"]["message_id"]
+
+
 def test_history_and_favorites_reach_the_model(user, chat):
     _, first = user.ask(chat, "[[echo]] 记住 MEMO-history")
     user.answer_of(chat, first)
-    favorite = {"scope_type": "conversation", "scope_id": chat, "content": "收藏 MEMO-favorite"}
-    user.ok(user.http.post(f"{API}/favorites", json=favorite))
+    user.add_favorite(chat, "收藏 MEMO-favorite")
     _, second = user.ask(chat, "[[recall]] 说出标记")
     assert user.answer_of(chat, second) == "记得：MEMO-favorite、MEMO-history"
 

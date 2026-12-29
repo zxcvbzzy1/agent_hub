@@ -1,4 +1,4 @@
-"""契约用例访问后端的唯一入口。新旧后端的路径若有差异，只改这个文件。"""
+"""契约用例访问后端的唯一入口。接口路径有变化时，只改这个文件。"""
 from __future__ import annotations
 
 import json
@@ -22,6 +22,10 @@ def wait_until(probe: Callable[[], Any], what: str, timeout: float = WAIT) -> An
             return value
         time.sleep(0.1)
     raise AssertionError(f"{timeout:.0f} 秒内没有等到：{what}")
+
+
+def script(*calls: tuple[str, dict]) -> str:
+    return "\n".join(f"[[tool {name} {json.dumps(arguments, ensure_ascii=False)}]]" for name, arguments in calls)
 
 
 class EventStream:
@@ -88,7 +92,6 @@ class User:
         body = {"username": self.name, "email": f"{self.name}@example.com", "password": self.password}
         item = self.ok(self.http.post(f"{API}/auth/register", json=body))["item"]
         self.id, self.token = item["user"]["user_id"], item["token"]
-        self.http.cookies.clear()  # 用例只用 Bearer，避免 Cookie 掩盖鉴权问题
         self.http.headers["Authorization"] = f"Bearer {self.token}"
 
     @staticmethod
@@ -100,8 +103,8 @@ class User:
         body = {"name": "契约智能体", "role_prompt": "契约测试", "tool_names": list(tools)}
         return self.ok(self.http.post(f"{API}/agents", json=body))["item"]["agent_id"]
 
-    def create_conversation(self, agent_id: str, title: str = "契约会话") -> str:
-        response = self.http.post(f"{API}/agents/{agent_id}/conversations", json={"title": title})
+    def create_conversation(self, agent_id: str = "", title: str = "契约会话", **settings) -> str:
+        response = self.http.post(f"{API}/conversations", json={"title": title, "lead_agent_id": agent_id, **settings})
         return self.ok(response)["item"]["conversation_id"]
 
     def post_message(self, conversation_id: str, text: str, file_ids=(), **fields) -> httpx.Response:
@@ -112,7 +115,7 @@ class User:
         return self.ok(self.post_message(conversation_id, text, file_ids, **fields))["item"]
 
     def start_reply(self, conversation_id: str, message_id: str) -> httpx.Response:
-        return self.http.post(f"{API}/conversations/{conversation_id}/reply", json={"message_id": message_id})
+        return self.http.post(f"{API}/conversations/{conversation_id}/tasks", json={"message_id": message_id})
 
     def ask(self, conversation_id: str, text: str, file_ids=(), **fields) -> tuple[dict, str]:
         """发送消息并启动执行，返回 (消息, run_id)。"""
@@ -145,11 +148,36 @@ class User:
             headers["Last-Event-ID"] = last_id
         return EventStream(self.base_url, f"{API}/conversations/{conversation_id}/events", headers)
 
+    def run_stream(self, run_id: str, agent_id: str = "") -> EventStream:
+        headers = {"Authorization": f"Bearer {self.token}", "Accept": "text/event-stream"}
+        return EventStream(self.base_url, f"{API}/runs/{run_id}/events", headers, {"agent_id": agent_id})
+
     def run_events(self, run_id: str) -> list[dict]:
         return self.ok(self.http.get(f"{API}/runs/{run_id}/events"))["items"]
 
     def cancel_run(self, run_id: str) -> httpx.Response:
-        return self.http.post(f"{API}/runs/{run_id}/cancel")
+        return self.http.post(f"{API}/tasks/{run_id}/cancel")
+
+    def active_runs(self) -> list[str]:
+        return [task["run_id"] for task in self.ok(self.http.get(f"{API}/tasks/active"))["items"]]
+
+    def run_tools(self, conversation_id: str, *calls: tuple[str, dict], **fields) -> str:
+        """让智能体依次调用这些工具，等它回复后返回 run_id。"""
+        _, run_id = self.ask(conversation_id, script(*calls), **fields)
+        self.answer_of(conversation_id, run_id)
+        return run_id
+
+    def task(self, run_id: str) -> dict:
+        return self.ok(self.http.get(f"{API}/tasks/{run_id}"))["item"]
+
+    def artifacts_of(self, conversation_id: str, run_id: str) -> list[dict]:
+        parts = [part for m in self.messages(conversation_id)["items"]
+                 if m["run_id"] == run_id and m["sender_type"] == "agent" for part in m["content_parts"]]
+        return [part["metadata"]["artifact"] for part in parts if part["type"] == "artifact"]
+
+    def add_favorite(self, conversation_id: str, content: str) -> dict:
+        body = {"conversation_id": conversation_id, "content": content}
+        return self.ok(self.http.post(f"{API}/favorites", json=body))["item"]
 
     def questions(self, run_id: str) -> list[dict]:
         return self.ok(self.http.get(f"{API}/runs/{run_id}/confirmations"))["items"]

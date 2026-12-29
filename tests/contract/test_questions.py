@@ -67,7 +67,7 @@ def test_invalid_answers_keep_the_question_open(user, chat):
 def test_only_the_initiator_can_answer(user, other, chat):
     _, run_id = user.ask(chat, "[[ask]]")
     question = user.wait_question(run_id)
-    assert other.answer(question, ANSWERS).status_code == 403
+    assert other.answer(question, ANSWERS).status_code == 404
     user.cancel_run(run_id)
 
 
@@ -76,4 +76,4 @@ def test_cancelled_run_rejects_answers(user, chat):
     question = user.wait_question(run_id)
     assert user.cancel_run(run_id).status_code == 202
     user.wait_status(chat, message["message_id"], "cancelled")
-    assert user.answer(question, ANSWERS).status_code == 400
+    assert user.answer(question, ANSWERS).status_code == 409

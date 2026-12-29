@@ -23,8 +23,8 @@ def test_run_with_attachment_finishes(user, chat):
 
 def test_pending_file_belongs_to_the_uploader(user, other, chat):
     record = user.upload("private.txt", b"secret")
-    assert other.download(record["file_id"]).status_code == 403
-    assert other.delete_file(record["file_id"]).status_code == 403
+    assert other.download(record["file_id"]).status_code == 404
+    assert other.delete_file(record["file_id"]).status_code == 404
     assert user.download(record["file_id"]).content == b"secret"
 
 

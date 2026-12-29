@@ -8,6 +8,7 @@
 - ``[[bash]]``    先调用一次 bash，再结束
 - ``[[slow]]``    缓慢输出约 60 秒，用来测试取消
 - ``[[fail]]``    返回 HTTP 400
+- ``[[tool 工具名 {参数}]]``  依次调用这些工具，再结束。可以写多个，只调用这次请求提供的工具
 
 请求带 ``tools`` 时按原生工具调用格式回复，否则按现有的 JSON 决策格式回复。
 """
@@ -20,6 +21,7 @@ import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 SCENARIO = re.compile(r"\[\[(echo|recall|ask|bash|slow|fail)\]\]")
+SCRIPT = re.compile(r"\[\[tool (\w+) (?={)")
 MEMO = re.compile(r"MEMO-[0-9a-zA-Z]+")
 QUESTION = {"questions": [
     {"question": "选哪个颜色？", "type": "single", "options": ["红色", "蓝色"]},
@@ -45,6 +47,17 @@ def pick(messages: list[dict]) -> tuple[str, bool, str]:
     last_user = max((i for i, m in enumerate(visible) if m.get("role") == "user"), default=0)
     answered = any(m.get("role") == "tool" for m in visible[last_user:])
     return found[-1].group(1), answered or "[Observation]" in text[found[-1].end():], text
+
+
+def scripts(messages: list[dict], offered: set[str]) -> tuple[list[dict], int]:
+    """返回最后一条用户消息里写明的工具调用，以及已经执行过几个。"""
+    last = max((i for i, m in enumerate(messages) if m.get("role") == "user"), default=0)
+    text, calls, position = text_of(messages[last]) if messages else "", [], 0
+    while found := SCRIPT.search(text, position):
+        arguments, position = json.JSONDecoder().raw_decode(text, found.end())
+        if found.group(1) in offered:
+            calls.append({"tool_name": found.group(1), "arguments": arguments})
+    return calls, sum(message.get("role") == "tool" for message in messages[last:])
 
 
 def final_text(scenario: str, context: str) -> str:
@@ -85,6 +98,12 @@ class Handler(BaseHTTPRequestHandler):
         if scenario == "fail":
             return self._json(400, {"error": {"message": "contract failure", "type": "invalid_request_error"}})
         final, call = decision(scenario, done, context)
+        offered = {tool["function"]["name"] for tool in body.get("tools") or []}
+        planned, executed = scripts(body.get("messages", []), offered)
+        if "submit_decision" in offered:
+            final, call = "", {"tool_name": "submit_decision", "arguments": {"action": "continue", "reason": "契约测试"}}
+        elif planned:
+            final, call = ("契约回复：tool", None) if executed >= len(planned) else ("", planned[executed])
         deltas, reason = self._deltas(bool(body.get("tools")), scenario, final, call)
         if not body.get("stream"):
             message = {"role": "assistant", "content": "".join(d.get("content") or "" for d in deltas)}
@@ -97,7 +116,7 @@ class Handler(BaseHTTPRequestHandler):
     def _deltas(native: bool, scenario: str, final: str, call: dict | None) -> tuple[list[dict], str]:
         if native and call:
             function = {"name": call["tool_name"], "arguments": json.dumps(call["arguments"], ensure_ascii=False)}
-            return [{"tool_calls": [{"index": 0, "id": "call_contract", "type": "function", "function": function}]}], "tool_calls"
+            return [{"tool_calls": [{"index": 0, "id": f"call_{time.time_ns()}", "type": "function", "function": function}]}], "tool_calls"
         if native:
             content = final
         else:
