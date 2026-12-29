@@ -5,8 +5,8 @@ import time
 import uuid
 
 from application.services.events import EventStreamService
-from infra.runtime.control import current_execution_guard, ensure_execution_active, ExecutionRevoked
-from infra.tool.common_func import normalize_questions, validate_question_answers
+from domain.execution import current_execution_guard, ensure_execution_active, ExecutionRevoked
+from domain.questions import normalize_questions, validate_question_answers
 
 
 class HumanConfirmationService:

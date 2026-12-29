@@ -4,7 +4,7 @@ import asyncio
 import uuid
 from typing import Any
 
-from infra.db.mongodb import DocumentStore
+from application.ports import DocumentStore
 
 
 class ConversationService:

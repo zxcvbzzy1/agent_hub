@@ -9,13 +9,14 @@ from pathlib import Path
 from typing import Any
 
 from domain.tool import Tool
-from infra.config import bus, factory
-from infra.db.mongodb import DocumentStore
+
+from application.ports import DocumentStore, ToolCatalog
 
 
 class ToolRegistryService:
-    def __init__(self, store: DocumentStore, root_dir: Path) -> None:
+    def __init__(self, store: DocumentStore, root_dir: Path, catalog: ToolCatalog) -> None:
         self._store = store
+        self._catalog = catalog
         self._upload_dir = root_dir / "infra" / "tool" / "uploaded"
         self._upload_dir.mkdir(parents=True, exist_ok=True)
         self.load_builtin_tools()
@@ -23,15 +24,7 @@ class ToolRegistryService:
         self._apply_persisted_runtime_config()
 
     def load_builtin_tools(self) -> None:
-        import infra.tool.builtin.ask_user  # noqa: F401
-        import infra.tool.builtin.system  # noqa: F401
-        import infra.tool.builtin.artifacts  # noqa: F401
-        import infra.tool.builtin.deploy  # noqa: F401
-        import infra.tool.builtin.file_tools  # noqa: F401
-        import infra.tool.builtin.diff_editor  # noqa: F401
-        import infra.tool.builtin.skill  # noqa: F401
-        import infra.tool.builtin.delegate_agent  # noqa: F401
-        import infra.tool.tools_attach_methods  # noqa: F401
+        self._catalog.load_builtin()
         # 加载技能文件并把检索器注册到 runtime_hooks（系统召回 + recall_skill 工具共用）。
         # 放在工具加载阶段：agent_flow 与 im_backend 两条启动路径都会经过这里，幂等。
         from domain.skill import bootstrap_skills
@@ -44,12 +37,10 @@ class ToolRegistryService:
         config 存在 tools 记录的独立 `config` 字段，不会被 _persist_registered_tools 的 $set 覆盖。
         """
         try:
-            from infra.tool.builtin import system
-
             record = self._store.find_one("tools", {"tool_id": "bash"}) or {}
             cfg = record.get("config") or {}
             if cfg:
-                system.set_bash_settings(
+                self._catalog.configure_bash(
                     danger_policy=cfg.get("danger_policy"),
                     auto_confirm=cfg.get("auto_confirm"),
                 )
@@ -76,8 +67,7 @@ class ToolRegistryService:
         name = record.get("name") or record.get("tool_id") or tool_id
         Tool._registry = [tool for tool in Tool._registry if tool.name != name]
         Tool._registry_dict.pop(name, None)
-        if hasattr(factory, "_specs"):
-            factory._specs.pop(name, None)
+        self._catalog.unregister(name)
 
         source_deleted = False
         source_path = record.get("source_path")
@@ -118,7 +108,7 @@ class ToolRegistryService:
             input_schema=input_schema,
             metadata=metadata or {},
         )
-        factory._build_and_register_list([tool], bus)
+        self._catalog.register(tool)
 
         if source_code.strip():
             self._import_file(module_path)
@@ -160,7 +150,7 @@ class ToolRegistryService:
     def _tool_to_dict(self, tool: Tool) -> dict[str, Any]:
         event_names: list[str] = []
         try:
-            event_names = factory.tool(tool.name).all_event_names()
+            event_names = self._catalog.event_names(tool.name)
         except Exception:
             pass
         return {

@@ -10,8 +10,9 @@ from typing import Any
 
 from domain.runtime_hooks import get_run_context_provider
 from domain.run_context import current_execution_id
-from infra.runtime.control import ensure_execution_active
+from domain.execution import ensure_execution_active
 from domain.json_parse import robust_json_load
+from application.ports import QuestionAsker
 from application.services.events import EventStreamService
 from domain.memory.long.chunking import EstimatedTokenCounter
 
@@ -29,6 +30,7 @@ class StreamingObservableLLMClient:
         agent_type: str,
         context_engine=None,
         context_id: str = '',
+        ask_question: QuestionAsker | None = None,
     ) -> None:
         self._base = base_llm
         self._streams = streams
@@ -40,6 +42,7 @@ class StreamingObservableLLMClient:
         self.context_window = getattr(base_llm, 'context_window', None)
         self.context_engine, self.context_id = context_engine, context_id
         self.agent = None
+        self._ask_question = ask_question
         self.trace_metadata = {}
 
     async def chat(self, messages: list, *, max_tokens=None, purpose='') -> str:
@@ -55,10 +58,9 @@ class StreamingObservableLLMClient:
             usage = self.context_snapshot(messages, call_role)
             usage['call_id'] = call_id
             while self.context_window and usage['input_tokens'] > self.context_window:
-                if self.agent is None:
+                if self.agent is None or self._ask_question is None:
                     raise ValueError('输入超过上下文容量')
-                from infra.context.runtime import request_agent_question
-                result = await request_agent_question(self.agent, [{
+                result = await self._ask_question(self.agent, [{
                     'question': '当前输入超过模型上下文容量，是否重试压缩？压缩失败的原始反馈仍然保留。',
                     'type': 'single', 'options': ['重试压缩', '取消本次任务'],
                 }])

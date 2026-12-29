@@ -6,25 +6,13 @@ import logging
 import time
 import uuid
 from contextlib import contextmanager
-from contextvars import ContextVar
 from redis.exceptions import WatchError, RedisError
+
+from domain.execution import ExecutionRevoked, current_execution_guard, ensure_execution_active
 
 log = logging.getLogger(__name__)
 ACTIVE = {"pending", "running"}
 REDIS_FAILURES = (RedisError, OSError, TimeoutError)
-
-
-class ExecutionRevoked(asyncio.CancelledError):
-    """The execution owner has lost permission; this is not a user cancellation."""
-
-
-current_execution_guard = ContextVar("execution_guard", default=None)
-
-
-async def ensure_execution_active():
-    guard = current_execution_guard.get()
-    if guard is not None:
-        await guard()
 
 
 def encode(value):

@@ -6,7 +6,7 @@
 - **L2**：MongoDB `long_memory_sources` 和 `long_memory_blocks`；结构见 `models.py`。文件路径相对 store；行号从 1 开始，首尾均包含。规则块正文等于文件对应完整行；JEV 提取块正文是提取结果，行号仅定位原文证据，不要求逐字相等。
 - **L1**：每用户一份逻辑 `MEMORY.md`，后台按新增 L2 增量整合。`MemoryDocumentProvider` 在运行开始绑定已发布文件快照，不按当前问题动态召回。旧 `LongTermMemoryProvider` 仅用于 BM25 诊断格式化。
 
-领域模块定义模型、运行时选项、模型接口和版本化提示词，`infra/memory/` 实现 MongoDB、文件系统、JEV SDK 和提取 LLM 适配器，`application/services/long_memory.py` 提供归档、生命周期、运行时召回及 `build_long_memory()` 组装函数；`memory_processing.py` 编排后台批次。`infra` 不导入 `application`，不新增 bootstrap。IM 个人检索配置与管理分页位于 `im_backend`，通过 `settings_loader` 将检索设置传给下一次运行。API 与 IM lifespan 启停记忆处理服务；`/memory` 提供记忆查询、检索测试和记忆生成管理。
+领域模块定义模型、运行时选项、模型接口和版本化提示词，`infra/memory/` 实现 MongoDB、文件系统、JEV SDK 和提取 LLM 适配器，`application/services/long_memory.py` 提供归档、生命周期和运行时召回，`bootstrap/long_memory.py` 的 `build_long_memory()` 负责组装；`memory_processing.py` 编排后台批次。`infra` 不导入 `application`。IM 个人检索配置与管理分页位于 `im_backend`，通过 `settings_loader` 将检索设置传给下一次运行。API 与 IM lifespan 启停记忆处理服务；`/memory` 提供记忆查询、检索测试和记忆生成管理。
 
 IM 群聊派发、私聊回复和重新生成均以**登录用户**构造 `MemoryScope`。旧调用未提供可信身份时跳过长期记忆，不使用公共默认用户。内部 `create_run` 可传 `memory_scope` 和 `user_question`；后者是完整用户原问题，独立于执行用的拼接 prompt。
 

@@ -9,16 +9,20 @@ from application.services.agents import AgentFactoryService
 from application.services.contexts import ContextService
 from application.services.conversations import ConversationService
 from application.services.events import EventStreamService
-from application.services.long_memory import build_long_memory
 from application.services.runs import RunOrchestrationService
 from application.services.tools import ToolRegistryService
+from bootstrap.long_memory import build_long_memory
 from domain.runtime_hooks import (
     register_human_approval_provider,
     register_run_context_provider,
     register_tool_event_observer,
 )
+from infra.agent_capabilities import NativeAgentCapabilities
 from infra.config import factory, llm_client
+from infra.context.runtime import clarify_invalid_replan
 from infra.db.mongodb import DocumentStore
+from infra.runtime import RedisRuntime
+from infra.tool.catalog import EventToolCatalog
 
 from api.core.config import settings
 
@@ -27,16 +31,17 @@ class ServiceContainer:
     def __init__(self) -> None:
         self.root_dir = Path(__file__).resolve().parents[2]
         self.store = DocumentStore(settings.mongo_url, settings.mongo_db)
-        self.events = EventStreamService(self.store)
+        self.events = EventStreamService(self.store, RedisRuntime())
         self.runtime = self.events.runtime
         self.frontend_bridge = FrontendEventBridge(self.events, factory)
         self.human_confirmations = HumanConfirmationService(self.events)
         register_tool_event_observer(self.frontend_bridge)
         register_human_approval_provider(self.human_confirmations)
         register_run_context_provider(self.frontend_bridge)
-        self.tools = ToolRegistryService(self.store, self.root_dir)
+        self.tools = ToolRegistryService(self.store, self.root_dir, EventToolCatalog())
         self.contexts = ContextService(self.store)
-        self.agents = AgentFactoryService(self.store, self.contexts, llm_client, self.events)
+        self.agents = AgentFactoryService(
+            self.store, self.contexts, llm_client, self.events, capabilities=NativeAgentCapabilities())
         self.long_memory = build_long_memory(self.store, self.root_dir / "store", runtime=self.runtime)
         self.runs = RunOrchestrationService(
             self.store,
@@ -45,6 +50,7 @@ class ServiceContainer:
             self.events,
             self.frontend_bridge,
             long_memory=self.long_memory,
+            on_invalid_replan=clarify_invalid_replan,
         )
         self.conversations = ConversationService(self.store, self.runtime, long_memory=self.long_memory)
 

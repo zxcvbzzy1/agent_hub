@@ -12,10 +12,9 @@ from domain.context.context import ContextEngine
 from domain.event import Event, EventBusPort
 from domain.run_context import current_run_id, current_execution_id
 from domain.memory.long.models import MemoryScope
-from infra.db.mongodb import DocumentStore
-from infra.runtime.control import ExecutionRevoked, ensure_execution_active
-from infra.context.runtime import clarify_invalid_replan
+from domain.execution import ExecutionRevoked, ensure_execution_active
 
+from application.ports import DocumentStore, InvalidReplanHandler
 from application.services.agents import AgentFactoryService
 from application.services.contexts import ContextService
 from application.events.bridge import FrontendEventBridge
@@ -119,8 +118,11 @@ class RunOrchestrationService:
         frontend_bridge: FrontendEventBridge,
         long_memory=None,
         memory_coordinator=None,
+        *,
+        on_invalid_replan: InvalidReplanHandler,
     ) -> None:
         self._store = store
+        self._on_invalid_replan = on_invalid_replan
         self._agents = agent_service
         self._contexts = context_service
         self._streams = streams
@@ -417,7 +419,7 @@ class RunOrchestrationService:
             run_id=run_id,
             streams=self._streams,
             states=self.states,
-            on_invalid_replan=clarify_invalid_replan,
+            on_invalid_replan=self._on_invalid_replan,
         )
         await orchestrator.start(record["prompt"])
         await self._update_run(run_id, {

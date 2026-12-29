@@ -33,7 +33,7 @@ from domain.context.strategy import (
 )
 from domain.context.strategy import FilterByToolStrategy, LatestOnlyStrategy, SummarizeStrategy
 from domain.memory.short.default_short_term_memory import DefaultShortTermMemory
-from infra.db.mongodb import DocumentStore
+from application.ports import DocumentStore
 
 
 class ContextService:

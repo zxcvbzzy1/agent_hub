@@ -18,7 +18,7 @@ from domain.context.strategy import CompactHistoryStrategy, FullHistoryStrategy
 from domain.memory.long.providers import MemoryDocumentProvider
 from infra.tool.builtin import ask_user
 import infra.tool.tools_attach_methods  # 注册工具中间件和结果回调
-from infra.context.runtime import bind_context_runtime, clarify_invalid_replan
+from infra.context.runtime import bind_context_runtime, clarify_invalid_replan, request_agent_question
 from application.services.llm_streaming import StreamingObservableLLMClient
 
 # LLM 客户端配置
@@ -63,7 +63,8 @@ planner = PlanAgent(
     id="plan_agent",
     name="任务编排者",
     llm=StreamingObservableLLMClient(llm_client, None, agent_id='plan_agent',
-        agent_name='任务编排者', agent_type='planner', context_engine=planner_context),
+        agent_name='任务编排者', agent_type='planner', context_engine=planner_context,
+        ask_question=request_agent_question),
     context=planner_context,
 )
 

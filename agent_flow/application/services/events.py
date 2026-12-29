@@ -8,8 +8,8 @@ from contextlib import asynccontextmanager
 
 from redis.exceptions import RedisError
 from domain.run_context import current_execution_id
-from infra.runtime import RedisRuntime
-from infra.runtime.control import current_execution_guard, ensure_execution_active, ExecutionRevoked
+from application.ports import DocumentStore, ExecutionRuntime
+from domain.execution import current_execution_guard, ensure_execution_active, ExecutionRevoked
 
 DELTAS = {'llm.delta'}
 BUSINESS_EVENTS = {
@@ -42,11 +42,11 @@ def scope_delivery(event):
 
 
 class EventStreamService:
-    """Application-owned event classification; Redis only transports one channel."""
+    """Application-owned event classification; the runtime only transports one channel."""
 
-    def __init__(self, store, runtime: RedisRuntime | None = None):
+    def __init__(self, store: DocumentStore, runtime: ExecutionRuntime):
         self._store = store
-        self.runtime = runtime or RedisRuntime()
+        self.runtime = runtime
         self.runtime.journal.bind(store)
         self._subscribers = []
 

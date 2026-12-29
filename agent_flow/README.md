@@ -32,7 +32,7 @@ plan agent构建，基于agent基类构建计划型agent
 - `domain/agent/`：具体 Agent 模式，包括 ReACT 执行型 Agent、PlanAgent 能力对象、多 Agent 编排者。
 - `infra/tool/`：工具声明、工具事件绑定、工具具体实现。
 
-本模块的导入方向为 `application → infra → domain`，应用层也可直接使用领域层。`domain` 不导入另外两层，`infra` 不导入 `application`；`api` 是三层外的 HTTP 入口。长期记忆的 `build_long_memory()` 位于 `application/services/long_memory.py`，`infra/memory/` 包含存储、JEV SDK 和提取 LLM 适配器；`application/services/memory_processing.py` 编排持久化批次和后台恢复。新 run 默认 JEV 处理，不转换已有记忆；配置和环境变量见[长期记忆说明](domain/memory/long/README.md)。
+本模块的导入方向为 `application → domain`、`infra → domain`，`application` 与 `infra` 互不导入。应用层需要的外部能力在 `application/ports.py` 中定义为接口，由 `infra` 实现，由 `bootstrap` 或宿主装配后传入；`api` 是 HTTP 入口。长期记忆的 `build_long_memory()` 位于 `bootstrap/long_memory.py`，`infra/memory/` 包含存储、JEV SDK 和提取 LLM 适配器；`application/services/memory_processing.py` 编排持久化批次和后台恢复。新 run 默认 JEV 处理，不转换已有记忆；配置和环境变量见[长期记忆说明](domain/memory/long/README.md)。
 
 
 ## 工具注入与事件调用流程
@@ -542,10 +542,13 @@ application/
     bridge.py                      # 内部事件到前端 SSE 的桥接
     human_confirmation.py          # 网页人类确认 pending/resolve 管理
     schemas.py                     # 前端事件 payload 构造
-  agent/
-    bash_agent.py                  # bash ReACT agent 应用示例
-    story_write_agent.py           # 故事写作 ReACT agent 应用示例
-    orchestrator_executors.py      # 编排者-执行者应用示例
+  ports.py                         # 应用层依赖的外部能力接口
+
+bootstrap/
+  long_memory.py                   # 长期记忆装配
+  examples/
+    bash_agent.py                  # bash ReACT agent 装配示例
+    orchestrator_executors.py      # 编排者-执行者装配示例
 
 domain/
   agent_base.py                    # ReACT executor 基类

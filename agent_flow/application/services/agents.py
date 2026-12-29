@@ -9,13 +9,8 @@ from domain.agent.vlm import Vlm
 from domain.context.context import ContextEngine
 from domain.run_context import current_run_id
 from domain.runtime_hooks import get_run_context_provider
-from infra.LLM.LLM_infra import LLM_Client
-from infra.db.mongodb import DocumentStore
-from infra.context.runtime import bind_context_runtime
-from infra.LLM.images import ImageRuntime
-from infra.config import vlm_client
-from infra.tool.builtin.delegate_agent import DelegateAgentTool
 
+from application.ports import AgentCapabilities, DocumentStore, LLMClient
 from application.services.contexts import ContextService
 from application.services.events import EventStreamService
 from application.services.llm_streaming import StreamingObservableLLMClient
@@ -72,16 +67,17 @@ class AgentFactoryService:
         self,
         store: DocumentStore,
         context_service: ContextService,
-        llm_client: LLM_Client,
+        llm_client: LLMClient,
         events: EventStreamService | None = None,
-        *, vision_client=None,
+        *, capabilities: AgentCapabilities, vision_client: LLMClient | None = None,
     ) -> None:
         self._store = store
         self._contexts = context_service
         self._llm = llm_client
         self._events = events
-        self._vision_llm = vision_client if vision_client is not None else vlm_client
-        self.image_runtime = ImageRuntime(self._vision_llm, resolve_upload=self.resolve_image_upload)
+        self._capabilities = capabilities
+        self._vision_llm = vision_client if vision_client is not None else capabilities.vision_client
+        self.image_runtime = capabilities.create_image_runtime(self._vision_llm, self.resolve_image_upload)
         self._delegate_tool = self._build_delegate_tool()
         self._agents: dict[str, AgentBase | PlanAgent] = {}
         self.ensure_default_agents()
@@ -364,7 +360,7 @@ class AgentFactoryService:
             agent.inject_attribute(description=description)
         async def publish(name, payload):
             await self._events.publish_context_event(llm._run_id(), name, payload)
-        bind_context_runtime(agent, publish=publish if getattr(self, '_events', None) is not None else None)
+        self._capabilities.bind_context(agent, publish=publish if getattr(self, '_events', None) is not None else None)
         if isinstance(llm, StreamingObservableLLMClient):
             llm.agent = agent
             llm.context_engine = agent.context_engine
@@ -382,6 +378,7 @@ class AgentFactoryService:
             agent_name=record["name"],
             agent_type=record.get("agent_type", "executor"),
             context_id=record.get('context_id', ''),
+            ask_question=self._capabilities.ask_question,
         )
 
     def bind_agent_capabilities(self, agent):
@@ -394,11 +391,13 @@ class AgentFactoryService:
 
     def _build_delegate_tool(self):
         events = getattr(self, '_events', None)
+        ask_question = self._capabilities.ask_question
 
-        # Capture only the event service; the tool never receives this factory.
+        # Capture only these two services; the tool never receives this factory.
         def wrap_llm(base_llm, child, parent):
             llm = StreamingObservableLLMClient(base_llm, events,
-                agent_id=child.id, agent_name=child.name, agent_type='executor', context_engine=child.context_engine)
+                agent_id=child.id, agent_name=child.name, agent_type='executor', context_engine=child.context_engine,
+                ask_question=ask_question)
             llm.agent = child
             llm.trace_metadata = {'temporary': True, 'parent_agent_id': parent.id}
             return llm
@@ -410,7 +409,7 @@ class AgentFactoryService:
                 run_id = provider.run_id_for_agent(payload['agent_id']) if provider is not None else ''
             await events.publish_context_event(run_id, name, payload)
 
-        return DelegateAgentTool(
+        return self._capabilities.create_delegate_tool(
             text_llm=getattr(self, '_llm', None), vision_llm=getattr(self, '_vision_llm', None),
             image_runtime=getattr(self, 'image_runtime', None),
             wrap_llm=wrap_llm if events is not None else None,

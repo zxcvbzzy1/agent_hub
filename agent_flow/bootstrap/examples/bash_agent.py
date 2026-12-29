@@ -13,7 +13,7 @@ from domain.context.strategy import CompactHistoryStrategy, FullHistoryStrategy
 from domain.memory.long.providers import MemoryDocumentProvider
 from domain.memory.short.default_short_term_memory import DefaultShortTermMemory
 
-from infra.context.runtime import bind_context_runtime
+from infra.context.runtime import bind_context_runtime, request_agent_question
 from application.services.llm_streaming import StreamingObservableLLMClient
 
 # LLM 客户端配置
@@ -81,7 +81,8 @@ operator = OperatorExecutor(
     id="operator",
     name="系统操作执行者",
     llm=StreamingObservableLLMClient(llm_client, None, agent_id='operator',
-        agent_name='系统操作执行者', agent_type='executor', context_engine=operator_context),
+        agent_name='系统操作执行者', agent_type='executor', context_engine=operator_context,
+        ask_question=request_agent_question),
     context=operator_context,
 )
 operator._llm.agent = operator

@@ -2,7 +2,7 @@
 import asyncio
 import logging
 import time
-from infra.runtime.control import ExecutionRevoked, current_execution_guard, ensure_execution_active
+from domain.execution import ExecutionRevoked, current_execution_guard, ensure_execution_active
 from redis.exceptions import RedisError
 
 

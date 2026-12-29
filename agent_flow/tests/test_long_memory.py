@@ -9,6 +9,7 @@ import time
 from contextlib import asynccontextmanager
 from pathlib import Path
 from types import SimpleNamespace
+from unittest.mock import AsyncMock
 
 import pytest
 
@@ -415,7 +416,7 @@ def run_harness(memory, mode="react"):
     step_engine = ContextEngine([UserPromptProvider()], DefaultShortTermMemory(["agent_history", "tool_respond", "error", "skill"]))
     frontend = SimpleNamespace(register_agent_run=lambda *a: None, unregister_agent_run=lambda *a: None)
     runs = RunOrchestrationService(store, factory, SimpleNamespace(get_engine=lambda cid: step_engine), events, frontend,
-                                   long_memory=memory)
+                                   long_memory=memory, on_invalid_replan=AsyncMock())
     return runs, events, agents, captured
 
 
