@@ -3,8 +3,8 @@ import { message } from 'ant-design-vue'
 import { filesApi } from '@/api/files'
 import { createUUID } from '@/utils/uuid'
 
-export function useChatFiles(targetKey) {
-  const drafts = reactive({})
+export function useChatFiles(targetKey, retainedDrafts = null) {
+  const drafts = reactive(retainedDrafts || {})
   function forKey(key) {
     return drafts[key] ||= { requestId: createUUID(), text: '', items: [], mentions: [], reply: null, quote: null, selection: null }
   }

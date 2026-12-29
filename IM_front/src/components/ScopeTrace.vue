@@ -1,7 +1,8 @@
 <script setup>
-import { computed, onUnmounted, ref, watch } from 'vue'
+import { computed, onUnmounted, toRefs, watch } from 'vue'
 import { LoadingOutlined, RightOutlined, StopOutlined } from '@ant-design/icons-vue'
 import { eventTitle, eventContent, eventColor, eventTone } from '@/utils/runtimeEvents'
+import { useChatItemState, useTimelineActivity } from '@/composables/useChatPage'
 import { scopeTraceView } from '@/utils/scopeTraces'
 import { gatewayCallLabel } from '@/utils/gatewayStatus'
 const props = defineProps({
@@ -13,8 +14,9 @@ const props = defineProps({
   gatewayCalls: { type: Array, default: () => [] },
 })
 defineEmits(['stop'])
-const open = ref(false)
-const opened = ref(new Set())
+const { state: ui } = useChatItemState(`trace:${props.trace.key}`, () => ({ open: false, opened: new Set() }))
+const { open, opened } = toRefs(ui)
+useTimelineActivity(() => open.value)
 const view = computed(() => scopeTraceView(props.trace))
 const state = computed(() => {
   void props.revision
@@ -49,7 +51,7 @@ watch([open, () => view.value.query?.event_id], () => {
   if (activeQuery) props.client.collapse(activeQuery)
   activeQuery = open.value ? view.value.query : null
   if (activeQuery) void props.client.expand(activeQuery)
-})
+}, { immediate: true })
 async function toggleEvent(event) {
   const next = new Set(opened.value)
   if (next.has(event.event_id)) next.delete(event.event_id)

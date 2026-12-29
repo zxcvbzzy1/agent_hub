@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
+import { computed, inject, onMounted, onUnmounted, reactive, ref, toRefs, watch } from 'vue'
 import { message } from 'ant-design-vue'
 import {
   BranchesOutlined,
@@ -21,14 +21,26 @@ import {
   SaveOutlined,
 } from '@ant-design/icons-vue'
 import { imApi } from '@/api/im'
-import { looksLikeMarkdownDoc, renderMarkdown } from '@/utils/markdown'
+import { looksLikeMarkdownDoc } from '@/utils/markdownDocument'
+import MarkdownContent from './MarkdownContent.vue'
+import { CHAT_PAGE, useChatItemState, useTimelineActivity } from '@/composables/useChatPage'
 
 const props = defineProps({
   artifact: { type: Object, default: () => ({}) },
   // 放大查看：头部「放大」按钮是否可用。卡片在全屏预览弹窗内再次渲染时由父级传 false 关闭，避免递归放大。
   expandable: { type: Boolean, default: true },
+  stateKey: { type: String, default: 'artifact' },
 })
 const emit = defineEmits(['selection-edit', 'expand'])
+const page = inject(CHAT_PAGE, null)
+const { state: ui } = useChatItemState(props.stateKey, () => ({
+  applyState: 'idle', appliedVersion: 0, saving: false,
+  historyOpen: false, historyLoading: false, historyItems: [],
+  docMode: 'preview', docContent: '', sourceContent: null,
+  webExpanded: true, expandedSegments: new Set(),
+}))
+const { applyState, appliedVersion, saving, historyOpen, historyLoading, historyItems,
+  docMode, docContent, webExpanded, expandedSegments } = toRefs(ui)
 
 const artifactType = computed(() => (props.artifact?.type || 'message').toLowerCase())
 const title = computed(() => props.artifact?.title || defaultTitle(artifactType.value))
@@ -55,8 +67,7 @@ function emitExpand() {
 }
 
 // 一键应用 Diff：仅回传 edit_id，落盘内容/路径由服务端 pending 记录决定
-const applyState = ref('idle') // idle | applying | applied
-const appliedVersion = ref(0)
+
 async function handleApplyDiff() {
   if (!editId.value || applyState.value === 'applying') return
   applyState.value = 'applying'
@@ -72,7 +83,7 @@ async function handleApplyDiff() {
 }
 
 // 文档卡片编辑回写原文件
-const saving = ref(false)
+
 async function handleSaveDocument() {
   if (!canSaveDoc.value || saving.value) return
   saving.value = true
@@ -93,9 +104,7 @@ async function handleSaveDocument() {
 }
 
 // 版本历史
-const historyOpen = ref(false)
-const historyLoading = ref(false)
-const historyItems = ref([])
+
 async function openHistory() {
   if (!canShowHistory.value) return
   historyOpen.value = true
@@ -169,28 +178,35 @@ const typeMeta = {
 const headerIcon = computed(() => (typeMeta[artifactType.value] || typeMeta.message).icon)
 const typeLabel = computed(() => (typeMeta[artifactType.value] || typeMeta.message).label)
 
-// document 本地编辑态（不回写后端）
-const docMode = ref('preview')
-const docContent = ref('')
+// 文档草稿由页面持有，离屏再进入时恢复。
 watch(
   () => props.artifact,
   (value) => {
-    docContent.value = value?.content || ''
-    docMode.value = 'preview'
+    const content = value?.content || ''
+    if (ui.sourceContent === content) return
+    // Re-entering the viewport must not reset an unsaved document draft.
+    if (docMode.value !== 'edit') {
+      docContent.value = content
+      docMode.value = 'preview'
+    }
+    ui.sourceContent = content
   },
   { immediate: true, deep: true },
 )
 
-// web 预览是否展开 iframe
-const webExpanded = ref(true)
-
 // deploy 卡片本地状态
-const deployStatus = ref(props.artifact?.status || 'stopped')
-const deployUrl = ref(props.artifact?.url || '')
-const deployPort = ref(props.artifact?.port || '')
+const deployment = page && props.artifact?.deployment_id
+  ? page.deployment(props.artifact.deployment_id, {
+    status: props.artifact.status || 'stopped', url: props.artifact.url || '', port: props.artifact.port || '',
+  }) : {
+    status: props.artifact?.status || 'stopped', url: props.artifact?.url || '', port: props.artifact?.port || '',
+  }
+const { status: deployStatus, url: deployUrl, port: deployPort } = toRefs(page && props.artifact?.deployment_id
+  ? deployment : reactive(deployment))
 let heartbeatTimer = null
 
 function startHeartbeat() {
+  if (page) return
   stopHeartbeat()
   const id = props.artifact?.deployment_id
   if (!id) return
@@ -261,7 +277,7 @@ async function downloadDeploy() {
 }
 
 onMounted(async () => {
-  if (artifactType.value !== 'deploy') return
+  if (page || artifactType.value !== 'deploy') return
   // failed 状态不查询、不覆盖
   if (deployStatus.value !== 'running') return
   // 持久化的 status 是 running：与后端实时对账，避免刷新后误显示“运行中”
@@ -302,6 +318,11 @@ watch(
   },
 )
 
+useTimelineActivity(() => docMode.value === 'edit' || saving.value || historyOpen.value
+  || historyLoading.value || applyState.value === 'applying' || Boolean(selectionText.value)
+  || (artifactType.value === 'web' && webExpanded.value)
+  || (artifactType.value === 'deploy' && deployStatus.value === 'running'))
+
 const diffRows = computed(() => {
   if (artifactType.value !== 'diff') return []
   const before = String(props.artifact?.before ?? '').split('\n')
@@ -324,12 +345,11 @@ const diffRows = computed(() => {
 })
 
 // diff 折叠逻辑
-// expandedSegments: 已展开的折叠段 id 集合（用 reactive Set）
-const expandedSegments = reactive(new Set())
+// expandedSegments 保存在页面级状态中。
 
 // 每当 diffRows 变化时，重置展开状态
 watch(diffRows, () => {
-  expandedSegments.clear()
+  expandedSegments.value.clear()
 })
 
 const CONTEXT = 3
@@ -344,7 +364,7 @@ const diffSegments = computed(() => {
   // 全部未改动时：整体折叠为一个占位，可展开
   if (!hasAnyChanged) {
     const segId = 'all'
-    if (expandedSegments.has(segId)) {
+    if (expandedSegments.value.has(segId)) {
       return [{ type: 'rows', rows, segId: null }]
     }
     return [{ type: 'collapsed', rows, hiddenCount: rows.length, segId }]
@@ -377,7 +397,7 @@ const diffSegments = computed(() => {
       const hiddenRows = rows.slice(start, i)
       const segId = `collapsed-${segIdx}`
       segIdx += 1
-      if (expandedSegments.has(segId)) {
+      if (expandedSegments.value.has(segId)) {
         segments.push({ type: 'rows', rows: hiddenRows, segId })
       } else {
         segments.push({ type: 'collapsed', rows: hiddenRows, hiddenCount: hiddenRows.length, segId })
@@ -389,10 +409,10 @@ const diffSegments = computed(() => {
 })
 
 function toggleSegment(segId) {
-  if (expandedSegments.has(segId)) {
-    expandedSegments.delete(segId)
+  if (expandedSegments.value.has(segId)) {
+    expandedSegments.value.delete(segId)
   } else {
-    expandedSegments.add(segId)
+    expandedSegments.value.add(segId)
   }
 }
 
@@ -618,8 +638,7 @@ function downloadArtifact() {
 
     <!-- message -->
     <div v-if="artifactType === 'message'" class="artifact-body artifact-message-body">
-      <!-- eslint-disable-next-line vue/no-v-html -->
-      <div v-if="artifact.content" class="md-body" v-html="renderMarkdown(artifact.content)"></div>
+      <MarkdownContent v-if="artifact.content" :text="artifact.content" />
       <a-empty v-else description="空消息" :image-style="{ height: '40px' }" />
     </div>
 
@@ -672,8 +691,7 @@ function downloadArtifact() {
         :auto-size="{ minRows: 4, maxRows: 18 }"
         class="artifact-doc-editor"
       />
-      <!-- eslint-disable-next-line vue/no-v-html -->
-      <div v-else-if="isMarkdownDoc" class="md-body artifact-doc-preview-md" v-html="renderMarkdown(docContent)"></div>
+      <MarkdownContent v-else-if="isMarkdownDoc" class="artifact-doc-preview-md" :text="docContent" />
       <pre v-else class="artifact-doc-preview"><code>{{ docContent }}</code></pre>
     </div>
 

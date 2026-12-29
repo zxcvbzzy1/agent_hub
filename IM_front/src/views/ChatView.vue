@@ -67,7 +67,10 @@ import { mergeToolGroupSelection } from '@/utils/toolSelection'
 import ContextUsage from '@/components/ContextUsage.vue'
 import { useContextUsage } from '@/composables/useContextUsage'
 import { useComposerPlan } from '@/composables/useComposerPlan'
-import { renderMarkdown, looksLikeMarkdownDoc } from '@/utils/markdown'
+import { looksLikeMarkdownDoc } from '@/utils/markdownDocument'
+import MarkdownContent from '@/components/MarkdownContent.vue'
+import ChatTimeline from '@/components/ChatTimeline.vue'
+import { useChatPage } from '@/composables/useChatPage'
 import { createUUID } from '@/utils/uuid'
 
 const im = useIMStore()
@@ -76,7 +79,10 @@ const listRef = ref(null)
 const composerRef = ref(null)
 const composerDockRef = ref(null)
 const composerDockHeight = ref(0)
+const heroRef = ref(null)
+const heroHeight = ref(0)
 let composerDockObserver
+let heroObserver
 const creatingRoom = ref(false)
 const sending = ref(false)
 const drawerOpen = ref(false)
@@ -92,6 +98,7 @@ const draftKey = computed(() => {
   if (im.currentRoom?.type === 'group') return `group:${im.currentRoom.room_id}:${im.currentGroupConversation?.conversation_id || ''}`
   return im.currentConversation ? `conversation:${im.currentConversation.conversation_id}` : `agent:${im.currentAgentId}`
 })
+const chatPage = useChatPage(draftKey, imApi)
 const chatFiles = useChatFiles(draftKey)
 const runSettings = useChatRunSettings(im, draftKey)
 const extensionSettings = computed(() => ({
@@ -288,8 +295,6 @@ const mentionCandidates = computed(() => {
 
 const displayEvents = computed(() => compactLlmEvents(im.events))
 
-// 仅在已分页的长对话里提示"到顶了"，短对话（首屏即全量）不显示，避免噪声。
-const showHistoryStart = computed(() => !im.hasMoreMessages && chatItems.value.length > 20)
 
 const runningGroupTask = computed(() => {
   if (im.currentRoom?.type !== 'group') return null
@@ -343,35 +348,7 @@ const chatItems = computed(() => {
   })
 })
 
-const chatScrollSignature = computed(() => {
-  return chatItems.value
-    .map((entry) => {
-      if (entry.kind === 'message') {
-        const messageItem = entry.message
-        const contentSize = (messageItem.content_parts || [])
-          .map((part) => part.text || part.diff || part.title || part.description || part.name || part.url || part.type || '')
-          .join('').length
-        return `m:${messageItem.message_id}:${messageItem.status}:${messageItem.created_at}:${contentSize}`
-      }
-      if (entry.kind === 'scope-trace') {
-        const trace = entry.trace
-        return `s:${trace.key}:${trace.event_count}:${trace.updated_at}`
-      }
-      if (entry.kind === 'trace') {
-        const trace = entry.trace
-        const latest = trace.latest_event || {}
-        return `t:${trace.key}:${trace.resolved}:${trace.event_count}:${latest.event_id || latest.name}:${latest.created_at}`
-      }
-      if (entry.kind === 'artifact') {
-        const artifact = entry.artifact || {}
-        const size = (artifact.content || artifact.url || artifact.after || artifact.html || '').length
-        return `a:${entry.key}:${artifact.type}:${size}`
-      }
-      const event = entry.event
-      return `e:${event.event_id || entry.key}:${event.name}:${event.created_at}`
-    })
-    .join('|')
-})
+watch(chatItems, items => chatPage.syncDeployments(items), { immediate: true })
 
 function agentById(agentId) {
   return im.agents.find((agent) => agent.agent_id === agentId)
@@ -1277,29 +1254,8 @@ function toggleToolField(field, tools) {
 }
 
 async function scrollToBottom() {
-  await nextTick()
-  const el = listRef.value
-  if (el) el.scrollTop = el.scrollHeight
+  await listRef.value?.scrollToBottom()
 }
-
-// 懒加载：滚动接近顶部时按页补拉更早聊天记录；前插后按内容高度差回补 scrollTop，保持视口不跳。
-const OLDER_LOAD_THRESHOLD = 120
-async function handleListScroll() {
-  const el = listRef.value
-  if (!el || el.scrollTop > OLDER_LOAD_THRESHOLD) return
-  if (!im.hasMoreMessages || im.loadingOlderMessages) return
-  const prevHeight = el.scrollHeight
-  const prevTop = el.scrollTop
-  const added = await im.loadOlderMessages()
-  if (!added) return
-  await nextTick()
-  el.scrollTop = el.scrollHeight - prevHeight + prevTop
-}
-
-// watch(
-//   () => chatScrollSignature.value,
-//   () => scrollToBottom(),
-// )
 
 watch(
   () => im.currentRoom?.metadata?.planner_agent_id,
@@ -1353,6 +1309,10 @@ watch(
 )
 
 onMounted(async () => {
+  heroObserver = new ResizeObserver(([entry]) => {
+    heroHeight.value = entry.target.getBoundingClientRect().height
+  })
+  if (heroRef.value) heroObserver.observe(heroRef.value)
   composerDockObserver = new ResizeObserver(([entry]) => {
     composerDockHeight.value = entry.target.getBoundingClientRect().height
   })
@@ -1366,6 +1326,7 @@ onMounted(async () => {
 
 onUnmounted(() => {
   composerDockObserver?.disconnect()
+  heroObserver?.disconnect()
   im.stopActivityPolling()
   emitSidebarCollapseState(false)
 })
@@ -1625,7 +1586,7 @@ onUnmounted(() => {
           </a-button>
         </a-tooltip>
       </div>
-      <header class="chat-hero" @click="drawerOpen = true" :hidden="sidebarCollapsed">
+      <header ref="heroRef" class="chat-hero" @click="drawerOpen = true" :hidden="sidebarCollapsed">
         <div class="hero-title">
           <a-avatar :size="44" :src="heroAvatar">
             <TeamOutlined v-if="im.currentRoom?.type === 'group'" />
@@ -1661,14 +1622,13 @@ onUnmounted(() => {
 
       <div class="chat-body">
       <!-- 现有底部占位 96px；加上动态 padding，为计划与输入区保留 32px 余量。 -->
-      <div ref="listRef" class="message-list" :style="{ paddingBottom: `${Math.max(150, composerDockHeight - 96 + 32)}px` }" @scroll.passive="handleListScroll">
-        <div v-if="im.loadingOlderMessages" class="history-loading">
-          <LoadingOutlined spin />
-          <span>正在加载更早的聊天记录…</span>
-        </div>
-        <div v-else-if="showHistoryStart" class="history-start">没有更早的聊天记录了</div>
-        <a-empty v-if="!chatItems.length" description="暂无消息" />
-        <template v-for="entry in chatItems" :key="entry.key">
+      <ChatTimeline ref="listRef" :items="chatItems" :scope-key="draftKey"
+        :has-more="im.hasMoreMessages" :loading-older="im.loadingOlderMessages"
+        :load-older="() => im.loadOlderMessages()"
+        :top-padding="sidebarCollapsed ? 32 : Math.max(136, heroHeight + 48)"
+        :bottom-padding="Math.max(150, composerDockHeight - 96 + 32) + 96">
+        <template #empty><a-empty description="暂无消息" /></template>
+        <template #default="{ entry }">
           <article
             v-if="entry.kind === 'message'"
             class="message-row"
@@ -1743,8 +1703,7 @@ onUnmounted(() => {
                 :can-answer="entry.message.metadata.owner_user_id === auth.user?.user_id"
                 :submit="payload => im.answerHumanQuestion(entry.message.run_id, entry.message.metadata.question.confirmation_id, payload)" />
               <div v-for="(part, index) in (entry.message.metadata?.source === 'human_question' ? [] : entry.message.content_parts)" :key="`${entry.message.message_id}-${index}`" class="part">
-                <!-- eslint-disable-next-line vue/no-v-html -->
-                <div v-if="part.type === 'text'" class="text-part md-body" v-html="renderMarkdown(part.text)"></div>
+                <MarkdownContent v-if="part.type === 'text'" class="text-part" :text="part.text" />
                 <pre v-else-if="part.type === 'code'" class="code-part"><code>{{ part.text }}</code></pre>
                 <img v-else-if="part.type === 'image'" class="image-part" :src="part.url" :alt="part.name || 'image'" />
                 <ChatFileCard v-else-if="part.type === 'file' && part.file_id" :part="part" @deleted="onFileDeleted" />
@@ -1769,6 +1728,7 @@ onUnmounted(() => {
                 <ArtifactCard
                   v-else-if="part.type === 'artifact'"
                   :artifact="part.metadata?.artifact || part"
+                  :state-key="`part:${index}`"
                   @selection-edit="onArtifactSelectionEdit"
                   @expand="expandArtifact"
                 />
@@ -1873,8 +1833,7 @@ onUnmounted(() => {
             </div>
           </article>
         </template>
-        <div class="message-bottom-space" aria-hidden="true"></div>
-      </div>
+      </ChatTimeline>
 
       </div>
 
@@ -1977,8 +1936,7 @@ onUnmounted(() => {
             :key="`preview-${previewMessage.message_id}-${index}`"
             class="part"
           >
-            <!-- eslint-disable-next-line vue/no-v-html -->
-            <div v-if="part.type === 'text'" class="text-part md-body" v-html="renderMarkdown(part.text)"></div>
+            <MarkdownContent v-if="part.type === 'text'" class="text-part" :text="part.text" />
             <pre v-else-if="part.type === 'code'" class="code-part"><code>{{ part.text }}</code></pre>
             <img v-else-if="part.type === 'image'" class="image-part" :src="part.url" :alt="part.name || 'image'" />
             <ChatFileCard v-else-if="part.type === 'file' && part.file_id" :part="part" @deleted="onFileDeleted" />
@@ -2003,6 +1961,7 @@ onUnmounted(() => {
             <ArtifactCard
               v-else-if="part.type === 'artifact'"
               :artifact="part.metadata?.artifact || part"
+                  :state-key="`part:${index}`"
               :expandable="false"
               @selection-edit="onArtifactSelectionEdit"
             />

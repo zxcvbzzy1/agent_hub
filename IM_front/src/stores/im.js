@@ -497,6 +497,9 @@ export const useIMStore = defineStore('im', {
       this.mode = 'dm'
       this.messages = messageResponse.items || []
       this.hasMoreMessages = Boolean(messageResponse.has_more)
+      // A pending page from the previous selection cannot clear this flag in
+      // its finally block after the revision changes.
+      this.loadingOlderMessages = false
       this.messagesEpoch += 1
       this.events = []
       this.tasks = []

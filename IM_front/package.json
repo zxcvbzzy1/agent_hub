@@ -6,11 +6,12 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "test:events": "node --test src/utils/eventStream.test.js src/utils/conversationScope.test.js src/utils/chatItems.test.js src/utils/composerPlan.test.js src/utils/workspaceImport.test.js src/utils/toolSelection.test.js src/utils/uuid.test.js src/utils/humanQuestions.test.js src/utils/contextUsage.test.js src/utils/gatewayStatus.test.js checks/trace_client_check.mjs",
+    "test:events": "node --test src/utils/chatPerformance.test.js src/utils/eventStream.test.js src/utils/conversationScope.test.js src/utils/chatItems.test.js src/utils/composerPlan.test.js src/utils/workspaceImport.test.js src/utils/toolSelection.test.js src/utils/uuid.test.js src/utils/humanQuestions.test.js src/utils/contextUsage.test.js src/utils/gatewayStatus.test.js checks/trace_client_check.mjs",
     "preview": "vite preview"
   },
   "dependencies": {
     "@ant-design/icons-vue": "^7.0.1",
+    "@tanstack/vue-virtual": "^3.13.52",
     "ant-design-vue": "^4.2.6",
     "axios": "^1.16.1",
     "dompurify": "^3.4.8",

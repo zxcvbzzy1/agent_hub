@@ -1,24 +1,26 @@
 <script setup>
-import { computed, nextTick, reactive, ref, useId, watch } from 'vue'
+import { computed, nextTick, ref, toRefs, useId, watch } from 'vue'
 import { message as notice } from 'ant-design-vue'
 import { CheckOutlined, LeftOutlined, RightOutlined, PaperClipOutlined, QuestionCircleOutlined } from '@ant-design/icons-vue'
 import ChatAttachments from './ChatAttachments.vue'
 import { useChatFiles } from '@/composables/useChatFiles'
+import { useChatItemState, useTimelineActivity } from '@/composables/useChatPage'
 import { questionAnswers } from '@/utils/humanQuestions'
 
 const props = defineProps({ question: { type: Object, required: true }, canAnswer: Boolean,
   submit: { type: Function, required: true } })
-const responses = reactive({})
-const sending = ref(false)
-const activeIndex = ref(0)
-const attachmentsOpen = ref(false)
+const { state: ui } = useChatItemState(`question:${props.question.confirmation_id}`, () => ({
+  responses: {}, sending: false, activeIndex: 0, attachmentsOpen: false, confirmationId: null, fileDrafts: {},
+}))
+const { sending, activeIndex, attachmentsOpen } = toRefs(ui)
+const responses = ui.responses
 const cardId = useId()
 const tabRefs = ref([])
 const questions = computed(() => props.question.questions || [])
 const activeQuestion = computed(() => questions.value[activeIndex.value])
 const lastQuestion = computed(() => activeIndex.value === questions.value.length - 1)
 const targetKey = computed(() => `question:${props.question.confirmation_id}`)
-const files = useChatFiles(targetKey)
+const files = useChatFiles(targetKey, ui.fileDrafts)
 const draft = files.draft
 const editable = computed(() => props.question.status === 'pending' && props.canAnswer)
 const disabled = computed(() => !editable.value || sending.value)
@@ -27,7 +29,12 @@ const statusLabel = computed(() => props.question.status === 'pending' ? '等待
 const answeredCount = computed(() => questions.value.filter(isAnswered).length)
 const progress = computed(() => questions.value.length ? answeredCount.value / questions.value.length * 100 : 0)
 const typeLabels = { single: '单选', multiple: '多选', text: '文字回答' }
-watch(() => props.question.confirmation_id, () => {
+useTimelineActivity(() => sending.value || files.busy.value || attachmentsOpen.value
+  || (editable.value && (draft.value.items.length > 0 || Object.values(responses).some(answer =>
+    answer.text || (Array.isArray(answer.selected) ? answer.selected.length : answer.selected)))))
+watch(() => props.question.confirmation_id, id => {
+  if (ui.confirmationId === id) return
+  ui.confirmationId = id
   activeIndex.value = 0
   attachmentsOpen.value = false
   for (const key of Object.keys(responses)) delete responses[key]
