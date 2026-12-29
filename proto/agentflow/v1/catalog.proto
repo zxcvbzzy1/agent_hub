@@ -1,0 +1,150 @@
+syntax = "proto3";
+
+package agentflow.v1;
+
+import "google/protobuf/struct.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "agenthub/gen/agentflow/v1;agentflowv1";
+
+// 智能体、上下文、工具，以及用对话创建智能体的助手。
+service CatalogService {
+  rpc ListAgents(ListAgentsRequest) returns (ListAgentsResponse);
+  rpc GetAgent(GetAgentRequest) returns (GetAgentResponse);
+  rpc CreateAgent(CreateAgentRequest) returns (CreateAgentResponse);
+  rpc UpdateAgent(UpdateAgentRequest) returns (UpdateAgentResponse);
+  rpc DeleteAgent(DeleteAgentRequest) returns (DeleteAgentResponse);
+  rpc ListContexts(ListContextsRequest) returns (ListContextsResponse);
+  rpc ListTools(ListToolsRequest) returns (ListToolsResponse);
+  rpc GetToolConfig(GetToolConfigRequest) returns (GetToolConfigResponse);
+  rpc UpdateToolConfig(UpdateToolConfigRequest) returns (UpdateToolConfigResponse);
+  rpc BuildAgent(BuildAgentRequest) returns (BuildAgentResponse);
+}
+
+message Agent {
+  string agent_id = 1;
+  string name = 2;
+  string agent_type = 3;  // executor 或 planner
+  string context_id = 4;
+  string role_prompt = 5;
+  google.protobuf.Struct metadata = 6;
+  string owner_user_id = 7;
+  bool builtin = 8;
+  repeated string tool_names = 9;
+  repeated string tool_fields = 10;
+  google.protobuf.Timestamp created_at = 11;
+  google.protobuf.Timestamp updated_at = 12;
+}
+
+// 智能体可以使用的工具范围。
+message ToolSelection {
+  repeated string names = 1;
+  repeated string fields = 2;
+}
+
+message Tool {
+  string name = 1;
+  string description = 2;
+  string field = 3;
+  google.protobuf.Struct input_schema = 4;
+}
+
+message ListAgentsRequest {
+  string user_id = 1;
+}
+
+message ListAgentsResponse {
+  repeated Agent agents = 1;
+}
+
+message GetAgentRequest {
+  string user_id = 1;
+  string agent_id = 2;
+}
+
+message GetAgentResponse {
+  Agent agent = 1;
+}
+
+message CreateAgentRequest {
+  string user_id = 1;
+  string name = 2;
+  string agent_type = 3;
+  string role_prompt = 4;
+  google.protobuf.Struct metadata = 5;
+  ToolSelection tools = 6;
+}
+
+message CreateAgentResponse {
+  Agent agent = 1;
+}
+
+// 没有设置的字段保持不变。
+message UpdateAgentRequest {
+  string user_id = 1;
+  string agent_id = 2;
+  optional string name = 3;
+  optional string role_prompt = 4;
+  google.protobuf.Struct metadata = 5;
+  ToolSelection tools = 6;
+}
+
+message UpdateAgentResponse {
+  Agent agent = 1;
+}
+
+message DeleteAgentRequest {
+  string user_id = 1;
+  string agent_id = 2;
+}
+
+message DeleteAgentResponse {}
+
+message ListContextsRequest {
+  string user_id = 1;
+}
+
+message ListContextsResponse {
+  repeated google.protobuf.Struct items = 1;
+}
+
+message ListToolsRequest {}
+
+message ListToolsResponse {
+  repeated Tool tools = 1;
+}
+
+message GetToolConfigRequest {
+  string user_id = 1;
+  string agent_id = 2;
+}
+
+message GetToolConfigResponse {
+  google.protobuf.Struct config = 1;  // 工具名对应它的设置
+}
+
+message UpdateToolConfigRequest {
+  string user_id = 1;
+  string agent_id = 2;
+  google.protobuf.Struct config = 3;
+}
+
+message UpdateToolConfigResponse {
+  google.protobuf.Struct config = 1;
+}
+
+message BuilderMessage {
+  string role = 1;
+  string content = 2;
+}
+
+message BuildAgentRequest {
+  repeated BuilderMessage messages = 1;
+  google.protobuf.Struct draft = 2;
+}
+
+message BuildAgentResponse {
+  string reply = 1;
+  google.protobuf.Struct draft = 2;
+  bool ready = 3;
+}

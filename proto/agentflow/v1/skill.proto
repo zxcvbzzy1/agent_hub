@@ -1,0 +1,82 @@
+syntax = "proto3";
+
+package agentflow.v1;
+
+option go_package = "agenthub/gen/agentflow/v1;agentflowv1";
+
+// 技能对所有人可见。内置技能只读，其余只有创建者可以修改。
+service SkillService {
+  rpc ListSkills(ListSkillsRequest) returns (ListSkillsResponse);
+  rpc GetSkill(GetSkillRequest) returns (GetSkillResponse);
+  rpc CreateSkill(CreateSkillRequest) returns (CreateSkillResponse);
+  rpc UpdateSkill(UpdateSkillRequest) returns (UpdateSkillResponse);
+  rpc CopySkill(CopySkillRequest) returns (CopySkillResponse);
+  rpc DeleteSkill(DeleteSkillRequest) returns (DeleteSkillResponse);
+}
+
+message Skill {
+  string skill_id = 1;
+  string name = 2;
+  string description = 3;
+  string content = 4;
+  repeated string tags = 5;
+  string owner_id = 6;
+  bool builtin = 7;
+}
+
+message SkillContent {
+  string name = 1;
+  string description = 2;
+  string content = 3;
+  repeated string tags = 4;
+}
+
+message ListSkillsRequest {}
+
+message ListSkillsResponse {
+  repeated Skill skills = 1;
+}
+
+message GetSkillRequest {
+  string skill_id = 1;
+}
+
+message GetSkillResponse {
+  Skill skill = 1;
+}
+
+message CreateSkillRequest {
+  string user_id = 1;
+  string skill_id = 2;  // 可选，不填时由名称生成
+  SkillContent content = 3;
+}
+
+message CreateSkillResponse {
+  Skill skill = 1;
+}
+
+message UpdateSkillRequest {
+  string user_id = 1;
+  string skill_id = 2;
+  SkillContent content = 3;
+}
+
+message UpdateSkillResponse {
+  Skill skill = 1;
+}
+
+message CopySkillRequest {
+  string user_id = 1;
+  string skill_id = 2;
+}
+
+message CopySkillResponse {
+  Skill skill = 1;
+}
+
+message DeleteSkillRequest {
+  string user_id = 1;
+  string skill_id = 2;
+}
+
+message DeleteSkillResponse {}
