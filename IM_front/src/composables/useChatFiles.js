@@ -5,9 +5,9 @@ import { createUUID } from '@/utils/uuid'
 
 export function useChatFiles(targetKey, retainedDrafts = null) {
   const drafts = reactive(retainedDrafts || {})
-  function forKey(key) {
-    return drafts[key] ||= { requestId: createUUID(), text: '', items: [], mentions: [], reply: null, quote: null, selection: null }
-  }
+  const emptyDraft = () => ({ requestId: createUUID(), attempt: '', text: '', items: [], mentions: [], reply: null, quote: null, selection: null })
+  function forKey(key) { return drafts[key] ||= emptyDraft() }
+  function clearDraft(value) { Object.assign(value, emptyDraft()) }
   function moveDraft(from, key) { drafts[key] = from }
   const draft = computed(() => forKey(targetKey.value))
   const busy = computed(() => draft.value.items.some((item) => item.state !== 'ready'))
@@ -64,5 +64,5 @@ export function useChatFiles(targetKey, retainedDrafts = null) {
       }
     }
   }
-  return { draft, busy, forKey, moveDraft, uploadFiles, addExisting, removeItem, retry: uploadItem, markDeleted }
+  return { draft, busy, moveDraft, clearDraft, uploadFiles, addExisting, removeItem, retry: uploadItem, markDeleted }
 }

@@ -6,11 +6,14 @@ import ChatAttachments from './ChatAttachments.vue'
 const props = defineProps({
   items: { type: Array, default: () => [] }, targetKey: String, disabled: Boolean,
   active: { type: Boolean, default: true },
-  memoryWriteEnabled: Boolean, memorySaving: Boolean,
-  group: Boolean, workdir: String, effectiveWorkdir: String, workspaceBusy: Boolean, importProgress: Number,
+  memoryEnabled: Boolean, saving: Boolean, workspacePath: { type: String, default: '' },
+  importing: Boolean, importProgress: { type: Number, default: 0 },
 })
-defineEmits(['upload', 'reuse', 'remove', 'retry', 'memory-change', 'update:workdir', 'save-workdir', 'import-drop', 'import-files', 'cancel-import'])
+defineEmits(['upload', 'reuse', 'remove', 'retry', 'memory-change', 'save-path', 'import-drop', 'import-files', 'cancel-import'])
 const folderPicker = ref(null)
+const path = ref('')
+watch(() => props.workspacePath, value => { path.value = value }, { immediate: true })
+const locked = computed(() => props.disabled || props.saving || props.importing)
 const open = ref(false)
 const trigger = ref(null)
 const hint = computed(() => {
@@ -41,20 +44,20 @@ onUnmounted(() => document.removeEventListener('keydown', escape, true))
       <template #content>
         <div class="composer-extension-panel" aria-label="扩展操作">
           <section class="run-setting">
-            <div class="setting-label"><strong>将本次流程写入长期记忆</strong><a-switch :checked="memoryWriteEnabled" :loading="memorySaving" :disabled="disabled || memorySaving" aria-label="将本次流程写入长期记忆" @change="$emit('memory-change', $event)" /></div>
-            <small>关闭仍可读取已有记忆。设置在当前聊天内保持；明确要求记住、更正或忘记时仍可修改记忆。</small>
+            <div class="setting-label"><strong>写入长期记忆</strong><a-switch :checked="memoryEnabled" :disabled="locked" aria-label="写入长期记忆" @change="$emit('memory-change', $event)" /></div>
+            <small>关闭后仍会读取已有记忆。设置在当前对话内保持；明确要求记住、更正或忘记时仍会修改记忆。</small>
           </section>
-          <section v-if="group" class="run-setting">
-            <strong>群工作目录</strong>
-            <a-input :value="workdir" :disabled="disabled || workspaceBusy" placeholder="后端已有绝对路径，留空使用默认目录" aria-label="群工作目录" @update:value="$emit('update:workdir', $event)" />
-            <small>当前：{{ effectiveWorkdir || '后端默认目录' }}。群内全部智能体的新任务共用此路径。</small>
-            <a-button size="small" :disabled="disabled || workspaceBusy" @click="$emit('save-workdir')">保存路径</a-button>
-            <div class="directory-drop" role="button" tabindex="0" :aria-disabled="disabled || workspaceBusy" @dragover.prevent @drop.prevent.stop="!disabled && !workspaceBusy && $emit('import-drop', $event.dataTransfer)" @click="!disabled && !workspaceBusy && folderPicker?.click()" @keydown.enter="!disabled && !workspaceBusy && folderPicker?.click()">
-              {{ workspaceBusy ? '正在处理目录…' : '拖入文件夹，或点击选择文件夹' }}
-              <small>上传副本作为工作目录，保留目录结构。</small>
+          <section class="run-setting">
+            <strong>工作目录</strong>
+            <a-input v-model:value="path" :disabled="locked" placeholder="已有目录的绝对路径，留空时自动创建" aria-label="工作目录" @press-enter="$emit('save-path', path)" />
+            <small>路径在智能体服务所在的机器上。参与任务的智能体共用这个目录。</small>
+            <a-button size="small" :disabled="locked || path.trim() === workspacePath" @click="$emit('save-path', path)">保存路径</a-button>
+            <div class="directory-drop" role="button" tabindex="0" :aria-disabled="locked" @dragover.prevent @drop.prevent.stop="!locked && $emit('import-drop', $event.dataTransfer)" @click="!locked && folderPicker.click()" @keydown.enter="!locked && folderPicker.click()">
+              {{ importing ? '正在导入目录…' : '拖入文件夹，或点击选择文件夹' }}
+              <small>上传一份副本作为工作目录，保留目录结构。空文件夹不会上传。</small>
             </div>
-            <input ref="folderPicker" hidden type="file" webkitdirectory multiple :disabled="disabled || workspaceBusy" @change="$emit('import-files', $event.target.files); $event.target.value = ''" />
-            <template v-if="workspaceBusy"><a-progress :percent="importProgress || 0" size="small" /><a-button size="small" @click="$emit('cancel-import')">取消导入</a-button></template>
+            <input ref="folderPicker" hidden type="file" webkitdirectory multiple :disabled="locked" @change="$emit('import-files', $event.target.files); $event.target.value = ''" />
+            <template v-if="importing"><a-progress :percent="importProgress" size="small" /><a-button size="small" @click="$emit('cancel-import')">取消导入</a-button></template>
           </section>
           <strong>附件</strong>
           <ChatAttachments :items="items" :target-key="targetKey" :disabled="disabled" :active="active"

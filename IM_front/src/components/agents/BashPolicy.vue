@@ -1,0 +1,25 @@
+<script setup>
+// policy: { danger_policy, auto_confirm }。只对这个智能体的 bash 生效。
+const policy = defineModel('policy', { type: Object, required: true })
+function change(changes) { policy.value = { ...policy.value, ...changes } }
+</script>
+
+<template>
+  <div class="bash-policy">
+    <span>遇到高危命令（rm、sudo、kill 等）时</span>
+    <a-segmented :value="policy.danger_policy" :options="[{ label: '直接拒绝', value: 'reject' }, { label: '需要确认', value: 'confirm' }]"
+      aria-label="高危命令的处理方式" @change="danger_policy => change({ danger_policy })" />
+    <template v-if="policy.danger_policy === 'confirm'">
+      <span>确认方式</span>
+      <a-segmented :value="policy.auto_confirm" aria-label="确认方式"
+        :options="[{ label: '每次问我', value: 'ask' }, { label: '自动批准', value: 'approve' }, { label: '自动拒绝', value: 'reject' }]"
+        @change="auto_confirm => change({ auto_confirm })" />
+      <a-alert v-if="policy.auto_confirm === 'approve'" type="warning" show-icon message="高危命令会直接执行，不再询问" />
+    </template>
+  </div>
+</template>
+
+<style scoped>
+.bash-policy { display: grid; justify-items: start; gap: 6px; }
+.bash-policy > span { color: var(--muted, #707782); font-size: 12px; }
+</style>

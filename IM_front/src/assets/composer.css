@@ -1,0 +1,196 @@
+/* 输入区 */
+
+.composer {
+  position: absolute;
+  right: 16px;
+  bottom: 16px;
+  left: 16px;
+  z-index: 11;
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+}
+
+.composer .ant-input {
+  border-radius: 14px;
+}
+
+.mention-wrap {
+  position: relative;
+}
+
+/* 输入框右上角的「展开」按钮：浮在文本域之上，半透明底避免遮挡首行文字。 */
+.composer-expand-btn {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  z-index: 5;
+  width: 26px;
+  height: 26px;
+  color: var(--muted);
+  background: rgba(255, 255, 255, 0.7);
+  border-radius: 8px;
+}
+
+.composer-expand-btn:hover {
+  color: var(--accent);
+  background: rgba(255, 255, 255, 0.95);
+}
+
+.mention-popover {
+  position: absolute;
+  left: 8px;
+  bottom: calc(100% + 8px);
+  z-index: 20;
+  width: min(320px, calc(100vw - 48px));
+  padding: 8px;
+  background: rgba(255, 255, 255, 0.92);
+  border: 1px solid rgba(255, 255, 255, 0.82);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-md);
+  backdrop-filter: blur(18px);
+}
+
+.mention-popover button {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+  width: 100%;
+  padding: 8px;
+  text-align: left;
+  background: transparent;
+  border: 0;
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+.mention-popover button:hover {
+  background: linear-gradient(135deg, var(--accent-soft), var(--mint-soft));
+}
+
+.mention-popover span {
+  overflow: hidden;
+  color: var(--text);
+  font-weight: 740;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mention-popover small {
+  color: var(--muted);
+}
+
+.composer-actions {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+}
+
+/* message hover actions */
+.message-meta {
+  position: relative;
+}
+
+.message-actions {
+  display: inline-flex;
+  gap: 2px;
+  align-items: center;
+  margin-left: auto;
+  opacity: 0;
+  transform: translateY(-1px);
+  transition: opacity 0.16s ease;
+}
+
+.message-bubble:hover .message-actions,
+.message-actions:focus-within {
+  opacity: 1;
+}
+
+.message-actions .ant-btn {
+  width: 26px;
+  height: 26px;
+  color: var(--muted);
+}
+
+.message-actions .ant-btn:hover {
+  color: var(--accent);
+}
+
+/* quote / reply reference inside bubble */
+.message-quote-ref {
+  display: flex;
+  gap: 6px;
+  align-items: baseline;
+  margin-bottom: 8px;
+  padding: 6px 10px;
+  background: rgba(53, 120, 255, 0.07);
+  border-left: 3px solid rgba(53, 120, 255, 0.42);
+  border-radius: 8px;
+  font-size: 12px;
+}
+
+.message-quote-ref .quote-ref-tag {
+  flex: 0 0 auto;
+  padding: 1px 6px;
+  color: var(--accent);
+  background: rgba(53, 120, 255, 0.12);
+  border-radius: 6px;
+  font-weight: 760;
+}
+
+.message-quote-ref strong {
+  flex: 0 0 auto;
+  color: var(--text);
+  font-weight: 760;
+}
+
+.message-quote-ref .quote-ref-text {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* composer reply/quote chips */
+.composer-refs {
+  display: grid;
+  gap: 6px;
+}
+
+.composer-ref {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 6px 8px 6px 12px;
+  color: var(--text);
+  background: rgba(139, 92, 246, 0.08);
+  border: 1px solid rgba(139, 92, 246, 0.16);
+  border-radius: 12px;
+  font-size: 12px;
+}
+
+.composer-ref > .anticon {
+  color: var(--accent-5);
+}
+
+.composer-ref .composer-ref-label {
+  flex: 0 0 auto;
+  color: var(--text);
+  font-weight: 740;
+}
+
+.composer-ref .composer-ref-text {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.composer-ref .ant-btn {
+  margin-left: auto;
+  color: var(--muted);
+}

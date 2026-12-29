@@ -133,7 +133,7 @@ onBeforeUnmount(() => { clearInterval(timer); ++listSequence; ++detailSequence }
           <label>每批 run 数<a-input-number v-model:value="draft.run_batch_size" :disabled="!saved || saving || draft.mode === 'rules'" :min="1" :max="100" :precision="0" /></label>
           <label>Noul 收录阈值<a-input-number v-model:value="draft.noul_threshold" :disabled="!saved || saving || draft.mode === 'rules'" :min="0" :max="1" :step="0.05" /></label>
         </fieldset>
-        <p class="rule-note">同一账号跨房间、跨会话组批。最早待处理 run 等待满 <strong>24 小时</strong>时，即使数量不足也会处理。成功、失败和取消的 run 均计数。</p>
+        <p class="rule-note">同一账号跨会话组批。最早待处理 run 等待满 <strong>24 小时</strong>时，即使数量不足也会处理。成功、失败和取消的 run 均计数。</p>
         <a-alert v-if="saved && (!server.jev_ready || !server.extraction_ready)" type="warning" show-icon message="模型配置未就绪" :description="`${!server.jev_ready ? 'JEV 凭据未配置。' : ''}${!server.extraction_ready ? '提取模型凭据未配置。' : ''}请在服务端配置后重试失败批次；不会自动切换规则模式。`" />
         <p v-if="saved" class="muted">JEV：{{ server.jev_model }} · {{ server.jev_ready ? '已配置凭据' : '缺少凭据' }}<br>提取：{{ server.extraction_model }} · {{ server.extraction_ready ? '已配置凭据' : '缺少凭据' }}</p>
         <div class="actions"><a-button :disabled="!saved || saving" @click="Object.assign(draft, defaults)">恢复默认</a-button><a-button type="primary" :loading="saving" :disabled="!dirty || !valid" @click="save">保存配置</a-button></div>
@@ -170,7 +170,7 @@ onBeforeUnmount(() => { clearInterval(timer); ++listSequence; ++detailSequence }
         <h3>筛选与分类</h3><p>{{ detail.classified_count }} / {{ detail.candidate_count }} 个候选完成，{{ detail.accepted_count }} 个收录</p>
         <h3>各类别提取进度</h3>
         <div v-for="(name, key) in categoryNames" :key="key" class="category-row"><span>{{ name }}</span><span v-if="detail.category_progress[key]">{{ detail.category_progress[key].completed }} / {{ detail.category_progress[key].total }} 子批 · {{ detail.category_progress[key].status === 'completed' ? '完成' : detail.status === 'failed' ? '暂停（本批失败）' : '提取中' }}</span><span v-else class="muted">{{ detail.stage === 'classification' || detail.stage === 'waiting' ? '等待全批分类完成' : '等待本类提取' }}</span></div>
-        <h3>来源 run</h3><p v-for="source in detail.sources" :key="source.source_id" class="identifier">{{ source.run_id }} · {{ source.run_status }} · {{ source.room_id }} / {{ source.conversation_id }}</p>
+        <h3>来源 run</h3><p v-for="source in detail.sources" :key="source.source_id" class="identifier">{{ source.run_id }} · {{ source.run_status }} · {{ source.conversation_name || source.conversation_id }}</p>
         <h3>候选诊断</h3><p v-if="detail.candidates_truncated" class="muted">展示前 100 条，完整记录保存在数据库中。</p>
         <a-collapse>
           <a-collapse-panel v-for="candidate in detail.candidates" :key="candidate.candidate_id" :header="`${candidate.status === 'accepted' ? '收录' : candidate.status === 'rejected' ? '拒绝' : '等待'} · ${candidate.summary.slice(0, 45)}`">

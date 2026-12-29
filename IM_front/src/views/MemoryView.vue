@@ -2,10 +2,9 @@
 import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import { Grid, message, Modal } from 'ant-design-vue'
 import { DatabaseOutlined, SearchOutlined, ReloadOutlined, ExperimentOutlined, SettingOutlined, FileTextOutlined } from '@ant-design/icons-vue'
-import { listMemoryBlocks, getMemoryBlock, getMemorySource, getMemoryScopes, getMemorySettings, saveMemorySettings, testMemoryRecall } from '@/api/memory'
+import { listMemoryBlocks, getMemoryBlock, getMemorySource, getMemoryConversations, getMemorySettings, saveMemorySettings, testMemoryRecall, deleteMemoryBlock, getMemoryDocument } from '@/api/memory'
 import { renderMarkdown } from '@/utils/markdown'
 import MemoryProcessingPanel from '@/components/MemoryProcessingPanel.vue'
-import { deleteMemoryBlock, getMemoryDocument } from '@/api/memory'
 
 const tab = ref('browse')
 const memoryDocument = ref(null)
@@ -56,16 +55,15 @@ const formatDate = (value) => value ? new Date(value * 1000).toLocaleString('zh-
 const score = (value) => Number(value || 0).toFixed(4)
 const statusColor = (value) => ({ active: 'green', expired: 'orange', deleted: 'red', unavailable: 'orange' }[value] || 'default')
 
-const filters = reactive({ q: '', status: 'active', room_id: undefined, conversation_id: undefined })
+const filters = reactive({ q: '', status: 'active', conversation_id: undefined })
 const page = ref(1)
 const pageSize = ref(20)
 const items = ref([])
 const total = ref(0)
 const loading = ref(false)
 const listError = ref(false)
-const scopesError = ref(false)
-const scopes = ref({ rooms: [], conversations: [] })
-const conversationOptions = computed(() => scopes.value.conversations.filter((c) => !filters.room_id || c.room_id === filters.room_id))
+const conversationsError = ref(false)
+const conversations = ref([])
 let listRequest = 0
 
 async function loadList(reset = false) {
@@ -84,11 +82,10 @@ async function loadList(reset = false) {
     if (request === listRequest) loading.value = false
   }
 }
-async function loadScopes() {
-  scopesError.value = false
-  try { scopes.value = await getMemoryScopes() } catch { scopesError.value = true }
+async function loadConversations() {
+  conversationsError.value = false
+  try { conversations.value = (await getMemoryConversations()).items } catch { conversationsError.value = true }
 }
-function changeRoom() { filters.conversation_id = undefined; loadList(true) }
 function changePage(next, size) { page.value = size === pageSize.value ? next : 1; pageSize.value = size; loadList() }
 
 const drawer = ref(false)
@@ -195,7 +192,7 @@ async function testRecall() {
   } catch { testError.value = true }
   finally { testing.value = false }
 }
-onMounted(() => { loadList(); loadScopes(); loadSettings() })
+onMounted(() => { loadList(); loadConversations(); loadSettings() })
 </script>
 
 <template>
@@ -213,11 +210,10 @@ onMounted(() => { loadList(); loadScopes(); loadSettings() })
           <form class="filter-grid" @submit.prevent="loadList(true)">
             <label class="search-field">关键词<a-input v-model:value="filters.q" allow-clear placeholder="搜索记忆正文或标签" :maxlength="1000"><template #prefix><SearchOutlined /></template></a-input></label>
             <label>状态<a-select v-model:value="filters.status" :options="statusOptions" @change="loadList(true)" /></label>
-            <label>房间<a-select v-model:value="filters.room_id" :options="scopes.rooms" allow-clear show-search option-filter-prop="label" placeholder="全部房间" @change="changeRoom" /></label>
-            <label>会话<a-select v-model:value="filters.conversation_id" :options="conversationOptions" allow-clear show-search option-filter-prop="label" placeholder="全部会话" @change="loadList(true)" /></label>
+            <label>会话<a-select v-model:value="filters.conversation_id" :options="conversations" allow-clear show-search option-filter-prop="label" placeholder="全部会话" @change="loadList(true)" /></label>
             <a-button type="primary" html-type="submit" :loading="loading">查询</a-button>
           </form>
-          <a-alert v-if="scopesError" type="warning" message="房间和会话选项加载失败" show-icon class="notice"><template #action><a-button size="small" @click="loadScopes">重试</a-button></template></a-alert>
+          <a-alert v-if="conversationsError" type="warning" message="会话选项加载失败" show-icon class="notice"><template #action><a-button size="small" @click="loadConversations">重试</a-button></template></a-alert>
           <div class="list-heading"><span>共 <strong>{{ total }}</strong> 条记忆</span><a-button type="text" :loading="loading" @click="loadList()"><template #icon><ReloadOutlined /></template>刷新</a-button></div>
           <a-spin :spinning="loading">
             <a-result v-if="listError" status="warning" title="记忆加载失败" sub-title="请重试获取当前账号的记忆。"><template #extra><a-button @click="loadList()">重新加载</a-button></template></a-result>
@@ -227,7 +223,7 @@ onMounted(() => { loadList(); loadScopes(); loadSettings() })
                 <div class="card-top"><span class="kind-label"><FileTextOutlined /> {{ kindNames[item.section_kind] || item.section_kind }}</span><a-tag :color="statusColor(item.status)">{{ statusNames[item.status] || item.status }}</a-tag></div>
                 <p class="card-summary">{{ item.summary }}</p>
                 <div class="card-tags"><a-tag>{{ item.memory_type === 'unclassified' ? '未分类' : item.memory_type }}</a-tag><a-tag v-for="tag in item.tags" :key="tag" color="blue">{{ tag }}</a-tag></div>
-                <div class="card-source">{{ item.room_name }} / {{ item.conversation_name }}</div>
+                <div class="card-source">{{ item.conversation_name }}</div>
                 <div class="card-meta"><span>约 {{ item.token_count }} tokens</span><span>使用 {{ item.usage_count }} 次</span><span>v{{ item.version }}</span></div>
                 <div class="card-date">更新于 {{ formatDate(item.updated_at) }}<span>查看详情 →</span></div>
                 <a-button v-if="item.status !== 'deleted'" type="text" danger size="small" :loading="deleting.has(item.block_id)" @click.stop="confirmDelete(item)">删除</a-button>
@@ -294,7 +290,7 @@ onMounted(() => { loadList(); loadScopes(); loadSettings() })
               <div v-for="hit in result.selected" :key="hit.block_id" class="recall-hit">
                 <div class="hit-title"><strong>#{{ hit.rank }} · {{ kindNames[hit.section_kind] || hit.section_kind }}</strong><span>BM25 {{ score(hit.score) }}</span><a-button size="small" @click="openDetail(hit.block_id)">详情</a-button></div>
                 <div class="md-body" v-html="renderMarkdown(hit.content)"></div>
-                <p class="muted source-reference">{{ hit.room_name }} / {{ hit.conversation_name }} · 约 {{ hit.token_count }} tokens<br />{{ hit.file_path }}:{{ hit.start_line }}–{{ hit.end_line }}</p>
+                <p class="muted source-reference">{{ hit.conversation_name }} · 约 {{ hit.token_count }} tokens<br />{{ hit.file_path }}:{{ hit.start_line }}–{{ hit.end_line }}</p>
               </div>
               <a-collapse ghost class="diagnostic-sections">
                 <a-collapse-panel key="diagnostics" header="候选筛选诊断">
@@ -325,7 +321,7 @@ onMounted(() => { loadList(); loadScopes(); loadSettings() })
           <h3 v-if="detail.item.section_kind === 'extracted'" class="detail-section">提取正文</h3>
           <div class="detail-content md-body" v-html="renderMarkdown(detail.item.content)"></div>
           <a-descriptions title="来源与元信息" size="small" bordered :column="detailColumns">
-            <a-descriptions-item label="房间">{{ detail.item.room_name }}</a-descriptions-item><a-descriptions-item label="会话">{{ detail.item.conversation_name }}</a-descriptions-item>
+            <a-descriptions-item label="会话" :span="detailColumns">{{ detail.item.conversation_name }}</a-descriptions-item>
             <a-descriptions-item label="类型">{{ detail.item.memory_type }}</a-descriptions-item><a-descriptions-item label="标签">{{ detail.item.tags.join('、') || '—' }}</a-descriptions-item>
             <a-descriptions-item label="估算 token">{{ detail.item.token_count }}</a-descriptions-item><a-descriptions-item label="使用次数">{{ detail.item.usage_count }}</a-descriptions-item>
             <a-descriptions-item label="更新于">{{ formatDate(detail.item.updated_at) }}</a-descriptions-item><a-descriptions-item label="过期时间">{{ detail.item.expires_at ? formatDate(detail.item.expires_at) : '长期有效' }}</a-descriptions-item>
@@ -337,7 +333,7 @@ onMounted(() => { loadList(); loadScopes(); loadSettings() })
             <h3>原文证据 · {{ detail.item.evidence_refs.length }} 条</h3>
             <p class="muted">行号定位原始 run 中的证据，提取正文与原文不要求逐字相同。</p>
             <div v-for="(ref, index) in detail.item.evidence_refs" :key="ref.candidate_id || index" class="evidence-item">
-              <strong>{{ ref.room_name }} / {{ ref.conversation_name }}</strong>
+              <strong>{{ ref.conversation_name }}</strong>
               <p class="muted break-anywhere">{{ ref.file_path }}:{{ ref.start_line }}–{{ ref.end_line }} · {{ ref.run_status }}<span v-if="ref.section_kind === 'think'"> · 历史思考记录</span></p>
               <p v-if="ref.event?.event_id" class="muted break-anywhere">事件 {{ ref.event.event_id }} · agent {{ ref.event.agent_id }}</p>
               <a-button size="small" :loading="sourceLoading && sourceRange?.candidate_id === ref.candidate_id" @click="loadSource(ref)">查看此证据 MD</a-button>
@@ -375,7 +371,7 @@ h1 { font-size: 26px; margin: 2px 0 5px; letter-spacing: -.5px; }
 .account-tag { margin-left: auto; }
 .memory-panel { background: rgba(255,255,255,.9); border: 1px solid rgba(112,135,169,.17); border-radius: 18px; padding: 24px; box-shadow: 0 6px 24px rgba(27,39,66,.035); min-width: 0; }
 .memory-tabs :deep(.ant-tabs-nav) { margin-bottom: 20px; }
-.filter-grid { display: grid; grid-template-columns: minmax(200px, 1.6fr) repeat(3, minmax(120px, 1fr)) auto; gap: 12px; align-items: end; }
+.filter-grid { display: grid; grid-template-columns: minmax(200px, 1.6fr) repeat(2, minmax(120px, 1fr)) auto; gap: 12px; align-items: end; }
 label { display: grid; gap: 7px; font-size: 12px; font-weight: 650; color: var(--muted); }
 .filter-grid :deep(.ant-select) { width: 100%; }
 .list-heading { display: flex; justify-content: space-between; align-items: center; margin: 22px 0 12px; font-size: 13px; color: var(--muted); }

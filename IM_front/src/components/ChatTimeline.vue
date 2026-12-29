@@ -65,7 +65,7 @@ const options = computed(() => {
     count: items.length,
     getScrollElement: () => scroller.value,
     getItemKey: index => items[index].key,
-    estimateSize: index => items[index].kind === 'scope-trace' ? 90 : 260,
+    estimateSize: index => items[index].kind === 'run' ? 90 : 260,
     overscan: 4,
     // Keep loading/retry controls below the floating conversation header.
     paddingStart: props.topPadding,

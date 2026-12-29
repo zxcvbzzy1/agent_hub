@@ -64,7 +64,7 @@ function navigateTabs(event) {
   event.preventDefault()
   switchQuestion(target, true)
 }
-async function submit() {
+async function send() {
   if (disabled.value || files.busy.value) return
   let answers
   try { answers = questionAnswers(props.question.questions, responses) }
@@ -153,7 +153,7 @@ async function submit() {
       <div class="question-navigation">
         <a-button v-if="questions.length > 1" class="previous-question" :disabled="activeIndex === 0 || sending" @click="switchQuestion(activeIndex - 1)"><LeftOutlined /><span>上一题</span></a-button>
         <a-button v-if="!lastQuestion" type="primary" :disabled="sending" @click="switchQuestion(activeIndex + 1)">下一题<RightOutlined /></a-button>
-        <a-button v-else-if="editable" type="primary" :loading="sending" :disabled="disabled || files.busy.value" @click="submit">提交全部答案<CheckOutlined v-if="!sending" /></a-button>
+        <a-button v-else-if="editable" type="primary" :loading="sending" :disabled="disabled || files.busy.value" @click="send">提交全部答案<CheckOutlined v-if="!sending" /></a-button>
       </div>
     </footer>
     <p v-if="question.status === 'pending' && !canAnswer" class="question-note">等待本次任务的发起人回答</p>

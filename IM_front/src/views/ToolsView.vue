@@ -1,88 +1,24 @@
 <script setup>
-import { ref, reactive, computed, onMounted } from 'vue'
-import { message } from 'ant-design-vue'
-import {
-  ToolOutlined,
-  ApiOutlined,
-  SafetyCertificateOutlined,
-  SaveOutlined,
-  ThunderboltOutlined,
-} from '@ant-design/icons-vue'
-import { listTools, getTool, patchToolConfig } from '@/api/tools'
+import { computed, onMounted, ref } from 'vue'
+import { ApiOutlined, ThunderboltOutlined, ToolOutlined } from '@ant-design/icons-vue'
+import { useAgentStore } from '@/stores/agents'
 
-const tools = ref([])
-const loading = ref(false)
-const activeName = ref(null)
-const detail = ref(null)
-const detailLoading = ref(false)
-const savingConfig = ref(false)
+const agents = useAgentStore()
+const loading = ref(true)
+const active = ref('')
+const tools = computed(() => agents.tools)
+const detail = computed(() => tools.value.find(tool => tool.name === active.value) || null)
+const required = computed(() => new Set(detail.value?.input_schema?.required || []))
+const parameters = computed(() => Object.entries(detail.value?.input_schema?.properties || {}).map(([key, value]) => ({
+  key, type: typeName(value), description: value.enum ? `可选值：${value.enum.join('、')}` : value.description || '',
+})))
+const fieldColor = field => ({ system: 'blue', search: 'green', memory: 'purple', human: 'orange', robot: 'magenta' }[field] || 'default')
 
-// 仅 bash 有运行时配置
-const config = reactive({ danger_policy: 'reject', auto_confirm: 'ask' })
-
-async function loadList() {
-  loading.value = true
-  try {
-    const res = await listTools()
-    tools.value = res.items ?? []
-  } catch {
-    // 拦截器已提示
-  } finally {
-    loading.value = false
-  }
+function typeName(value) {
+  if (Array.isArray(value.type)) return value.type.join(' | ')
+  return value.type || (value.anyOf || []).map(item => item.type).filter(Boolean).join(' | ')
 }
-onMounted(loadList)
-
-async function selectTool(tool) {
-  if (activeName.value === tool.name) return
-  activeName.value = tool.name
-  detailLoading.value = true
-  try {
-    const res = await getTool(tool.name)
-    detail.value = res.item
-    const cfg = res.item?.config || {}
-    config.danger_policy = cfg.danger_policy || 'reject'
-    config.auto_confirm = cfg.auto_confirm || 'ask'
-  } catch {
-    detail.value = null
-  } finally {
-    detailLoading.value = false
-  }
-}
-
-const hasSelection = computed(() => activeName.value !== null)
-const isBash = computed(() => detail.value?.name === 'bash')
-const toolCountLabel = computed(() => `${tools.value.length} 个工具`)
-
-const schemaProps = computed(() => {
-  const props = detail.value?.input_schema?.properties || {}
-  return Object.entries(props).map(([key, v]) => ({
-    key,
-    type: Array.isArray(v?.type) ? v.type.join(' | ') : v?.type || '',
-    description: v?.enum ? `枚举: ${v.enum.join(', ')}` : v?.description || '',
-  }))
-})
-const requiredSet = computed(() => new Set(detail.value?.input_schema?.required || []))
-const events = computed(() => detail.value?.events || [])
-
-async function saveConfig() {
-  if (!isBash.value || savingConfig.value) return
-  savingConfig.value = true
-  try {
-    await patchToolConfig('bash', {
-      danger_policy: config.danger_policy,
-      auto_confirm: config.auto_confirm,
-    })
-    message.success('配置已保存并即时生效')
-  } catch {
-    // 拦截器已提示
-  } finally {
-    savingConfig.value = false
-  }
-}
-
-const fieldColor = (field) =>
-  ({ system: 'blue', search: 'green', memory: 'purple', human: 'orange', robot: 'magenta' }[field] || 'default')
+onMounted(() => agents.fetchTools().catch(() => {}).finally(() => { loading.value = false }))
 </script>
 
 <template>
@@ -94,7 +30,7 @@ const fieldColor = (field) =>
           <span class="tools-sidebar-kicker">TOOLS</span>
           <h2>工具目录</h2>
         </div>
-        <span class="tools-count">{{ toolCountLabel }}</span>
+        <span class="tools-count">{{ tools.length }} 个工具</span>
       </div>
 
       <div class="tools-list-scroll">
@@ -111,8 +47,11 @@ const fieldColor = (field) =>
           v-for="tool in tools"
           :key="tool.name"
           class="tool-card"
-          :class="{ 'tool-card--active': activeName === tool.name }"
-          @click="selectTool(tool)"
+          :class="{ 'tool-card--active': active === tool.name }"
+          role="button"
+          tabindex="0"
+          @click="active = tool.name"
+          @keydown.enter="active = tool.name"
         >
           <div class="tool-card-top">
             <strong class="tool-card-name">{{ tool.name }}</strong>
@@ -125,107 +64,55 @@ const fieldColor = (field) =>
 
     <!-- ── right: read-only detail + config ── -->
     <main class="tools-detail">
-      <div v-if="!hasSelection" class="tools-placeholder">
+      <div v-if="!detail" class="tools-placeholder">
         <ApiOutlined class="tools-placeholder-icon" />
-        <p>从左侧选择一个工具查看详情。工具为只读展示，部分工具支持参数配置。</p>
+        <p>从左侧选择一个工具查看说明和参数。</p>
       </div>
 
       <template v-else>
-        <a-spin :spinning="detailLoading">
-          <div v-if="detail" class="tools-detail-head">
-            <div class="tools-detail-title">
-              <div class="tools-title-icon"><ToolOutlined /></div>
-              <div class="tools-title-copy">
-                <div class="tools-detail-kicker">
-                  <span class="status-dot"></span>
-                  只读展示
-                </div>
-                <h2>{{ detail.name }}</h2>
-                <p>{{ detail.description || '—' }}</p>
+        <div class="tools-detail-head">
+          <div class="tools-detail-title">
+            <div class="tools-title-icon"><ToolOutlined /></div>
+            <div class="tools-title-copy">
+              <div class="tools-detail-kicker">
+                <span class="status-dot"></span>
+                只读展示
               </div>
+              <h2>{{ detail.name }}</h2>
+              <p>{{ detail.description || '—' }}</p>
             </div>
-            <a-tag v-if="detail.field" :color="fieldColor(detail.field)">{{ detail.field }}</a-tag>
           </div>
+          <a-tag v-if="detail.field" :color="fieldColor(detail.field)">{{ detail.field }}</a-tag>
+        </div>
 
-          <div v-if="detail" class="tools-detail-body">
-            <!-- 配置区：仅 bash -->
-            <section v-if="isBash" class="tools-panel tools-panel--config">
-              <div class="panel-head">
-                <SafetyCertificateOutlined />
-                <strong>危险命令处理策略</strong>
-                <span class="panel-chip">可配置 · 即时生效</span>
-              </div>
-              <div class="config-grid">
-                <div class="config-field">
-                  <label>检测到高危命令（rm/sudo/kill 等）时</label>
-                  <a-radio-group v-model:value="config.danger_policy" button-style="solid">
-                    <a-radio-button value="reject">直接拒绝</a-radio-button>
-                    <a-radio-button value="confirm">人工确认</a-radio-button>
-                  </a-radio-group>
-                </div>
-                <div class="config-field">
-                  <label>
-                    人工确认方式
-                    <span class="config-hint">（策略为「人工确认」时生效）</span>
-                  </label>
-                  <a-radio-group
-                    v-model:value="config.auto_confirm"
-                    button-style="solid"
-                    :disabled="config.danger_policy !== 'confirm'"
-                  >
-                    <a-radio-button value="ask">弹窗询问</a-radio-button>
-                    <a-radio-button value="approve">自动批准</a-radio-button>
-                    <a-radio-button value="reject">自动拒绝</a-radio-button>
-                  </a-radio-group>
-                </div>
-                <div class="config-actions">
-                  <a-button type="primary" :loading="savingConfig" @click="saveConfig">
-                    <template #icon><SaveOutlined /></template>
-                    保存配置
-                  </a-button>
-                </div>
-              </div>
-            </section>
+        <div class="tools-detail-body">
+          <a-alert v-if="detail.name === 'bash'" type="info" show-icon message="高危命令的处理方式按智能体设置，在“编辑智能体”里修改。" />
 
-            <!-- 参数 schema -->
-            <section class="tools-panel">
-              <div class="panel-head">
-                <ThunderboltOutlined />
-                <strong>输入参数</strong>
-                <span class="panel-chip">{{ schemaProps.length }} 项</span>
-              </div>
-              <a-empty v-if="!schemaProps.length" description="无参数" :image-style="{ height: '40px' }" />
-              <table v-else class="schema-table">
-                <thead>
-                  <tr><th>参数</th><th>类型</th><th>必填</th><th>说明</th></tr>
-                </thead>
-                <tbody>
-                  <tr v-for="p in schemaProps" :key="p.key">
-                    <td><code>{{ p.key }}</code></td>
-                    <td class="schema-type">{{ p.type }}</td>
-                    <td>
-                      <a-tag v-if="requiredSet.has(p.key)" color="red" size="small">必填</a-tag>
-                      <span v-else class="muted">可选</span>
-                    </td>
-                    <td class="schema-desc">{{ p.description }}</td>
-                  </tr>
-                </tbody>
-              </table>
-            </section>
-
-            <!-- 事件 -->
-            <section v-if="events.length" class="tools-panel">
-              <div class="panel-head">
-                <ApiOutlined />
-                <strong>事件</strong>
-                <span class="panel-chip">{{ events.length }}</span>
-              </div>
-              <div class="events-list">
-                <a-tag v-for="ev in events" :key="ev">{{ ev }}</a-tag>
-              </div>
-            </section>
-          </div>
-        </a-spin>
+          <section class="tools-panel">
+            <div class="panel-head">
+              <ThunderboltOutlined />
+              <strong>输入参数</strong>
+              <span class="panel-chip">{{ parameters.length }} 项</span>
+            </div>
+            <a-empty v-if="!parameters.length" description="无参数" :image-style="{ height: '40px' }" />
+            <table v-else class="schema-table">
+              <thead>
+                <tr><th>参数</th><th>类型</th><th>必填</th><th>说明</th></tr>
+              </thead>
+              <tbody>
+                <tr v-for="p in parameters" :key="p.key">
+                  <td><code>{{ p.key }}</code></td>
+                  <td class="schema-type">{{ p.type }}</td>
+                  <td>
+                    <a-tag v-if="required.has(p.key)" color="red" size="small">必填</a-tag>
+                    <span v-else class="muted">可选</span>
+                  </td>
+                  <td class="schema-desc">{{ p.description }}</td>
+                </tr>
+              </tbody>
+            </table>
+          </section>
+        </div>
       </template>
     </main>
   </div>
@@ -428,7 +315,6 @@ const fieldColor = (field) =>
   border-radius: 16px;
   box-shadow: 0 14px 36px rgba(27, 39, 66, 0.07);
 }
-.tools-panel--config { border-color: rgba(53, 120, 255, 0.22); }
 .panel-head {
   display: flex;
   align-items: center;
@@ -447,11 +333,6 @@ const fieldColor = (field) =>
   font-size: 12px;
   font-weight: 700;
 }
-.config-grid { display: grid; gap: 16px; }
-.config-field { display: grid; gap: 8px; }
-.config-field label { font-size: 13px; font-weight: 700; color: var(--text); }
-.config-hint { font-weight: 500; color: var(--muted); font-size: 12px; }
-.config-actions { display: flex; justify-content: flex-end; }
 .schema-table { width: 100%; border-collapse: collapse; font-size: 13px; }
 .schema-table th,
 .schema-table td {
@@ -470,7 +351,6 @@ const fieldColor = (field) =>
 }
 .schema-type { color: #175199; font-family: 'JetBrains Mono', monospace; font-size: 12px; }
 .schema-desc { color: var(--muted); }
-.events-list { display: flex; flex-wrap: wrap; gap: 6px; }
 .muted { color: var(--muted); }
 
 @media (max-width: 760px) {

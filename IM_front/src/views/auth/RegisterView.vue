@@ -7,10 +7,10 @@ import { useAuthStore } from '@/stores/auth'
 const auth = useAuthStore()
 const router = useRouter()
 const form = reactive({
-  username: 'operator',
-  display_name: 'Operator',
-  email: 'operator@example.com',
-  password: 'agent-flow',
+  username: '',
+  display_name: '',
+  email: '',
+  password: '',
 })
 
 async function submit() {
@@ -24,9 +24,9 @@ async function submit() {
     <section class="auth-copy">
       <div class="auth-logo">IM</div>
       <h1>创建工作台账户</h1>
-      <p>账户会存入 IM 后端数据库，并用于创建房间、发送消息和确认任务。</p>
+      <p>登录后可以创建智能体、发送任务和处理审批。</p>
       <div class="auth-highlights">
-        <span>数据库 session</span>
+        <span>私有数据</span>
         <span>Bearer Token</span>
         <span>本地可用</span>
       </div>

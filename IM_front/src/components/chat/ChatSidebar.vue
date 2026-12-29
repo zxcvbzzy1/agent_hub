@@ -1,0 +1,131 @@
+<script setup>
+import { computed, ref, watch } from 'vue'
+import { Modal, message } from 'ant-design-vue'
+import {
+  DeleteOutlined, EditOutlined, InboxOutlined, MenuFoldOutlined, MessageOutlined, PlusOutlined, PushpinOutlined,
+  RightOutlined, SearchOutlined, UserAddOutlined,
+} from '@ant-design/icons-vue'
+import { useAgentStore } from '@/stores/agents'
+import { useAuthStore } from '@/stores/auth'
+import { useChatStore } from '@/stores/chat'
+import { useConversationStore } from '@/stores/conversations'
+import { plainText } from '@/utils/messages'
+import UserAvatar from '@/components/UserAvatar.vue'
+import ConversationItem from './ConversationItem.vue'
+
+defineEmits(['collapse', 'create-agent', 'edit-agent'])
+const agents = useAgentStore()
+const auth = useAuthStore()
+const chat = useChatStore()
+const conversations = useConversationStore()
+
+function useSection(name) {
+  const key = `im:sidebar:${name}-open`
+  const open = ref(localStorage.getItem(key) !== 'false')
+  watch(open, value => localStorage.setItem(key, value))
+  return open
+}
+const agentsOpen = useSection('agents')
+const feedOpen = useSection('feed')
+const archivedOpen = ref(false)
+const query = ref('')
+
+const sections = computed(() => {
+  const text = query.value.trim().toLowerCase()
+  const matches = item => !text || `${item.title}\n${plainText(item.last_message)}`.toLowerCase().includes(text)
+  const { pinned, normal, archived } = conversations.groups
+  return [
+    { key: 'pinned', title: '置顶', icon: PushpinOutlined, items: pinned.filter(matches), open: true },
+    { key: 'normal', title: '全部对话', icon: MessageOutlined, items: normal.filter(matches), open: true },
+    { key: 'archived', title: '已归档', icon: InboxOutlined, items: archived.filter(matches), open: archivedOpen.value },
+  ].filter(section => section.items.length)
+})
+const draftAgentId = computed(() => chat.conversation ? '' : chat.draft.lead_agent_id)
+const editable = agent => !agent.builtin && agent.owner_user_id === auth.user?.user_id
+
+function confirmRemove(agent) {
+  Modal.confirm({
+    title: `删除智能体「${agent.name}」？`,
+    content: '会停止它正在执行的任务，并把它从对话的成员里移除。已有的对话和消息会保留。',
+    okText: '删除', okType: 'danger', cancelText: '取消',
+    async onOk() {
+      await agents.remove(agent.agent_id)
+      await conversations.fetch()
+      if (chat.draft.lead_agent_id === agent.agent_id) chat.draft.lead_agent_id = ''
+      message.success('智能体已删除')
+    },
+  })
+}
+</script>
+
+<template>
+  <aside class="im-sidebar">
+    <div class="sidebar-head">
+      <div><h2>会话</h2><span>{{ agents.items.length }} 个智能体 · {{ conversations.items.length }} 个对话</span></div>
+      <div class="sidebar-create-actions">
+        <a-tooltip title="新对话">
+          <a-button type="primary" shape="circle" aria-label="新对话" @click="chat.openDraft()"><template #icon><PlusOutlined /></template></a-button>
+        </a-tooltip>
+        <a-tooltip title="创建智能体">
+          <a-button shape="circle" aria-label="创建智能体" @click="$emit('create-agent')"><template #icon><UserAddOutlined /></template></a-button>
+        </a-tooltip>
+        <a-tooltip title="收起侧栏">
+          <a-button class="sidebar-toggle" shape="circle" aria-label="收起侧栏" @click="$emit('collapse')"><template #icon><MenuFoldOutlined /></template></a-button>
+        </a-tooltip>
+      </div>
+    </div>
+
+    <div class="sidebar-scroll">
+      <section class="nav-section">
+        <button class="section-title section-title-toggle" :aria-expanded="agentsOpen" @click="agentsOpen = !agentsOpen">
+          <span>智能体</span><RightOutlined class="feed-group-chevron" :class="{ open: agentsOpen }" />
+        </button>
+        <template v-if="agentsOpen">
+          <button v-for="agent in agents.items" :key="agent.agent_id" class="nav-card" :class="{ active: draftAgentId === agent.agent_id }"
+            :title="`以「${agent.name}」为入口新建对话`" @click="chat.openDraft(agent.agent_id)">
+            <UserAvatar :src="agent.metadata?.avatar_url" :name="agent.name" />
+            <span class="presence"></span>
+            <div>
+              <strong>{{ agent.name }}</strong>
+              <div class="agent-tags">
+                <span v-if="agent.agent_type === 'planner'" class="agent-tag">规划</span>
+                <span v-for="tag in (agent.metadata?.tags || []).slice(0, 2)" :key="tag" class="agent-tag">{{ tag }}</span>
+              </div>
+            </div>
+            <div v-if="editable(agent)" class="nav-actions" @click.stop>
+              <a-button class="nav-edit" type="text" size="small" aria-label="编辑智能体" @click="$emit('edit-agent', agent)"><template #icon><EditOutlined /></template></a-button>
+              <a-button class="nav-delete" type="text" danger size="small" aria-label="删除智能体" @click="confirmRemove(agent)"><template #icon><DeleteOutlined /></template></a-button>
+            </div>
+          </button>
+        </template>
+      </section>
+
+      <section class="side-feed">
+        <div class="side-feed-head">
+          <button class="section-title section-title-toggle" :aria-expanded="feedOpen" @click="feedOpen = !feedOpen">
+            <span>对话列表</span><RightOutlined class="feed-group-chevron" :class="{ open: feedOpen }" />
+          </button>
+        </div>
+        <template v-if="feedOpen">
+          <a-input v-model:value="query" class="side-search" allow-clear size="small" placeholder="搜索对话标题或内容">
+            <template #prefix><SearchOutlined /></template>
+          </a-input>
+          <a-empty v-if="!sections.length" :description="query ? '没有匹配的对话' : '还没有对话'" />
+          <template v-for="section in sections" :key="section.key">
+            <button v-if="section.key === 'archived'" class="feed-group-title feed-group-toggle" @click="archivedOpen = !archivedOpen">
+              <InboxOutlined /><span>已归档 ({{ section.items.length }})</span>
+              <RightOutlined class="feed-group-chevron" :class="{ open: archivedOpen }" />
+            </button>
+            <div v-else-if="sections.length > 1" class="feed-group-title"><component :is="section.icon" /><span>{{ section.title }}</span></div>
+            <template v-if="section.open"><ConversationItem v-for="item in section.items" :key="item.conversation_id" :item="item" /></template>
+          </template>
+        </template>
+      </section>
+    </div>
+  </aside>
+</template>
+
+<style scoped>
+.agent-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 2px; }
+.agent-tag { padding: 0 6px; border-radius: 6px; background: rgba(99, 102, 241, 0.12); color: #4f46e5; font-size: 11px; line-height: 1.4; white-space: nowrap; }
+</style>

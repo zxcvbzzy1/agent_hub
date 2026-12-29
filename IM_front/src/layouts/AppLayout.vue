@@ -3,13 +3,15 @@ import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { LogoutOutlined, MessageOutlined, BookOutlined, ToolOutlined, DatabaseOutlined } from '@ant-design/icons-vue'
 import { useAuthStore } from '@/stores/auth'
-import { useIMStore } from '@/stores/im'
+import { clearAuthedUrls } from '@/composables/useAuthedUrl'
+import { useAgentStore } from '@/stores/agents'
+import { useChatStore } from '@/stores/chat'
+import { useConversationStore } from '@/stores/conversations'
 
 const auth = useAuthStore()
-const im = useIMStore()
 const router = useRouter()
 const route = useRoute()
-const displayName = computed(() => auth.user?.display_name || auth.user?.username || 'operator')
+const displayName = computed(() => auth.user?.display_name || auth.user?.username || '')
 const imHeaderCollapsed = ref(false)
 
 const activeNav = computed(() => route.name)
@@ -19,12 +21,14 @@ function handleImSidebarCollapse(event) {
 }
 
 async function logout() {
-  if (im.source) {
-    im.source.close()
-    im.source = null
-  }
-  im.$reset()
   await auth.logout()
+  // 换一个用户登录时不能看到上一个用户的内容。
+  const chat = useChatStore()
+  const conversations = useConversationStore()
+  chat.closeStream()
+  conversations.stopPolling()
+  for (const store of [chat, conversations, useAgentStore()]) store.$reset()
+  clearAuthedUrls()
   router.push('/login')
 }
 

@@ -1,0 +1,222 @@
+import { defineStore } from 'pinia'
+import { markRaw } from 'vue'
+import { API_BASE_URL } from '@/api/http'
+import { conversationApi, favoriteApi, runApi } from '@/api/im'
+import { useConversationStore } from '@/stores/conversations'
+import { handleChatEvent } from '@/stores/chatEvents'
+import { EventStream } from '@/utils/eventStream'
+import { redirectToLogin, sessionToken } from '@/utils/session'
+import { latestRun, mergeRun, pendingConfirmations } from '@/utils/runs'
+
+const PAGE_SIZE = 30
+const byTime = (a, b) => a.created_at - b.created_at || a.message_id.localeCompare(b.message_id)
+
+const newDraft = (leadAgentId = '') => ({
+  lead_agent_id: leadAgentId, member_agent_ids: [], mode: 'react', memory_write_enabled: false,
+  workspace: { path: '' },
+})
+
+const emptyView = () => ({
+  messages: [], hasMore: false, loadingOlder: false,
+  runs: {}, calls: {}, confirmations: [], favorites: [],
+  contextEvent: null, // 最近一条上下文用量事件
+  streamStatus: 'closed',
+})
+
+// 当前打开的会话：消息、任务和实时事件。还没有创建的会话只有 draft。
+export const useChatStore = defineStore('chat', {
+  state: () => ({
+    draft: newDraft(), draftKey: 0, deletedFileIds: [],
+    revision: 0, // 每次切换会话加一，用来丢弃晚到的响应
+    opened: 0, // 每次打开会话加一，界面据此滚动到底部
+    stream: null,
+    ...emptyView(),
+  }),
+  getters: {
+    conversation: () => useConversationStore().current,
+    settings() { return this.conversation || this.draft },
+    scopeKey() { return this.conversation ? `conversation:${this.conversation.conversation_id}` : `draft:${this.draftKey}` },
+    run(state) { return latestRun(state.runs, this.conversation?.conversation_id) },
+    approval: state => state.confirmations.find(item => item.kind !== 'question') || null,
+  },
+  actions: {
+    reset() {
+      this.closeStream()
+      this.revision++
+      Object.assign(this, emptyView())
+    },
+    openDraft(leadAgentId = '') {
+      this.reset()
+      useConversationStore().currentId = ''
+      this.draft = newDraft(leadAgentId)
+      this.draftKey++
+    },
+    async open(conversationId) {
+      this.reset()
+      useConversationStore().currentId = conversationId
+      this.connect(conversationId)
+      await this.load(conversationId)
+      this.opened++
+    },
+    async load(conversationId) {
+      const revision = this.revision
+      const known = new Set(this.messages.map(item => item.message_id))
+      const [page, tasks, favorites] = await Promise.all([
+        conversationApi.messages(conversationId, { limit: PAGE_SIZE }),
+        conversationApi.runs(conversationId), favoriteApi.list(conversationId),
+      ])
+      if (revision !== this.revision) return
+      if (!known.size) this.hasMore = page.has_more
+      this.replaceLatest(page.items, known)
+      for (const run of tasks.items) this.runs = mergeRun(this.runs, run)
+      this.favorites = favorites.items
+      await this.syncConfirmations()
+    },
+    /** 用最新一页替换对应时间段。更早的已加载内容保留，被删除的回复随之消失。 */
+    replaceLatest(items, known) {
+      const loaded = new Set(items.map(item => item.message_id))
+      const kept = this.messages.filter(item => !loaded.has(item.message_id)
+        // 读取期间实时到达的消息不在这一页里，也要保留。
+        && (!known.has(item.message_id) || (items.length && byTime(item, items[0]) < 0)))
+      this.messages = [...kept, ...items].sort(byTime)
+    },
+    async refresh() { if (this.conversation) await this.load(this.conversation.conversation_id) },
+    async loadOlder() {
+      if (this.loadingOlder || !this.hasMore || !this.messages.length) return
+      const revision = this.revision
+      this.loadingOlder = true
+      try {
+        const page = await conversationApi.messages(this.conversation.conversation_id,
+          { limit: PAGE_SIZE, before_id: this.messages[0].message_id })
+        if (revision !== this.revision) return
+        const known = new Set(this.messages.map(item => item.message_id))
+        this.messages = [...page.items.filter(item => !known.has(item.message_id)), ...this.messages]
+        this.hasMore = page.has_more
+      } finally {
+        if (revision === this.revision) this.loadingOlder = false
+      }
+    },
+    mergeMessage(message) {
+      const others = this.messages.filter(item => item.message_id !== message.message_id)
+      this.messages = [...others, message].sort(byTime)
+      useConversationStore().touch(message)
+    },
+    applyRun(run) {
+      const before = pendingConfirmations(this.runs[run.run_id]).join()
+      this.runs = mergeRun(this.runs, run)
+      const saved = this.runs[run.run_id]
+      this.messages = this.messages.map(item => item.message_id === run.message_id
+        ? { ...item, run_id: run.run_id, status: saved.status } : item)
+      if (before !== pendingConfirmations(saved).join()) this.syncConfirmations().catch(() => {})
+    },
+    async refreshRun(runId) {
+      const revision = this.revision
+      const { item } = await runApi.get(runId)
+      if (revision === this.revision) this.applyRun(item)
+    },
+    /** 审批内容不在事件里，按任务卡片上的编号查询。 */
+    async syncConfirmations() {
+      const revision = this.revision
+      const waiting = Object.values(this.runs).filter(run => pendingConfirmations(run).length)
+      const responses = await Promise.all(waiting.map(run => runApi.confirmations(run.run_id)))
+      if (revision !== this.revision) return
+      this.confirmations = responses.flatMap(response => response.items).filter(item => item.status === 'pending')
+    },
+    connect(conversationId) {
+      const revision = this.revision
+      const guard = work => (...args) => { if (revision === this.revision) work(...args) }
+      let replaying = false
+      const url = new URL(API_BASE_URL + conversationApi.eventsPath(conversationId), window.location.href)
+      this.stream = markRaw(new EventStream(url.toString(), {
+        onReset: guard(() => { replaying = true }),
+        onReady: guard(() => {
+          // 重放的历史不处理，缺少的内容直接从接口读取。
+          if (replaying) this.refresh().catch(() => {})
+          replaying = false
+        }),
+        onEvent: guard(event => { if (!replaying) handleChatEvent(this, event) }),
+        onStatus: guard((status, code) => {
+          this.streamStatus = status
+          if (code === 401) redirectToLogin()
+        }),
+      }, { token: sessionToken }))
+    },
+    closeStream() {
+      this.stream?.close()
+      this.stream = null
+    },
+    reconnect() {
+      this.closeStream()
+      this.connect(this.conversation.conversation_id)
+    },
+    async updateSettings(changes) {
+      if (this.conversation) return useConversationStore().update(this.conversation.conversation_id, changes)
+      const { workspace_path: path, ...rest } = changes
+      Object.assign(this.draft, rest, path === undefined ? {} : { workspace: { path } })
+      return this.draft
+    },
+    /** 用草稿里的设置创建会话并打开。 */
+    async create(title) {
+      const { workspace, ...draft } = this.draft
+      const item = await useConversationStore().create({ ...draft, title, workspace_path: workspace.path })
+      await this.open(item.conversation_id)
+      return item.conversation_id
+    },
+    /** 发送消息并启动任务。相同的 client_message_id 重复提交时不会产生第二条消息。 */
+    async send(conversationId, payload) {
+      const { item, message } = await conversationApi.startTask(conversationId, payload)
+      if (this.conversation?.conversation_id !== conversationId) return
+      this.mergeMessage(message)
+      this.applyRun(item)
+    },
+    async regenerate(messageId) {
+      const { item } = await conversationApi.regenerate(this.conversation.conversation_id, messageId)
+      this.applyRun(item)
+      await this.refresh()
+    },
+    async cancel(runId) {
+      const { item } = await runApi.cancel(runId)
+      this.applyRun(item)
+    },
+    async resolveApproval(item, approved) {
+      this.confirmations = this.confirmations.filter(entry => entry !== item)
+      try {
+        await runApi.resolve(item.run_id, item.confirmation_id, { approved, reason: approved ? '用户允许执行' : '用户拒绝执行' })
+      } finally {
+        await this.syncConfirmations()
+      }
+    },
+    async answerQuestion(runId, confirmationId, payload) {
+      const { item, message } = await runApi.answer(runId, confirmationId, payload)
+      if (this.conversation?.conversation_id !== message.conversation_id) return
+      this.messages = this.messages.map(entry => entry.metadata?.question?.confirmation_id === confirmationId
+        ? { ...entry, metadata: { ...entry.metadata, question: item } } : entry)
+      this.mergeMessage(message)
+    },
+    async loadFavorites() {
+      const revision = this.revision
+      const { items } = await favoriteApi.list(this.conversation.conversation_id)
+      if (revision === this.revision) this.favorites = items
+    },
+    async toggleFavorite(messageId) {
+      const saved = this.favorites.find(item => item.source_message_id === messageId)
+      if (saved) await favoriteApi.remove(saved.favorite_id)
+      else await favoriteApi.addMessage(messageId)
+      await this.loadFavorites()
+      return !saved
+    },
+    async updateFavorite(favoriteId, changes) {
+      await favoriteApi.update(favoriteId, changes)
+      await this.loadFavorites()
+    },
+    async removeFavorite(favoriteId) {
+      await favoriteApi.remove(favoriteId)
+      await this.loadFavorites()
+    },
+    markFileDeleted(fileId) {
+      if (!this.deletedFileIds.includes(fileId)) this.deletedFileIds.push(fileId)
+      this.messages = this.messages.map(item => ({ ...item, content_parts: item.content_parts.map(part =>
+        part.file_id === fileId ? { ...part, metadata: { ...part.metadata, file_status: 'delete' } } : part) }))
+    },
+  },
+})

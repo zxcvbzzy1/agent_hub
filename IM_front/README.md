@@ -1,54 +1,51 @@
-# vue-project
+# IM_front
 
-This template should help get you started developing with Vue 3 in Vite.
+AgentHub 的网页前端，使用 Vue 3、Vite、Pinia 和 Ant Design Vue。只访问 `im_server` 的 `/api/im/*` 接口。
 
-## Recommended IDE Setup
-
-[VS Code](https://code.visualstudio.com/) + [Vue (Official)](https://marketplace.visualstudio.com/items?itemName=Vue.volar) (and disable Vetur).
-
-## Recommended Browser Setup
-
-- Chromium-based browsers (Chrome, Edge, Brave, etc.):
-  - [Vue.js devtools](https://chromewebstore.google.com/detail/vuejs-devtools/nhdogjmejiglipccpnnnanhbledajbpd)
-  - [Turn on Custom Object Formatter in Chrome DevTools](http://bit.ly/object-formatters)
-- Firefox:
-  - [Vue.js devtools](https://addons.mozilla.org/en-US/firefox/addon/vue-js-devtools/)
-  - [Turn on Custom Object Formatter in Firefox DevTools](https://fxdx.dev/firefox-devtools-custom-object-formatters/)
-
-## Customize configuration
-
-See [Vite Configuration Reference](https://vite.dev/config/).
-
-## Project Setup
+## 运行
 
 ```sh
 npm install
-```
-
-### Compile and Hot-Reload for Development
-
-```sh
 npm run dev
 ```
 
-### 局域网访问
-
-在提供前端服务的机器上运行：
+默认打开 `http://localhost:5173`。`/api` 由 Vite 代理到 `http://127.0.0.1:8010`，后端地址不同时用 `IM_API_PROXY_TARGET` 指定：
 
 ```sh
-npm run dev -- --host 0.0.0.0
+IM_API_PROXY_TARGET=http://127.0.0.1:18010 npm run dev
 ```
 
-其他机器打开 `http://<服务机器的局域网 IP>:5173`（以启动日志的实际端口为准）。预览构建时使用 `npm run preview -- --host 0.0.0.0`。
+局域网访问时加上 `-- --host 0.0.0.0`，其他机器打开 `http://<服务机器的 IP>:5173`。保持 `VITE_IM_API_BASE_URL` 为空，浏览器通过同源的 `/api` 访问后端。
 
-保持 `VITE_IM_API_BASE_URL` 为空，让浏览器通过同源 `/api` 访问后端；Vite 会代理到服务机器上的 `http://127.0.0.1:8010`。后端地址不同时，通过 `IM_API_PROXY_TARGET` 配置代理目标，避免浏览器请求访问者自己机器上的 `localhost`。
-
-HTTP 环境启动后端时设置 `IM_SSE_COOKIE_SECURE=false`，让事件流认证 Cookie 能正常工作，启动命令见仓库根目录 README；HTTPS 部署保持默认值 `true`。
-
-局域网 HTTP 页面通常不是安全上下文，`crypto.randomUUID()` 可能不可用。前端通过 `src/utils/uuid.js` 统一生成 ID，原生方法不可用时使用 `crypto.getRandomValues()` 生成 UUID v4，无需修改浏览器安全设置。
-
-### Compile and Minify for Production
+## 检查和构建
 
 ```sh
-npm run build
+npm run lint      # 错误和文件、函数大小检查
+npm test          # 单元测试
+npm run build     # 生产构建，输出到 dist/
 ```
+
+长历史会话的浏览器检查见 [checks/chat_performance.md](checks/chat_performance.md)。
+
+## 代码组织
+
+| 目录 | 内容 |
+| --- | --- |
+| `api/` | 每类接口一个文件。登录令牌和错误提示在 `http.js` 统一处理 |
+| `stores/` | 登录、智能体、会话列表和当前会话的状态 |
+| `composables/` | 组件共用的逻辑，例如输入草稿、会话设置、单个智能体的流程 |
+| `components/chat/` | 聊天页的各个部分：侧栏、消息、任务面板、智能体卡片、输入区和弹窗 |
+| `components/agents/` | 智能体的表单、工具选择和对话式创建 |
+| `components/artifact/` | 产物卡片的各种内容 |
+| `utils/` | 不依赖界面的函数，单元测试放在同一目录 |
+| `views/` | 每个路由一个页面，只负责把组件和状态接起来 |
+| `assets/` | 按页面区域拆分的样式，`main.css` 决定加载顺序 |
+
+每个文件不超过 800 行，每个函数不超过 80 行。
+
+## 实时更新
+
+- 会话的事件流是 `GET /api/im/conversations/:id/events`，更新消息和任务状态。
+- 点开智能体卡片时，再连接 `GET /api/im/runs/:id/events?agent_id=…` 读取它的流程，任务结束后自动断开。
+- 两条流都用 `eventsource` 库连接，令牌放在 `Authorization` 请求头里，不放在地址里。`utils/eventStream.js` 负责断线续传。
+- 浏览器只能收到 `utils/runtimeEvents.js` 登记过的事件名称。新增事件时同时修改根目录的 `EVENTS.md`。

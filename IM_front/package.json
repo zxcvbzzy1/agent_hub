@@ -6,8 +6,9 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "test:events": "node --test src/utils/chatPerformance.test.js src/utils/eventStream.test.js src/utils/conversationScope.test.js src/utils/chatItems.test.js src/utils/composerPlan.test.js src/utils/workspaceImport.test.js src/utils/toolSelection.test.js src/utils/uuid.test.js src/utils/humanQuestions.test.js src/utils/contextUsage.test.js src/utils/gatewayStatus.test.js checks/trace_client_check.mjs",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test": "node --test \"src/**/*.test.js\"",
+    "lint": "eslint ."
   },
   "dependencies": {
     "@ant-design/icons-vue": "^7.0.1",
@@ -16,6 +17,7 @@
     "axios": "^1.16.1",
     "dompurify": "^3.4.8",
     "echarts": "6.1.0",
+    "eventsource": "^5.1.9",
     "highlight.js": "^11.11.1",
     "markdown-it": "^14.2.0",
     "pinia": "^3.0.4",
@@ -23,8 +25,11 @@
     "vue-router": "^5.0.4"
   },
   "devDependencies": {
+    "@eslint/js": "^10.0.1",
     "@vitejs/plugin-vue": "^6.0.6",
-    "fake-indexeddb": "^6.2.5",
+    "eslint": "^10.17.0",
+    "eslint-plugin-vue": "^10.14.0",
+    "globals": "^17.15.1",
     "vite": "^8.0.8",
     "vite-plugin-vue-devtools": "^8.1.1"
   },
