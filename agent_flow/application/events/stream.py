@@ -9,12 +9,11 @@ from contextlib import asynccontextmanager
 from typing import Any
 
 from application.ports.repositories import RunRepository
-from application.ports.runtime import EventLog, StreamItem
+from application.ports.runtime import FINAL_EVENTS, EventLog, StreamItem
 from domain.agent.agent import Agent
 from domain.execution import current_execution_guard, current_execution_id, ensure_execution_active, is_internal_stop
 
 ACTIVE_STATUSES = frozenset({"pending", "running"})
-FINAL_EVENTS = frozenset({"workflow.finished", "workflow.failed"})
 # 模型状态事件只允许携带这些字段，避免把请求内容带出去。
 _MODEL_STATUS_FIELDS = frozenset({
     "run_id", "agent_id", "agent_name", "agent_type", "parent_agent_id", "temporary", "call_id", "call_role",
@@ -75,13 +74,22 @@ class RunEvents:
 
     async def watch(self, run_id: str, cursor: str = "", *, agent_id: str = "") -> AsyncIterator[StreamItem]:
         """补发历史后接实时事件，运行结束后停止。agent_id 只留下这个智能体自己的事件和运行结束事件。"""
+        replayed = ended = False
         async for item in self._log.watch(run_id, cursor):
             event = item.event
             if event is None:
                 yield item
-                if item.kind in {"ready", "heartbeat"} and await self._finished(run_id):
+                if item.kind == "reset":
+                    replayed, ended = True, False
+                elif item.kind == "ready" and replayed:
+                    # 刚发完全部历史，有没有结束已经知道，不用再查。
+                    if ended:
+                        return
+                    replayed = False
+                elif item.kind in {"ready", "heartbeat"} and await self._finished(run_id):
                     return
                 continue
+            ended = ended or event["name"] in FINAL_EVENTS
             if not agent_id or event.get("agent_id") == agent_id or event["name"] in FINAL_EVENTS:
                 yield item
             elif item.cursor:

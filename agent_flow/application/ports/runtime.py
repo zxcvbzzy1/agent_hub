@@ -7,6 +7,8 @@ from dataclasses import dataclass
 from typing import Any, Protocol
 
 State = dict[str, Any]
+# 一次运行的最后一条事件。
+FINAL_EVENTS = frozenset({"workflow.finished", "workflow.failed"})
 
 
 class RuntimeUnavailable(RuntimeError):
@@ -72,10 +74,14 @@ class ConfirmationStore(Protocol):
 
 
 class EventLog(Protocol):
-    async def append(self, run_id: str, event: State, *, durable: bool) -> Any: ...
+    async def append(self, run_id: str, event: State, *, durable: bool) -> Any:
+        """durable 为 False 的事件只发给正在看的人，不保存。"""
+        ...
 
     async def events(self, run_id: str) -> list[State]: ...
 
     async def delete_events(self, run_id: str) -> int: ...
 
-    def watch(self, run_id: str, cursor: str = "") -> AsyncIterator[StreamItem]: ...
+    def watch(self, run_id: str, cursor: str = "") -> AsyncIterator[StreamItem]:
+        """先给出全部历史，再给出实时事件。重新发送历史之前先给出 reset。"""
+        ...

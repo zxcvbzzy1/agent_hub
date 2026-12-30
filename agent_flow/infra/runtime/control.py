@@ -380,15 +380,17 @@ class ExecutionLease:
         self.finalizing = True
         self.runtime._finalizing.add(self.run_id)
 
-    async def __call__(self, *, publication=False):
+    def credentials(self):
+        """写事件的脚本用它在同一次往返里检查权限，规则与 __call__ 相同，只是收尾阶段仍然可以发布。"""
+        return (self.runtime.key(f"control:v3:{self.run_id}"), encode(self.runtime.worker_id),
+                encode(self.execution_token), "1" if self.finalizing else "")
+
+    async def __call__(self):
         async def read():
             state = await self.runtime.get_state(self.run_id)
             if (not state or state.get("owner_worker") != self.runtime.worker_id or
-                    state.get("execution_token") != self.execution_token):
-                raise ExecutionRevoked(f"Execution permission revoked: {self.run_id}")
-            if publication and self.finalizing:
-                return state
-            if self.finalizing or state.get("revoked") or state.get("status") not in {"pending", "running"}:
+                    state.get("execution_token") != self.execution_token or
+                    self.finalizing or state.get("revoked") or state.get("status") not in ACTIVE):
                 raise ExecutionRevoked(f"Execution permission revoked: {self.run_id}")
             if state.get("cancel_requested"):
                 raise asyncio.CancelledError(USER_CANCELLED)

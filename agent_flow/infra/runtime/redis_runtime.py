@@ -10,10 +10,10 @@ from contextlib import suppress
 
 from redis.asyncio import Redis
 
-from application.ports.runtime import StreamItem
+from application.ports.runtime import FINAL_EVENTS, StreamItem
 from domain.execution import WORKER_SHUTDOWN, current_execution_guard
 from infra.runtime.control import REDIS_FAILURES, RedisExecutionControl
-from infra.runtime.event_journal import EventJournal, ordered
+from infra.runtime.event_journal import START, EventJournal, ordered
 
 RUN = 'run'
 HEARTBEAT_MS = 15000
@@ -93,12 +93,9 @@ class RedisRuntime(RedisExecutionControl):
     async def append(self, run_id, event, *, durable):
         if not durable:
             return await self._append_transient(run_id, event)
-        guard = current_execution_guard.get()
-        if guard is not None:
-            async def operation():
-                await guard(publication=True)
-                return await self.journal.append(RUN, run_id, event, durable=True)
-            return await self.retry(operation)
+        lease = current_execution_guard.get()
+        if lease is not None:
+            return await self.retry(lambda: self.journal.append(RUN, run_id, event, durable=True, lease=lease))
         for attempt in range(3):
             try:
                 return await asyncio.wait_for(self.journal.append(RUN, run_id, event, durable=True), 5)
@@ -127,85 +124,93 @@ class RedisRuntime(RedisExecutionControl):
 
     async def watch(self, run_id, cursor=""):
         """先补历史，再接实时事件。游标由流的代次和位置组成，对调用方不透明。"""
-        keys = self.journal.keys(RUN, run_id)
-        key, meta = keys[:2]
-        await self.redis.hsetnx(meta, 'generation', uuid.uuid4().hex)
-        generation = await self.redis.hget(meta, 'generation')
         seen = set()
         while True:
-            position_id = await self._resume_position(key, meta, generation, cursor)
+            generation, position_id = await self._resume_position(run_id, cursor) if cursor else ("", None)
             if position_id is None:
                 yield StreamItem('reset', reason='cursor_expired' if cursor else 'initial')
-                events, position_id, generation = await self._bootstrap(run_id, key, keys[4])
+                events, generation, position_id = await self._bootstrap(run_id)
                 for event in events:
                     if event['event_id'] not in seen:
                         seen.add(event['event_id'])
                         yield StreamItem('event', event=event)
-            await self.journal.touch(RUN, run_id, 'service')
             yield StreamItem('ready', cursor=f'{generation}/{position_id}')
             while True:
-                batches = await self.redis.xread({key: position_id}, count=200, block=HEARTBEAT_MS)
-                current = await self.redis.hget(meta, 'generation')
-                if current != generation or (batches and await self._fell_behind(key, position_id)):
-                    cursor, generation = f'{generation}/{position_id}', current
+                entries, continuous = await self._next_entries(run_id, generation, position_id)
+                if not continuous:
+                    cursor = f'{generation}/{position_id}'
                     seen.clear()
                     break
-                if not batches:
+                if not entries:
                     seen.clear()
-                    await self.journal.touch(RUN, run_id, 'service')
                     yield StreamItem('heartbeat')
-                for _, entries in batches:
-                    for position_id, fields in entries:
-                        event = json.loads(fields['event'])
-                        checkpoint = f'{generation}/{position_id}'
-                        if event['event_id'] in seen:
-                            yield StreamItem('checkpoint', cursor=checkpoint)
-                        else:
-                            yield StreamItem('event', cursor=checkpoint, event=event)
+                for position_id, fields in entries:
+                    event = json.loads(fields['event'])
+                    checkpoint = f'{generation}/{position_id}'
+                    if event['event_id'] in seen:
+                        yield StreamItem('checkpoint', cursor=checkpoint)
+                    else:
+                        yield StreamItem('event', cursor=checkpoint, event=event)
 
-    async def _resume_position(self, key, meta, generation, cursor):
-        """游标仍然有效时返回可以继续读取的位置，否则返回 None。"""
+    async def _next_entries(self, run_id, generation, position_id):
+        """等待新事件。第二个返回值为 False 表示事件被删除，或者中间有一段已经过期，要重新定位。"""
+        key, meta, *_ = self.journal.keys(RUN, run_id)
+        async with self.redis.pipeline(transaction=False) as pipe:
+            pipe.xread({key: position_id}, count=200, block=HEARTBEAT_MS)
+            pipe.hget(meta, 'generation')
+            pipe.xrange(key, count=1)
+            # 等待审批可能超过保留期，有人在看时代次不能过期。
+            pipe.expire(meta, self.journal.double_retention)
+            batches, current, first, _ = await pipe.execute()
+        entries = [entry for _, batch in batches for entry in batch]
+        missed = entries and first and position_id != START and position(position_id) < position(first[0][0])
+        return entries, current == generation and not missed
+
+    async def _resume_position(self, run_id, cursor):
+        """返回当前代次，以及游标对应的位置。游标已经失效时位置是 None。"""
+        key, meta, *_ = self.journal.keys(RUN, run_id)
         oldest = f"{max(0, int((time.time() - self.retention) * 1000))}-0"
-        await self.redis.xtrim(key, minid=oldest, approximate=False)
-        if not cursor:
-            return None
-        first = await self.redis.xrange(key, count=1)
-        watermark = self.journal.latest_stream_id(*(await self.redis.hmget(meta, 'watermark', 'high')))
+        async with self.redis.pipeline(transaction=True) as pipe:
+            pipe.xtrim(key, minid=oldest, approximate=False)
+            pipe.xrange(key, count=1)
+            pipe.hmget(meta, 'generation', 'watermark')
+            _, first, (generation, watermark) = await pipe.execute()
+        watermark = watermark or START
         try:
             prior, value = cursor.split('/', 1)
             current = position(value)
             if prior != generation or len(current) != 2 or min(current) < 0 or current > position(watermark):
-                return None
-        except (ValueError, AttributeError):
-            return None
-        if value == watermark == '0-0' or (first and position(first[0][0]) <= current):
-            return value
-        return None
+                return generation, None
+        except ValueError:
+            return generation, None
+        if value == watermark == START or (first and position(first[0][0]) <= current):
+            return generation, value
+        return generation, None
 
-    async def _bootstrap(self, run_id, key, tombstones):
-        archived, position_id, generation = await self.journal.snapshot(
-            RUN, run_id, lambda: self.journal.history(RUN, run_id))
-        # 归档历史是完整的，这里只补保存在实时流里的临时事件。
-        buffered, start = [], '-'
-        while position_id != '0-0':
+    async def _bootstrap(self, run_id):
+        """已保存的事件是完整的。运行还没有结束时，再补上正在输出的文字。"""
+        events, generation, position_id = await self.journal.snapshot(RUN, run_id)
+        if not any(event['name'] in FINAL_EVENTS for event in events):
+            completed = {event['payload'].get('call_id') for event in events if event['name'] == 'llm.completed'}
+            events += [event async for event in self._deltas(run_id, position_id)
+                       if event['payload'].get('call_id') not in completed]
+        return ordered(events), generation, position_id
+
+    async def _deltas(self, run_id, position_id):
+        key, start = self.journal.keys(RUN, run_id)[0], '-'
+        while position_id != START:
             batch = await self.redis.xrange(key, min=start, max=position_id, count=500)
             if not batch:
                 break
-            buffered.extend(json.loads(fields['event']) for _, fields in batch)
+            for _, fields in batch:
+                event = json.loads(fields['event'])
+                if event['name'] == 'llm.delta':
+                    yield event
             start = '(' + batch[-1][0]
-        deleted = await self.redis.smembers(tombstones)
-        events = [event for event in ordered([*archived, *buffered])
-                  if '*' not in deleted and event['event_id'] not in deleted]
-        return events, position_id, generation
-
-    async def _fell_behind(self, key, position_id):
-        first = await self.redis.xrange(key, count=1)
-        return bool(position_id != '0-0' and first and position(position_id) < position(first[0][0]))
 
     async def delete_runtime(self, run_id):
         for item in await self.confirmations(run_id):
             await self.redis.delete(self.key(f"confirmation:{item['confirmation_id']}"))
         await self.journal.delete(RUN, run_id)
-        await self.redis.delete(self.journal.keys(RUN, run_id)[0], self.key(f"control:v3:{run_id}"),
-                                self.key(f"confirmations:{run_id}"))
+        await self.redis.delete(self.key(f"control:v3:{run_id}"), self.key(f"confirmations:{run_id}"))
         await self.redis.srem(self.key("control:v3:active"), run_id)
