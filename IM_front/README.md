@@ -32,12 +32,13 @@ npm run build     # 生产构建，输出到 dist/
 | 目录 | 内容 |
 | --- | --- |
 | `api/` | 每类接口一个文件。登录令牌和错误提示在 `http.js` 统一处理 |
-| `stores/` | 登录、智能体、会话列表、当前会话和边栏的状态 |
+| `stores/` | 登录、智能体、会话列表、当前会话、知识库列表和边栏的状态 |
 | `composables/` | 组件共用的逻辑，例如输入草稿、会话设置、任务轨迹 |
 | `components/layout/` | 两级边栏：一级导航、账号菜单，以及各页面放二级内容的 `SubSidebar` |
 | `components/chat/` | 会话页的各个部分：二级边栏、新会话页、消息、创建方案、任务面板、输入区和弹窗 |
 | `components/trace/` | 轨迹弹窗：可以选中时间段的时间线，以及这段时间里的事件 |
 | `components/training/` | 导出训练数据的弹窗，从轨迹弹窗和对话菜单打开 |
+| `components/knowledge/` | 知识库页面的各个部分，以及输入框菜单里的范围选择 |
 | `components/agents/` | 智能体的表单和工具选择 |
 | `components/artifact/` | 产物卡片的各种内容 |
 | `utils/` | 不依赖界面的函数，单元测试放在同一目录 |
@@ -56,6 +57,12 @@ npm run build     # 生产构建，输出到 dist/
 ## 通过对话创建智能体和会话
 
 新会话默认交给内置的 AgentHub 助手。它提出的方案是一条 `metadata.source` 为 `creation` 的消息，由 `CreationCard.vue` 显示。用户可以先修改，确认后调用 `POST /api/im/runs/:id/confirmations/:confirmation_id/create`，由 `im_server` 创建。
+
+## 知识库
+
+- 页面在 `views/KnowledgeView.vue`，地址是 `/knowledge/:baseId`。有资料在处理时定时查询，全部处理完就停止。
+- 回答里的引用是普通链接 `/knowledge/:baseId?doc=资料&chunk=段落`，由 `agent_flow` 的工具生成，打开后定位到那一段。修改地址格式时，两边要一起改。
+- 支持的格式和大小上限写在 `utils/knowledge.js`，和 `agent_flow` 保持一致。
 
 ## 实时更新
 

@@ -1,6 +1,6 @@
 # agent_flow
 
-AgentHub 的智能体服务。负责智能体的定义、执行、工具、计划、长期记忆、技能、工作目录和部署，只提供 gRPC 接口，唯一的调用方是 `im_server`。
+AgentHub 的智能体服务。负责智能体的定义、执行、工具、计划、知识库、长期记忆、技能、工作目录和部署，只提供 gRPC 接口，唯一的调用方是 `im_server`。
 
 ## 启动
 
@@ -23,7 +23,7 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 
 | 层 | 目录 | 职责 | 可以导入 |
 | --- | --- | --- | --- |
-| 领域 | `domain/` | 智能体、计划、上下文、记忆、技能、提问的规则 | 标准库、pydantic |
+| 领域 | `domain/` | 智能体、计划、上下文、知识库、记忆、技能、提问的规则 | 标准库、pydantic |
 | 应用 | `application/` | 业务流程。需要的外部能力在 `ports/` 声明为接口 | `domain` |
 | 基础设施 | `infra/` | 实现接口：模型、工具、MongoDB、Redis、文件、监控 | `domain`、`application/ports`、第三方库 |
 | 入口 | `rpc/` | gRPC 接口、令牌检查、错误转换 | `domain`、`application`、`gen` |
@@ -39,6 +39,7 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 | `execution/` | 组装智能体、执行、委派、计划、压缩和用量统计 |
 | `events/` | 运行事件和人工审批 |
 | `tooling/` | 工具登记、调用流程和属于业务的工具 |
+| `knowledge/` | 知识库的管理、资料的处理和检索，见[知识库](#知识库) |
 | `memory/` | 长期记忆，见[长期记忆](domain/memory/long/README.md) |
 | `metrics/` | 模型性能的指标定义和统计 |
 | `training/` | 保存模型调用的完整过程，导出训练数据 |
@@ -119,6 +120,7 @@ TOOL_CALL_MODE = ToolCallMode.JSON
 | `deploy` | 运行静态网页或后端服务 | `application/tooling/deploy.py` |
 | `inline_artifact` | 展示图片、文档、网页等产物 | `application/tooling/artifacts.py` |
 | `ask_user`、`delegate_agent`、`load_images`、`recall_skill`、`manage_memory` | 提问、委派、加载图片、召回技能、修改记忆 | `application/tooling/agent_tools.py` |
+| `search_knowledge`、`read_knowledge` | 查找资料、阅读前后的内容。只有这次运行有可以查的知识库时才提供 | `application/tooling/knowledge.py` |
 | `create_agent`、`create_conversation` | 提出新建智能体和会话的方案，用户确认后由 `im_server` 创建。只提供给主智能体，默认执行者除外 | `application/tooling/creation.py` |
 
 工具失败时，错误作为结果返回给智能体，不会自动重跑，也不会中断运行。
@@ -158,6 +160,29 @@ def echo_tool() -> ToolBinding:
 | --- | --- | --- |
 | `danger_policy` | `reject`（默认）、`confirm` | 直接拒绝，或者需要确认 |
 | `auto_confirm` | `ask`（默认）、`approve`、`reject` | 需要确认时询问用户，或者自动通过、自动拒绝 |
+
+## 知识库
+
+用户上传资料，智能体回答时用工具查找并注明出处。支持 PDF、DOCX、Markdown、TXT、HTML 和 CSV。扫描版 PDF 没有文字，需要先做文字识别。
+
+**处理资料。** 上传后立即返回，后台同时处理最多两份，状态保存在 MongoDB，进程重启后继续：
+
+```
+保存原文件 → 解析（单独的子进程，最长 3 分钟）→ 按标题和段落切分
+→ 保存段落 → 计算向量（配置了向量服务时）→ 可以使用
+```
+
+- 同一个知识库里内容相同的文件只保存一份。
+- 向量计算失败时，资料仍然可以用关键词查到，用户可以重试。
+- 每份资料不超过 50 MiB、200 万字，每个用户最多 10000 段。
+
+**检索。** 关键词使用 BM25，向量使用余弦相似度，两边的名次合并后取前 8 段。没有配置向量服务或服务出错时，只用关键词。
+
+索引在内存里，按用户建立，第一次查找时从 MongoDB 读取，之后只更新变化的资料。用真实的 Markdown 文档测量，带 1024 维向量时 5000 段约占 50 MB，一次查找不到 10 毫秒（不含向量服务的时间）。
+
+**向量服务。** 在配置的 `knowledge.embedding` 里填写，兼容 OpenAI 的 `/embeddings` 接口即可，例如百炼，或本机的 Ollama。使用外部服务时，资料的内容和查找的问题会发给它。更换 `base_url` 或 `model` 后，启动时重新计算全部向量。
+
+**范围。** `StartRun` 的 `options.knowledge` 决定这次运行可以查哪些：全部、指定的几个，或者不查。指定的知识库都已删除时什么都查不到，不会变成全部。请来的智能体使用相同的范围。智能体只能看到这个范围里的知识库名称和说明，查找和阅读都会再检查一次。
 
 ## 模型
 

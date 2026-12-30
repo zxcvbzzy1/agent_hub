@@ -6,9 +6,9 @@ AgentHub 是一个以聊天为入口的多智能体协作平台。用户在会�
 
 | 目录 | 语言 | 职责 |
 | --- | --- | --- |
-| `IM_front/` | Vue 3 | 聊天工作台，智能体、技能、工具和记忆的管理页面，模型性能页面 |
+| `IM_front/` | Vue 3 | 聊天工作台，智能体、知识库、技能、工具和记忆的管理页面，模型性能页面 |
 | `im_server/` | Go | 登录、会话、消息、任务、附件、收藏和事件推送，是前端唯一访问的后端 |
-| `agent_flow/` | Python | 智能体的执行：推理、工具、计划、长期记忆、工作目录和部署，只提供 gRPC 接口 |
+| `agent_flow/` | Python | 智能体的执行：推理、工具、计划、知识库、长期记忆、工作目录和部署，只提供 gRPC 接口 |
 
 `im_backend/` 是重构前的 Python 后端，保留到新版本验收通过，只作对照，在这个版本里不能运行。需要看旧行为时使用标签 `pre-go-refactor`。
 
@@ -34,7 +34,7 @@ cp config/im_server.example.yaml config/im_server.yaml
 openssl rand -hex 32    # 生成服务令牌，填进两个文件，必须相同
 ```
 
-`config/agent_flow.yaml` 必须填写 `grpc.token`、`redis.url` 和模型的 `api_key`，`config/im_server.yaml` 必须填写 `agent_flow.token` 和 `redis.url`。配置里的相对路径以配置文件所在的目录为准。不再使用 `.env`。
+`config/agent_flow.yaml` 必须填写 `grpc.token`、`redis.url` 和模型的 `api_key`，`config/im_server.yaml` 必须填写 `agent_flow.token` 和 `redis.url`。知识库默认只用关键词检索，填写 `knowledge.embedding` 后同时使用向量，见 [agent_flow/README.md](agent_flow/README.md#知识库)。配置里的相对路径以配置文件所在的目录为准。不再使用 `.env`。
 
 **2. 启动 agent_flow**
 
@@ -71,7 +71,7 @@ curl http://127.0.0.1:8010/health
 ```text
 浏览器 ──HTTP / SSE──> im_server（Go）──gRPC──> agent_flow（Python）
                           │                        │
-                    im_* 集合、附件          智能体、运行、记忆、工作目录
+                    im_* 集合、附件          智能体、运行、知识库、记忆、工作目录
 ```
 
 - 每份数据只有一个写入方。两个服务使用不同的 MongoDB 数据库和 Redis 键前缀，不访问对方的数据库和磁盘，需要时走 RPC。
@@ -104,7 +104,7 @@ im_server/
 
 ```text
 agent_flow/
-├── domain/                # 智能体、计划、上下文、记忆、技能的规则
+├── domain/                # 智能体、计划、上下文、知识库、记忆、技能的规则
 ├── application/           # 应用服务；外部能力的接口在 ports/
 ├── infra/                 # 接口的实现：模型、工具、存储、Redis、监控
 ├── rpc/                   # gRPC 接口
@@ -154,11 +154,12 @@ agent_flow/
 | 任务 | `GET /tasks/active`、`GET /tasks/:id`、`POST /tasks/:id/cancel` |
 | 运行 | `/runs/:id/events?agent_id=`（JSON 或 SSE）、`/context-usage`、`/confirmations`（`/:confirmation_id/create` 确认创建方案）、`/edits`、`/files` |
 | 智能体 | `/agents` 增删改查，`/agents/:id/tool-config`、`/agents/:id/context-layout`，`/contexts`、`/tools` |
+| 知识库 | `/knowledge-bases` 增删改查，`/:id/search`，`/:id/documents`（上传、删除、`/retry`、`/chunks`、`/download`） |
 | 文件和产物 | `/files`、`/artifacts`、`/deployments` |
 | 评价和训练数据 | `PUT /messages/:id/rating`，`POST /training-exports/preview`、`POST /training-exports`（下载 ZIP），见 [导出训练数据](agent_flow/README.md#导出训练数据) |
 | 其他 | `/favorites`、`/skills`、`/memory/*`、`/activity`，`/model-performance?range=`（`24h`、`7d`、`30d`） |
 
-事件名称和内容见 [EVENTS.md](EVENTS.md)。限制：单个附件 100 MiB，一条消息最多 10 个附件；目录导入单个文件 20 MiB，合计 200 MiB，最多 5000 个文件。
+事件名称和内容见 [EVENTS.md](EVENTS.md)。限制：单个附件 100 MiB，一条消息最多 10 个附件；目录导入单个文件 20 MiB，合计 200 MiB，最多 5000 个文件；知识库资料每份 50 MiB，每个用户最多 10000 段。
 
 ## 测试
 
