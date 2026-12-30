@@ -105,11 +105,11 @@ class RedisRuntime(RedisExecutionControl):
                 await asyncio.sleep((0.05, 0.15)[attempt])
 
     async def _append_transient(self, run_id, event):
-        """丢失一段流式文字不影响结果，不能因此中断或重启模型调用。"""
+        """丢失一段流式文字不影响结果，不能因此中断或重启模型调用。调用方在后台发送，可以多等一会儿。"""
         if not self.redis_available:
             return None
         try:
-            return await asyncio.wait_for(self.journal.append(RUN, run_id, event), 0.5)
+            return await asyncio.wait_for(self.journal.append(RUN, run_id, event), 2)
         except REDIS_FAILURES:
             self.redis_failed()
             return None

@@ -5,7 +5,7 @@ import asyncio
 import logging
 import time
 import uuid
-from collections.abc import Sequence
+from collections.abc import Awaitable, Callable, Iterable, Sequence
 from contextlib import asynccontextmanager, suppress
 from typing import Any
 
@@ -18,9 +18,50 @@ from domain.execution import ensure_execution_active
 from domain.tool import Tool
 
 log = logging.getLogger(__name__)
+MERGE_SECONDS = 0.05
+DELIVERY_SECONDS = 2
 CAPACITY_QUESTION = [{
     "question": "当前输入超过模型上下文容量，是否重试压缩？压缩失败的原始反馈仍然保留。",
     "type": "single", "options": ["重试压缩", "取消本次任务"]}]
+
+
+class TextStream:
+    """在后台发送流式文字，读取模型输出时不用等 Redis。第一段立即发，之后每 50 毫秒合并成一条。"""
+
+    def __init__(self, publish: Callable[[int, str], Awaitable[None]]):
+        self._publish = publish
+        # 按第几次尝试分段，重试前后的文字不能合并。
+        self._segments: list[tuple[int, list[str]]] = []
+        self._arrived, self._closing = asyncio.Event(), asyncio.Event()
+        self.task = asyncio.create_task(self._send())
+
+    def add(self, attempt: int, text: str) -> None:
+        if not self._segments or self._segments[-1][0] != attempt:
+            self._segments.append((attempt, []))
+        self._segments[-1][1].append(text)
+        self._arrived.set()
+
+    def close(self) -> None:
+        """不再等待合并，剩下的文字发完后任务结束。"""
+        self._closing.set()
+        self._arrived.set()
+
+    async def _send(self) -> None:
+        while True:
+            await self._arrived.wait()
+            self._arrived.clear()
+            closing = self._closing.is_set()
+            # 发送期间新到的文字留到下一批。
+            segments, self._segments = self._segments, []
+            for attempt, parts in segments:
+                try:
+                    await self._publish(attempt, "".join(parts))
+                except Exception:
+                    log.warning("Model text delivery failed", exc_info=True)
+            if closing:
+                return
+            with suppress(TimeoutError):
+                await asyncio.wait_for(self._closing.wait(), MERGE_SECONDS)
 
 
 class ReportedCall:
@@ -31,10 +72,11 @@ class ReportedCall:
         self._events, self._agent, self._role, self._model = events, agent, role, model
         self._started_at = time.time()
         self._statuses: asyncio.Queue = asyncio.Queue()
-        self._status_sequence = self._sequence = 0
+        self._status_sequence = self._sequence = self._chunks = 0
         self._attempt = self._max_attempts = 1
         self._failed = False
         self._publisher = asyncio.create_task(self._publish_statuses())
+        self._text = TextStream(self._publish_text)
 
     def report(self, item: dict[str, Any]) -> None:
         self._attempt = item.get("attempt", self._attempt)
@@ -46,20 +88,26 @@ class ReportedCall:
             "model": self._model, "attempt": self._attempt, "max_attempts": self._max_attempts,
             "status_sequence": self._status_sequence, "terminal": item.get("terminal", item.get("status") == "failed")})
 
-    async def delta(self, text: str) -> None:
+    def delta(self, text: str) -> None:
         if not text:
             return
-        if not self._sequence:
+        if not self._chunks:
             self.report({"status": None, "has_output": True})
+        self._chunks += 1
+        self._text.add(self._attempt, text)
+
+    async def _publish_text(self, attempt: int, text: str) -> None:
         self._sequence += 1
         await self._events.publish_transient(self._agent.run_id, "llm.delta", {
-            **self._agent.identity(), "call_role": self._role, "call_id": self.id, "attempt": self._attempt,
+            **self._agent.identity(), "call_role": self._role, "call_id": self.id, "attempt": attempt,
             "delta": text, "sequence": self._sequence})
 
     async def complete(self, content: str) -> None:
+        self._text.close()
+        await self._deliver(self._text.task)
         await self._events.publish_agent(self._agent, "llm.completed", {
             "call_role": self._role, "call_id": self.id, "content": content, "attempt": self._attempt,
-            "token_chunks": self._sequence})
+            "token_chunks": self._chunks})
 
     def failed(self, exc: Exception) -> None:
         if not self._failed:
@@ -78,15 +126,25 @@ class ReportedCall:
 
     async def close(self) -> None:
         self._statuses.put_nowait(None)
+        self._text.close()
+        await self._deliver(self._publisher, self._text.task)
+
+    async def _deliver(self, *tasks: asyncio.Task) -> None:
+        """等后台任务发完，最多等 2 秒。超时或被取消时停掉它们，不留下没人管的任务。"""
         try:
-            await asyncio.wait_for(asyncio.shield(self._publisher), 2)
-        except (TimeoutError, asyncio.CancelledError) as exc:
-            self._publisher.cancel()
-            with suppress(asyncio.CancelledError):
-                await self._publisher
-            if isinstance(exc, asyncio.CancelledError) and asyncio.current_task().cancelling():
-                raise
-            log.warning("Model status delivery unavailable call=%s", self.id)
+            _, late = await asyncio.wait(tasks, timeout=DELIVERY_SECONDS)
+        except asyncio.CancelledError:
+            await self._stop(tasks)
+            raise
+        if late:
+            await self._stop(late)
+            log.warning("Model event delivery unavailable call=%s", self.id)
+
+    @staticmethod
+    async def _stop(tasks: Iterable[asyncio.Task]) -> None:
+        for task in tasks:
+            task.cancel()
+        await asyncio.gather(*tasks, return_exceptions=True)
 
 
 class ModelCallReporter:

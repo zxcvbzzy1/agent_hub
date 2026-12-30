@@ -66,7 +66,7 @@ class GatewayModel(Model):
             try:
                 async for event in stream:
                     if event.type == "response.output_text.delta":
-                        await call.delta(event.delta)
+                        call.delta(event.delta)
                     elif event.type == "response.completed":
                         response = event.response
             finally:

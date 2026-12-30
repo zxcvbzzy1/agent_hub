@@ -98,7 +98,7 @@ class JsonAgentRunner:
                 async with aclosing(stream) as deltas:
                     async for delta in deltas:
                         parts.append(delta)
-                        await call.delta(delta)
+                        call.delta(delta)
                 text = "".join(parts)
                 await call.complete(text)
             span.finish(text)
