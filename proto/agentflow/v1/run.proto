@@ -18,6 +18,8 @@ service RunService {
   rpc DeleteRun(DeleteRunRequest) returns (DeleteRunResponse);
   rpc ListRunEvents(ListRunEventsRequest) returns (ListRunEventsResponse);
   rpc GetContextUsage(GetContextUsageRequest) returns (GetContextUsageResponse);
+  // 智能体最近一次发给模型的内容，按发送的顺序分类。
+  rpc GetContextSnapshot(GetContextSnapshotRequest) returns (GetContextSnapshotResponse);
   rpc ListConfirmations(ListConfirmationsRequest) returns (ListConfirmationsResponse);
   rpc ResolveConfirmation(ResolveConfirmationRequest) returns (ResolveConfirmationResponse);
   rpc AnswerQuestion(AnswerQuestionRequest) returns (AnswerQuestionResponse);
@@ -164,6 +166,15 @@ message GetContextUsageRequest {
 
 message GetContextUsageResponse {
   repeated google.protobuf.Struct items = 1;  // 每个智能体一项
+}
+
+message GetContextSnapshotRequest {
+  string run_id = 1;
+  string agent_id = 2;
+}
+
+message GetContextSnapshotResponse {
+  google.protobuf.Struct item = 1;
 }
 
 message ListConfirmationsRequest {

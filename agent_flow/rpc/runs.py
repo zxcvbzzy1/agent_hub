@@ -66,6 +66,11 @@ class RunServicer(run_pb2_grpc.RunServiceServicer):
                               context: Context) -> run_pb2.GetContextUsageResponse:
         return run_pb2.GetContextUsageResponse(items=map(struct, await self._runs.context_usage(request.run_id)))
 
+    async def GetContextSnapshot(self, request: run_pb2.GetContextSnapshotRequest,
+                                 context: Context) -> run_pb2.GetContextSnapshotResponse:
+        item = await self._runs.context_snapshot(request.run_id, request.agent_id)
+        return run_pb2.GetContextSnapshotResponse(item=struct(item))
+
     async def ListConfirmations(self, request: run_pb2.ListConfirmationsRequest,
                                 context: Context) -> run_pb2.ListConfirmationsResponse:
         return run_pb2.ListConfirmationsResponse(

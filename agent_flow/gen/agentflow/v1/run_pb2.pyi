@@ -239,6 +239,20 @@ class GetContextUsageResponse(_message.Message):
     items: _containers.RepeatedCompositeFieldContainer[_struct_pb2.Struct]
     def __init__(self, items: _Optional[_Iterable[_Union[_struct_pb2.Struct, _Mapping]]] = ...) -> None: ...
 
+class GetContextSnapshotRequest(_message.Message):
+    __slots__ = ("run_id", "agent_id")
+    RUN_ID_FIELD_NUMBER: _ClassVar[int]
+    AGENT_ID_FIELD_NUMBER: _ClassVar[int]
+    run_id: str
+    agent_id: str
+    def __init__(self, run_id: _Optional[str] = ..., agent_id: _Optional[str] = ...) -> None: ...
+
+class GetContextSnapshotResponse(_message.Message):
+    __slots__ = ("item",)
+    ITEM_FIELD_NUMBER: _ClassVar[int]
+    item: _struct_pb2.Struct
+    def __init__(self, item: _Optional[_Union[_struct_pb2.Struct, _Mapping]] = ...) -> None: ...
+
 class ListConfirmationsRequest(_message.Message):
     __slots__ = ("run_id",)
     RUN_ID_FIELD_NUMBER: _ClassVar[int]

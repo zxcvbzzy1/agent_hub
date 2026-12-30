@@ -50,6 +50,16 @@ class ContextRepository(Protocol):
     def delete(self, context_id: str) -> int: ...
 
 
+class ContextSnapshotRepository(Protocol):
+    """每次运行的每个智能体只保存最新一份。"""
+
+    def save(self, record: Record) -> None: ...
+
+    def get(self, run_id: str, agent_id: str) -> Record | None: ...
+
+    def delete_run(self, run_id: str) -> int: ...
+
+
 class WorkspaceRepository(Protocol):
     def get(self, workspace_id: str) -> Record | None: ...
 
