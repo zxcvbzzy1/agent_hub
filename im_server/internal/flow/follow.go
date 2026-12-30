@@ -1,0 +1,97 @@
+package flow
+
+import (
+	"context"
+
+	"agenthub/internal/domain"
+)
+
+// Tracker 是后台执行的任务流程：启动、跟踪，并在结束后保存回复。
+type Tracker struct{ Services }
+
+// NewTracker 创建任务跟踪流程。
+func NewTracker(services Services) *Tracker { return &Tracker{Services: services} }
+
+// Follow 跟踪一个任务直到结束。返回错误时由后台重试，会从保存的游标继续，重复执行没有影响。
+func (t *Tracker) Follow(ctx context.Context, runID string) error {
+	c := domain.NewCtx(ctx, "", domain.Request{RunID: runID})
+	if err := run(c, step("读取任务", t.Tasks.LoadUnfinished)); err != nil || c.Task.Run == nil {
+		return err
+	}
+	c.User = domain.User{ID: c.Task.Run.OwnerID()}
+	c.Request.ConversationID, c.Request.MessageID = c.Task.Run.ConversationID(), c.Task.Run.MessageID()
+
+	settled, err := t.Tasks.SettleCancelled(c)
+	if err != nil {
+		return err //nolint:wrapcheck // 错误里已经写明步骤
+	}
+	if settled {
+		return t.finish(c)
+	}
+	settled, err = t.start(c)
+	if err != nil {
+		return err
+	}
+	if settled {
+		return t.finish(c)
+	}
+	if err := run(c,
+		step("跟踪任务", func(c *domain.Ctx) error { return t.Tasks.Follow(c, func() error { return t.handle(c) }) }),
+		step("读取结果", t.Tasks.Collect),
+	); err != nil {
+		return err
+	}
+	return t.finish(c)
+}
+
+// start 启动任务，已经启动过时只重新连接。settled 表示任务因为无法启动而结束。
+func (t *Tracker) start(c *domain.Ctx) (settled bool, err error) {
+	if t.Tasks.Started(c) {
+		return false, run(c, step("补发取消", t.Tasks.SendCancel))
+	}
+	err = run(c,
+		step("读取会话", t.Conversations.Load),
+		step("读取消息", t.Messages.Load),
+		step("创建工作目录", t.Workspaces.CreateForRun),
+		step("保存工作目录", t.Conversations.SaveWorkspace),
+		step("整理内容", t.Messages.Prepare),
+		step("读取固定上下文", t.Tasks.LoadContext),
+		step("上传附件", func(c *domain.Ctx) error { return t.Files.Send(c, c.Chat.FileIDs) }),
+		step("启动任务", t.Tasks.Launch),
+	)
+	if err != nil {
+		if err = t.Tasks.LaunchFailed(c, err); err != nil {
+			return false, err //nolint:wrapcheck // 返回原来的错误
+		}
+		return true, nil
+	}
+	return false, run(c, step("补发取消", t.Tasks.SendCancel))
+}
+
+// handle 处理一条运行事件。
+func (t *Tracker) handle(c *domain.Ctx) error {
+	return run(c,
+		step("更新消息状态", t.Messages.FollowRun),
+		step("同步提问", t.Tasks.SyncInteraction),
+		step("转发事件", t.Tasks.Report),
+		step("发布事件", t.Events.Publish),
+	)
+}
+
+// finish 保存回复并发布结束事件，最后才把任务标记为结束，中途失败时会重新执行。
+func (t *Tracker) finish(c *domain.Ctx) error {
+	publish := step("发布事件", t.Events.Publish)
+	return run(c,
+		step("读取产物", t.Tasks.LoadArtifacts),
+		step("保存回复", t.Messages.WriteReply),
+		publish,
+		step("关闭提问", t.Tasks.CloseInteractions),
+		publish,
+		step("更新消息状态", t.Messages.FollowRun),
+		step("通知任务结束", t.Tasks.Closed),
+		publish,
+		step("保存任务", t.Tasks.Save),
+		step("推送任务状态", t.Tasks.Broadcast),
+		publish,
+	)
+}
