@@ -6,6 +6,7 @@
 - ``[[recall]]``  结束时列出上下文里出现过的 ``MEMO-xxxx`` 标记，用来检查历史、收藏、引用、附件是否传给模型
 - ``[[ask]]``     先调用 ask_user 提问，得到回答后结束
 - ``[[bash]]``    先调用一次 bash，再结束
+- ``[[cite]]``    结束时列出上下文里出现过的知识库引用链接，可以和下面的工具调用一起写
 - ``[[slow]]``    缓慢输出约 60 秒，用来测试取消
 - ``[[fail]]``    返回 HTTP 400
 - ``[[tool 工具名 {参数}]]``  依次调用这些工具，再结束。可以写多个，只调用这次请求提供的工具
@@ -23,9 +24,10 @@ import re
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-SCENARIO = re.compile(r"\[\[(echo|recall|ask|bash|slow|fail)\]\]")
+SCENARIO = re.compile(r"\[\[(echo|recall|cite|ask|bash|slow|fail)\]\]")
 SCRIPT = re.compile(r"\[\[tool (\w+) (?={)")
 MEMO = re.compile(r"MEMO-[0-9a-zA-Z]+")
+CITATION = re.compile(r"\[[^\[\]]+\]\(/knowledge/[^)\s]+\)")
 QUESTION = {"questions": [
     {"question": "选哪个颜色？", "type": "single", "options": ["红色", "蓝色"]},
     {"question": "补充说明", "type": "text"},
@@ -66,6 +68,8 @@ def scripts(messages: list[dict], offered: set[str]) -> tuple[list[dict], int]:
 def final_text(scenario: str, context: str) -> str:
     if scenario == "recall":
         return "记得：" + "、".join(sorted(set(MEMO.findall(context))))
+    if scenario == "cite":
+        return "出处：" + "、".join(dict.fromkeys(CITATION.findall(context)))
     return f"契约回复：{scenario}"
 
 
@@ -118,7 +122,7 @@ class Handler(BaseHTTPRequestHandler):
         if "submit_decision" in offered:
             final, call = "", {"tool_name": "submit_decision", "arguments": {"action": "continue", "reason": "契约测试"}}
         elif planned:
-            final, call = ("契约回复：tool", None) if executed >= len(planned) else ("", planned[executed])
+            final, call = (final if scenario == "cite" else "契约回复：tool", None) if executed >= len(planned) else ("", planned[executed])
         deltas, reason = self._deltas(bool(body.get("tools")), scenario, final, call)
         if not body.get("stream"):
             message = {"role": "assistant", "content": "".join(d.get("content") or "" for d in deltas)}

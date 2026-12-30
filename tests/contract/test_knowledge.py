@@ -91,6 +91,9 @@ def test_conversation_scope_decides_what_agents_can_search(user, agent):
     assert results[0]["success"] and "600 元" in str(results) and "MEMO-hidden" not in str(results)
     assert f"](/knowledge/{base}?doc=" in results[0]["respond"]["results"][0]["citation"]
 
+    _, run_id = user.ask(chat, script(("search_knowledge", {"query": "住宿"})) + "\n[[cite]]")
+    assert user.answer_of(chat, run_id).startswith("出处：[差旅.md") and tool_results(user, run_id)
+
     user.ok(user.knowledge("DELETE", f"/{base}"))
     assert search_run(user, chat, "住宿") == []  # 选择的已经删除，不会变成全部
     user.ok(user.http.patch(f"{API}/conversations/{chat}", json={"knowledge": OFF}))
