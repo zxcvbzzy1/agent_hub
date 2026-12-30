@@ -82,6 +82,7 @@ class MongoRuns(_Collection):
         super().__init__(store)
         store.ensure_index(self.collection, [("lead_agent_id", 1)])
         store.ensure_index(self.collection, [("available_agent_ids", 1)])
+        store.ensure_index(self.collection, [("owner_id", 1), ("started_at", 1)])
 
     def create(self, record: Record) -> tuple[Record, bool]:
         try:
@@ -104,6 +105,13 @@ class MongoRuns(_Collection):
     def ids_by_agent(self, agent_id: str) -> list[str]:
         rows = self._store.find_many(self.collection, {"$or": [
             {"lead_agent_id": agent_id}, {"required_agent_ids": agent_id}]}, projection={"run_id": True})
+        return [row["run_id"] for row in rows]
+
+    def ids_started(self, owner_id: str | None, since: float | None, until: float | None, limit: int) -> list[str]:
+        started = {key: value for key, value in (("$gte", since), ("$lt", until)) if value is not None}
+        query = {"started_at": {"$ne": None, **started}, **({} if owner_id is None else {"owner_id": owner_id})}
+        rows = self._store.find_many(self.collection, query, sort=[("started_at", 1), ("run_id", 1)], limit=limit,
+                                     projection={"run_id": True})
         return [row["run_id"] for row in rows]
 
 

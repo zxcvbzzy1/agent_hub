@@ -17,6 +17,7 @@ from application.metrics.service import ModelPerformanceService
 from application.ports.files import Deployments
 from application.runs.answers import QuestionAnswerService
 from application.runs.service import RunService
+from application.training.service import TrainingExportService
 from application.workspaces.edits import FileEditService
 from application.workspaces.inputs import InputFileService
 from application.workspaces.service import WorkspaceService
@@ -26,6 +27,7 @@ from gen.agentflow.v1 import (
     metrics_pb2_grpc,
     run_pb2_grpc,
     skill_pb2_grpc,
+    training_pb2_grpc,
     workspace_pb2_grpc,
 )
 from rpc.catalog import CatalogServicer
@@ -34,6 +36,7 @@ from rpc.memory import MemoryServicer
 from rpc.metrics import MetricsServicer
 from rpc.runs import RunServicer
 from rpc.skills import SkillServicer
+from rpc.training import TrainingServicer
 from rpc.workspaces import WorkspaceServicer
 
 STOP_GRACE = 5
@@ -58,6 +61,7 @@ class Services:
     skills: SkillService
     memory: MemoryManagementService
     performance: ModelPerformanceService
+    training: TrainingExportService
     workspaces: WorkspaceService
     edits: FileEditService
     inputs: InputFileService
@@ -90,6 +94,7 @@ class RpcServer:
         memory_pb2_grpc.add_MemoryServiceServicer_to_server(MemoryServicer(item.memory), server)
         metrics_pb2_grpc.add_MetricsServiceServicer_to_server(MetricsServicer(item.performance), server)
         skill_pb2_grpc.add_SkillServiceServicer_to_server(SkillServicer(item.skills), server)
+        training_pb2_grpc.add_TrainingServiceServicer_to_server(TrainingServicer(item.training), server)
         workspace_pb2_grpc.add_WorkspaceServiceServicer_to_server(
             WorkspaceServicer(item.workspaces, item.edits, item.inputs, item.deployments), server)
         health_pb2_grpc.add_HealthServicer_to_server(self._health, server)

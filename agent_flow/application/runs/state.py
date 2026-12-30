@@ -11,6 +11,7 @@ from application.execution.context_snapshot import ContextSnapshots
 from application.memory.coordinator import RunMemoryCoordinator
 from application.ports.repositories import RunRepository
 from application.ports.runtime import ExecutionControl, RuntimeUnavailable
+from application.training.recorder import TrainingRecorder
 from domain.errors import StateConflict
 from domain.execution import ExecutionRevoked, current_execution_guard, ensure_execution_active
 
@@ -20,8 +21,9 @@ FINAL_STATUSES = frozenset({"finished", "failed", "cancelled"})
 
 class RunStates:
     def __init__(self, runs: RunRepository, control: ExecutionControl, memory: RunMemoryCoordinator,
-                 snapshots: ContextSnapshots):
-        self._runs, self._control, self._memory, self._snapshots = runs, control, memory, snapshots
+                 snapshots: ContextSnapshots, recorder: TrainingRecorder):
+        self._runs, self._control, self._memory = runs, control, memory
+        self._snapshots, self._recorder = snapshots, recorder
 
     async def load(self, run_id: str) -> dict[str, Any] | None:
         return await asyncio.to_thread(self._runs.get, run_id)
@@ -60,6 +62,7 @@ class RunStates:
     async def finish(self, run_id: str) -> None:
         """最终消息和事件都写完后才释放控制，删除操作据此等待执行方。"""
         await self._snapshots.flush(run_id)
+        await self._recorder.flush(run_id)
         record = await self.load(run_id)
         if not record or record["status"] not in FINAL_STATUSES:
             return
@@ -71,6 +74,7 @@ class RunStates:
         await self._memory.forget_run(run_id)
         events = await delete_events(run_id)
         await self._snapshots.delete(run_id)
+        await self._recorder.delete(run_id)
         removed = await asyncio.to_thread(self._runs.delete, run_id)
         await self._control.delete_runtime(run_id)
         return {"events": events, "runs": removed}

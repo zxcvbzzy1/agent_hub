@@ -10,6 +10,7 @@ from typing import Any
 
 IDLE_TIMEOUT = 30
 MAX_FILE_BYTES = 200 * 1024 * 1024
+CHUNK_BYTES = 256 * 1024
 
 
 async def _next(requests: AsyncIterator[Any]) -> Any:
@@ -44,6 +45,21 @@ async def receive_file(requests: AsyncIterator[Any], temporary: Callable[[], Pat
         yield path, item.sha256
     finally:
         await asyncio.to_thread(path.unlink, missing_ok=True)
+
+
+def _read(path: Path) -> Iterator[bytes]:
+    with path.open("rb") as stream:
+        while chunk := stream.read(CHUNK_BYTES):
+            yield chunk
+
+
+async def send_file(path: Path) -> AsyncIterator[dict[str, Any]]:
+    """依次返回文件的每一块，最后是摘要。"""
+    digest = hashlib.sha256()
+    async for chunk in send_chunks(_read(path)):
+        digest.update(chunk)
+        yield {"chunk": chunk}
+    yield {"sha256": digest.hexdigest()}
 
 
 async def send_chunks(chunks: Iterator[bytes]) -> AsyncIterator[bytes]:

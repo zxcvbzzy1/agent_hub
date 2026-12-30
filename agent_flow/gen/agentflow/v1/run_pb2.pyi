@@ -25,6 +25,12 @@ class RunStatus(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     RUN_STATUS_FINISHED: _ClassVar[RunStatus]
     RUN_STATUS_FAILED: _ClassVar[RunStatus]
     RUN_STATUS_CANCELLED: _ClassVar[RunStatus]
+
+class RunRating(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
+    __slots__ = ()
+    RUN_RATING_UNSPECIFIED: _ClassVar[RunRating]
+    RUN_RATING_GOOD: _ClassVar[RunRating]
+    RUN_RATING_BAD: _ClassVar[RunRating]
 RUN_MODE_UNSPECIFIED: RunMode
 RUN_MODE_REACT: RunMode
 RUN_MODE_PLAN: RunMode
@@ -34,6 +40,9 @@ RUN_STATUS_RUNNING: RunStatus
 RUN_STATUS_FINISHED: RunStatus
 RUN_STATUS_FAILED: RunStatus
 RUN_STATUS_CANCELLED: RunStatus
+RUN_RATING_UNSPECIFIED: RunRating
+RUN_RATING_GOOD: RunRating
+RUN_RATING_BAD: RunRating
 
 class Run(_message.Message):
     __slots__ = ("run_id", "status", "mode", "lead_agent_id", "final", "finish_reason", "error", "error_code", "cancel_requested", "plan", "execution_health", "started_at", "finished_at")
@@ -310,3 +319,17 @@ class AnswerQuestionResponse(_message.Message):
     ITEM_FIELD_NUMBER: _ClassVar[int]
     item: _struct_pb2.Struct
     def __init__(self, item: _Optional[_Union[_struct_pb2.Struct, _Mapping]] = ...) -> None: ...
+
+class RateRunRequest(_message.Message):
+    __slots__ = ("run_id", "owner_id", "rating")
+    RUN_ID_FIELD_NUMBER: _ClassVar[int]
+    OWNER_ID_FIELD_NUMBER: _ClassVar[int]
+    RATING_FIELD_NUMBER: _ClassVar[int]
+    run_id: str
+    owner_id: str
+    rating: RunRating
+    def __init__(self, run_id: _Optional[str] = ..., owner_id: _Optional[str] = ..., rating: _Optional[_Union[RunRating, str]] = ...) -> None: ...
+
+class RateRunResponse(_message.Message):
+    __slots__ = ()
+    def __init__(self) -> None: ...

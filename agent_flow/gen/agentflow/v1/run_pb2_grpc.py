@@ -75,6 +75,11 @@ class RunServiceStub:
                 request_serializer=gen_dot_agentflow_dot_v1_dot_run__pb2.GetContextSnapshotRequest.SerializeToString,
                 response_deserializer=gen_dot_agentflow_dot_v1_dot_run__pb2.GetContextSnapshotResponse.FromString,
                 _registered_method=True)
+        self.RateRun = channel.unary_unary(
+                '/agentflow.v1.RunService/RateRun',
+                request_serializer=gen_dot_agentflow_dot_v1_dot_run__pb2.RateRunRequest.SerializeToString,
+                response_deserializer=gen_dot_agentflow_dot_v1_dot_run__pb2.RateRunResponse.FromString,
+                _registered_method=True)
         self.ListConfirmations = channel.unary_unary(
                 '/agentflow.v1.RunService/ListConfirmations',
                 request_serializer=gen_dot_agentflow_dot_v1_dot_run__pb2.ListConfirmationsRequest.SerializeToString,
@@ -147,6 +152,13 @@ class RunServiceServicer:
         context.set_details('Method not implemented!')
         raise NotImplementedError('Method not implemented!')
 
+    def RateRun(self, request, context):
+        """保存用户对结果的评价，导出训练数据时使用。
+        """
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
     def ListConfirmations(self, request, context):
         """Missing associated documentation comment in .proto file."""
         context.set_code(grpc.StatusCode.UNIMPLEMENTED)
@@ -207,6 +219,11 @@ def add_RunServiceServicer_to_server(servicer, server):
                     servicer.GetContextSnapshot,
                     request_deserializer=gen_dot_agentflow_dot_v1_dot_run__pb2.GetContextSnapshotRequest.FromString,
                     response_serializer=gen_dot_agentflow_dot_v1_dot_run__pb2.GetContextSnapshotResponse.SerializeToString,
+            ),
+            'RateRun': grpc.unary_unary_rpc_method_handler(
+                    servicer.RateRun,
+                    request_deserializer=gen_dot_agentflow_dot_v1_dot_run__pb2.RateRunRequest.FromString,
+                    response_serializer=gen_dot_agentflow_dot_v1_dot_run__pb2.RateRunResponse.SerializeToString,
             ),
             'ListConfirmations': grpc.unary_unary_rpc_method_handler(
                     servicer.ListConfirmations,
@@ -441,6 +458,33 @@ class RunService:
             '/agentflow.v1.RunService/GetContextSnapshot',
             gen_dot_agentflow_dot_v1_dot_run__pb2.GetContextSnapshotRequest.SerializeToString,
             gen_dot_agentflow_dot_v1_dot_run__pb2.GetContextSnapshotResponse.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+    @staticmethod
+    def RateRun(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/agentflow.v1.RunService/RateRun',
+            gen_dot_agentflow_dot_v1_dot_run__pb2.RateRunRequest.SerializeToString,
+            gen_dot_agentflow_dot_v1_dot_run__pb2.RateRunResponse.FromString,
             options,
             channel_credentials,
             insecure,

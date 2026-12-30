@@ -17,6 +17,7 @@ from application.runs.request import RunRequest
 from application.runs.state import RunStates
 from domain.execution import ExecutionRevoked
 
+RATINGS = frozenset({"good", "bad", ""})
 OWNER_LOST = "execution_owner_lost"
 OWNER_LOST_MESSAGE = "执行进程连续五次无响应，运行已停止"
 
@@ -92,6 +93,15 @@ class RunService:
 
     async def context_usage(self, run_id: str) -> list[dict[str, Any]]:
         return await self._events.context_usage(run_id)
+
+    async def rate(self, run_id: str, owner_id: str, rating: str) -> None:
+        """保存用户对结果的评价：good、bad，或者空表示取消评价。"""
+        if rating not in RATINGS:
+            raise ValueError(f"不支持的评价：{rating}")
+        record = await self._states.load(run_id)
+        if record is None or record["owner_id"] != owner_id:
+            raise KeyError(f"Run 不存在: {run_id}")
+        await asyncio.to_thread(self._runs.annotate, run_id, {"rating": rating})
 
     # ── 取消和删除 ───────────────────────────────────────────────
 
