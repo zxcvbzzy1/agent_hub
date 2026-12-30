@@ -1,29 +1,28 @@
 <script setup>
-import { computed, onMounted, onUnmounted, ref } from 'vue'
-import { useRouter, useRoute } from 'vue-router'
-import { LogoutOutlined, MessageOutlined, BookOutlined, ToolOutlined, DatabaseOutlined, DashboardOutlined } from '@ant-design/icons-vue'
-import { useAuthStore } from '@/stores/auth'
+import { onMounted, onUnmounted, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { MenuOutlined, PlusOutlined } from '@ant-design/icons-vue'
+import MainSidebar from '@/components/layout/MainSidebar.vue'
 import { clearAuthedUrls } from '@/composables/useAuthedUrl'
 import { useAgentStore } from '@/stores/agents'
+import { useAuthStore } from '@/stores/auth'
 import { useChatStore } from '@/stores/chat'
 import { useConversationStore } from '@/stores/conversations'
+import { useLayoutStore } from '@/stores/layout'
 
 const auth = useAuthStore()
-const router = useRouter()
+const chat = useChatStore()
+const layout = useLayoutStore()
 const route = useRoute()
-const displayName = computed(() => auth.user?.display_name || auth.user?.username || '')
-const imHeaderCollapsed = ref(false)
+const router = useRouter()
 
-const activeNav = computed(() => route.name)
-
-function handleImSidebarCollapse(event) {
-  imHeaderCollapsed.value = Boolean(event.detail?.collapsed)
+function startChat() {
+  chat.openDraft()
+  router.push({ name: 'chat' })
 }
-
 async function logout() {
   await auth.logout()
   // 换一个用户登录时不能看到上一个用户的内容。
-  const chat = useChatStore()
   const conversations = useConversationStore()
   chat.closeStream()
   conversations.stopPolling()
@@ -31,68 +30,29 @@ async function logout() {
   clearAuthedUrls()
   router.push('/login')
 }
+function closeOnEscape(event) { if (event.key === 'Escape') layout.setDrawer(false) }
 
-onMounted(() => {
-  window.addEventListener('im-sidebar-collapse', handleImSidebarCollapse)
-})
-
+// 窄屏时换到有二级边栏的页面，抽屉留着，方便继续选。在二级边栏里选好后由各页面收起。
+watch(() => route.fullPath, () => { if (!route.meta.sub) layout.setDrawer(false) })
+onMounted(() => window.addEventListener('keydown', closeOnEscape))
 onUnmounted(() => {
-  window.removeEventListener('im-sidebar-collapse', handleImSidebarCollapse)
+  window.removeEventListener('keydown', closeOnEscape)
+  layout.setDrawer(false)
 })
 </script>
 
 <template>
-  <div class="app-layout" :class="{ 'im-header-collapsed': imHeaderCollapsed }">
-    <header class="app-topbar">
-      <!-- left: brand -->
-      <div class="topbar-brand">
-        <div class="topbar-mark"><MessageOutlined /></div>
-        <strong>Agent IM</strong>
-      </div>
-
-      <!-- center: nav -->
-      <nav class="topbar-nav" aria-label="主导航">
-        <RouterLink :to="{ name: 'chat' }" class="topbar-link" :class="{ active: activeNav === 'chat' }" :aria-current="activeNav === 'chat' ? 'page' : undefined">
-          <MessageOutlined /><span>聊天</span>
-        </RouterLink>
-        <RouterLink :to="{ name: 'skills' }" class="topbar-link" :class="{ active: activeNav === 'skills' }" :aria-current="activeNav === 'skills' ? 'page' : undefined">
-          <BookOutlined /><span>技能库</span>
-        </RouterLink>
-        <RouterLink :to="{ name: 'tools' }" class="topbar-link" :class="{ active: activeNav === 'tools' }" :aria-current="activeNav === 'tools' ? 'page' : undefined">
-          <ToolOutlined /><span>工具</span>
-        </RouterLink>
-        <RouterLink :to="{ name: 'memory' }" class="topbar-link" :class="{ active: activeNav === 'memory' }" :aria-current="activeNav === 'memory' ? 'page' : undefined">
-          <DatabaseOutlined /><span>记忆</span>
-        </RouterLink>
-        <RouterLink :to="{ name: 'performance' }" class="topbar-link" :class="{ active: activeNav === 'performance' }" :aria-current="activeNav === 'performance' ? 'page' : undefined">
-          <DashboardOutlined /><span>性能</span>
-        </RouterLink>
-      </nav>
-
-      <!-- right: user area -->
-      <div class="topbar-user-area">
-        <a-avatar :size="28">{{ displayName.slice(0, 1).toUpperCase() }}</a-avatar>
-        <span class="topbar-user">{{ displayName }}</span>
-        <a-button type="text" size="small" class="topbar-logout" @click="logout">
-          <template #icon><LogoutOutlined /></template>
-          退出
-        </a-button>
-      </div>
+  <div class="app-layout" :class="{ 'main-shut': !layout.mainOpen, 'sub-shut': !layout.subOpen, 'drawer-open': layout.drawerOpen }">
+    <header class="mobile-bar">
+      <a-button type="text" aria-label="打开边栏" :aria-expanded="layout.drawerOpen" @click="layout.setDrawer(true)"><template #icon><MenuOutlined /></template></a-button>
+      <strong>Agent IM</strong>
+      <a-button type="text" aria-label="新会话" @click="startChat"><template #icon><PlusOutlined /></template></a-button>
     </header>
-    <RouterView />
+    <div class="app-side">
+      <MainSidebar @logout="logout" />
+      <aside id="sub-sidebar" class="sub-sidebar" aria-label="二级边栏"></aside>
+    </div>
+    <div class="app-shade" @click="layout.setDrawer(false)"></div>
+    <div class="app-page"><RouterView /></div>
   </div>
 </template>
-
-<style scoped>
-.topbar-nav { display: flex; gap: 4px; align-items: center; justify-content: center; }
-.topbar-link { display: inline-flex; align-items: center; justify-content: center; gap: 7px; height: 36px; padding: 0 14px; border-radius: var(--radius-sm); color: var(--muted); text-decoration: none; white-space: nowrap; transition: background 0.16s ease; }
-.topbar-link:hover { color: var(--text); background: var(--hover); }
-.topbar-link.active { color: var(--accent); background: var(--accent-soft); font-weight: 600; }
-.topbar-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-.topbar-user-area { display: flex; gap: 8px; align-items: center; justify-content: flex-end; min-width: 0; }
-.topbar-user { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.topbar-logout { color: var(--muted); }
-@media (max-width: 760px) {
-  .topbar-link { flex: 1 1 0; padding: 0 6px; }
-}
-</style>

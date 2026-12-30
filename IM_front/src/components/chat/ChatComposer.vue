@@ -63,6 +63,7 @@ defineExpose({ focus })
       </div>
       <div class="composer-actions">
         <div class="composer-tools"><ComposerTools :composer="composer" :files="files" :settings="settings" :usage="usage" :active="!expanded" @inspect-context="inspectContext" /></div>
+        <slot name="target" />
         <a-button type="primary" :loading="sending" :disabled="blocked" @click="send"><template #icon><SendOutlined /></template>发送</a-button>
       </div>
     </footer>

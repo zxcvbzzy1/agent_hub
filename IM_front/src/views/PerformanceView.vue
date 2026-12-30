@@ -52,7 +52,7 @@ onMounted(load)
   <main class="performance-workspace">
     <header class="performance-heading">
       <div class="heading-icon"><DashboardOutlined /></div>
-      <div><h1>模型性能</h1><p>统计你的任务里的模型调用，不包含记忆提取和智能体创建助手。</p></div>
+      <div><h1>模型性能</h1><p>统计你的任务里的模型调用，不包含记忆提取。</p></div>
     </header>
 
     <div class="performance-filters">

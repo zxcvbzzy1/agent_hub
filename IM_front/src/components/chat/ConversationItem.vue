@@ -4,14 +4,20 @@ import { Modal, message } from 'ant-design-vue'
 import { EllipsisOutlined } from '@ant-design/icons-vue'
 import { useChatStore } from '@/stores/chat'
 import { useConversationStore } from '@/stores/conversations'
+import { useLayoutStore } from '@/stores/layout'
 import { formatTime, plainText } from '@/utils/messages'
 
 const props = defineProps({ item: { type: Object, required: true } })
 const chat = useChatStore()
 const conversations = useConversationStore()
+const layout = useLayoutStore()
 const conversationId = computed(() => props.item.conversation_id)
 const preview = computed(() => plainText(props.item.last_message) || '暂无内容')
 
+function open() {
+  layout.setDrawer(false)
+  chat.open(conversationId.value).catch(() => {})
+}
 function update(changes) { conversations.update(conversationId.value, changes).catch(() => {}) }
 function confirmRemove() {
   Modal.confirm({
@@ -30,10 +36,10 @@ function confirmRemove() {
 
 <template>
   <button class="feed-item" :class="{ active: conversations.currentId === item.conversation_id, 'feed-item-archived': item.archived }"
-    @click="chat.open(item.conversation_id).catch(() => {})">
+    @click="open">
     <strong>{{ item.title }}</strong>
     <span>{{ preview }}</span>
-    <small>{{ formatTime(item.updated_at) }}</small>
+    <small>{{ formatTime(item.updated_at) }}<template v-if="item.origin_conversation_id"> · 助手创建</template></small>
     <a-badge class="feed-unread" :count="conversations.unread(item.conversation_id)" :overflow-count="99" />
     <div class="feed-actions" @click.stop>
       <a-dropdown :trigger="['click']" placement="bottomRight">

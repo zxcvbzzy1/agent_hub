@@ -1,18 +1,19 @@
 <script setup>
 import { BookOutlined, PlusOutlined } from '@ant-design/icons-vue'
+import SubSidebar from '@/components/layout/SubSidebar.vue'
 
 defineProps({ skills: { type: Array, required: true }, activeId: { type: String, default: '' }, creating: Boolean, loading: Boolean })
 defineEmits(['select', 'create'])
 </script>
 
 <template>
-  <aside class="skills-sidebar">
-    <div class="skills-sidebar-head">
-      <div><h2>技能库</h2></div>
-      <span class="skills-count">{{ skills.length }} 个技能</span>
-      <a-button type="primary" class="skills-new-button" @click="$emit('create')"><template #icon><PlusOutlined /></template>新建</a-button>
-    </div>
-    <div class="skills-list-scroll">
+  <SubSidebar title="技能" :note="`${skills.length} 个技能`">
+    <template #actions>
+      <a-tooltip title="新建技能">
+        <a-button shape="circle" aria-label="新建技能" @click="$emit('create')"><template #icon><PlusOutlined /></template></a-button>
+      </a-tooltip>
+    </template>
+    <div class="skills-list">
       <template v-if="loading && !skills.length">
         <div v-for="n in 4" :key="n" class="skill-card skill-card--skeleton"><a-skeleton active :paragraph="{ rows: 1 }" /></div>
       </template>
@@ -35,62 +36,13 @@ defineEmits(['select', 'create'])
         </div>
       </div>
     </div>
-  </aside>
+  </SubSidebar>
 </template>
 
 <style scoped>
-/* ── sidebar ── */
-.skills-sidebar {
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-  background: var(--panel-soft);
-  border-right: 1px solid var(--line);
-}
-
-.skills-sidebar-head {
+.skills-list {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  flex: 0 0 auto;
-  gap: 12px;
-  padding: 14px 16px;
-  border-bottom: 1px solid var(--line);
-}
-
-
-.skills-sidebar-head h2 {
-  margin: 0;
-  font-size: 18px;
-  font-weight: 600;
-  color: var(--text);
-}
-
-.skills-count {
-  justify-self: end;
-  color: var(--muted);
-  font-size: 12px;
-}
-
-.skills-new-button {
-  grid-column: 1 / -1;
-  height: 36px;
-  border-radius: 10px;
-}
-
-.skills-list-scroll {
-  flex: 1 1 auto;
-  min-height: 0;
-  overflow-y: auto;
-  padding: 12px;
-  display: grid;
-  align-content: start;
   gap: 2px;
-  scrollbar-width: none;
-}
-
-.skills-list-scroll::-webkit-scrollbar {
-  display: none;
 }
 
 /* ── skill card ── */
@@ -194,13 +146,5 @@ defineEmits(['select', 'create'])
 
 .muted {
   color: var(--muted);
-}
-
-@media (max-width: 760px) {
-  .skills-sidebar {
-    height: min(400px, 50vh);
-    border-right: 0;
-    border-bottom: 1px solid var(--line);
-  }
 }
 </style>

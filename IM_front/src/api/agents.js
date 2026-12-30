@@ -9,8 +9,6 @@ export const agentApi = {
   // tool_names 和 tool_fields 必须一起提交
   update: (agentId, payload) => http.patch(path(agentId), payload),
   remove: agentId => http.delete(path(agentId)),
-  // payload: { messages, draft }
-  builderChat: payload => http.post(`${root}/agents/builder/chat`, payload, { timeout: 90000 }),
   toolConfig: agentId => http.get(`${path(agentId)}/tool-config`),
   // payload: { danger_policy, auto_confirm }
   updateToolConfig: (agentId, payload) => http.patch(`${path(agentId)}/tool-config`, payload),

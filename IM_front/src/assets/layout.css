@@ -1,51 +1,41 @@
-/* 页面框架和顶部栏 */
+/* 页面框架和两级边栏 */
 
 #app {
   min-height: 100vh;
 }
 
 .app-layout {
-  min-height: 100vh;
+  display: flex;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
   background: var(--bg);
 }
 
-.app-layout.im-header-collapsed .app-topbar {
+.app-side {
+  display: flex;
+  flex: 0 0 auto;
+  min-height: 0;
+}
+
+.app-page {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+}
+
+.mobile-bar,
+.app-shade {
   display: none;
 }
 
-.app-topbar {
-  position: sticky;
-  top: 0;
-  z-index: 40;
-  display: grid;
-  grid-template-columns: 1fr auto 1fr;
-  gap: 18px;
-  align-items: center;
-  height: var(--topbar-height);
-  padding: 0 20px;
-  background: var(--panel);
-  border-bottom: 1px solid var(--line);
-}
-
-.topbar-brand {
-  display: flex;
-  gap: 10px;
-  align-items: center;
-  min-width: 0;
-}
-
-.topbar-brand strong {
-  font-size: 15px;
-  font-weight: 600;
-}
-
-.topbar-user,
 .muted {
   color: var(--muted);
   font-size: 12px;
 }
 
-.topbar-mark,
+.app-mark,
 .auth-logo {
   display: grid;
   place-items: center;
@@ -54,10 +44,158 @@
   border-radius: var(--radius-sm);
 }
 
-.topbar-mark {
+.app-mark {
+  flex: 0 0 auto;
   width: 28px;
   height: 28px;
   font-size: 14px;
+}
+
+/* 二级边栏。内容由页面里的 SubSidebar 提供，没有内容时不占位置。 */
+.sub-sidebar {
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  width: 280px;
+  min-height: 0;
+  background: var(--panel-soft);
+  border-right: 1px solid var(--line);
+}
+
+.sub-sidebar:empty {
+  display: none;
+}
+
+.sub-head {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  height: var(--header-height);
+  padding: 0 14px 0 18px;
+  border-bottom: 1px solid var(--line);
+}
+
+.sub-head h2 {
+  margin: 0;
+  color: var(--text);
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.sub-head h2 + span {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.sub-actions {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 6px;
+  align-items: center;
+}
+
+.sub-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 14px 12px;
+  overflow: auto;
+  scrollbar-width: none;
+}
+
+.sub-body::-webkit-scrollbar {
+  display: none;
+}
+
+.sub-expand {
+  flex: 0 0 auto;
+}
+
+/* 页面还没有选中内容时，展开按钮放在左上角。 */
+.placeholder-toggle {
+  position: absolute;
+  top: 16px;
+  left: 16px;
+}
+
+@media (min-width: 761px) {
+  .sub-shut .sub-sidebar {
+    display: none;
+  }
+}
+
+/* 窄屏：两级边栏一起放进抽屉。 */
+@media (max-width: 760px) {
+  .app-layout {
+    flex-direction: column;
+  }
+
+  .mobile-bar {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: space-between;
+    height: 52px;
+    padding: 0 4px;
+    background: var(--panel);
+    border-bottom: 1px solid var(--line);
+  }
+
+  .mobile-bar .ant-btn {
+    width: 44px;
+    height: 44px;
+  }
+
+  .app-side {
+    position: fixed;
+    inset: 0 auto 0 0;
+    z-index: 60;
+    max-width: calc(100vw - 24px);
+    visibility: hidden;
+    transform: translateX(-100%);
+    transition:
+      transform 0.2s ease,
+      visibility 0.2s ease;
+  }
+
+  .drawer-open .app-side {
+    visibility: visible;
+    box-shadow: var(--shadow-md);
+    transform: none;
+  }
+
+  .app-shade {
+    position: fixed;
+    inset: 0;
+    z-index: 59;
+    background: rgba(27, 36, 48, 0.4);
+  }
+
+  .drawer-open .app-shade {
+    display: block;
+  }
+
+  .sub-sidebar {
+    flex: 0 1 236px;
+    min-width: 0;
+  }
+
+  .sub-head {
+    height: 52px;
+    padding: 0 10px 0 14px;
+  }
+
+  .sub-collapse,
+  .sub-expand {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-side {
+    transition: none;
+  }
 }
 
 /* 默认头像用中性灰，不和强调色争抢注意力。上传的图片会盖住底色。 */
