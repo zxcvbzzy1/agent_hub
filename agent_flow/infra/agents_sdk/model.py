@@ -11,9 +11,10 @@ from agents.models.chatcmpl_converter import Converter
 from openai import AsyncOpenAI
 
 from application.ports.agents import ModelCalls
+from application.ports.metrics import CallMetrics
 from infra.agents_sdk.session import TurnSession
 from infra.llm.agent_events import AgentEvents
-from infra.llm.gateway import Fragment, ModelGateway
+from infra.llm.gateway import Fragment, ModelGateway, record_usage
 
 _BODY = {"response.output_text.delta", "response.refusal.delta", "response.function_call_arguments.delta"}
 _THINKING = {"response.reasoning_text.delta", "response.reasoning_summary_text.delta"}
@@ -42,7 +43,8 @@ class GatewayModel(Model):
         self._gateway, self._calls, self._session = gateway, calls, session
         self._events = AgentEvents(calls)
         # DeepSeek、GLM 和 MiniMax 都要求把思考内容带回给模型。
-        self._base = OpenAIChatCompletionsModel(gateway.model, _ImageClient(gateway.request_client),
+        self._client = _ModelClient(gateway.request_client)
+        self._base = OpenAIChatCompletionsModel(gateway.model, self._client,
                                                 should_replay_reasoning_content=lambda _: True)
 
     async def get_response(self, system_instructions, input, model_settings, tools, output_schema, handoffs, tracing,
@@ -59,10 +61,13 @@ class GatewayModel(Model):
         messages = chat_messages(system_instructions, input)
         response = None
         async with self._calls.call(session.agent, session.role, self._gateway, messages, session.tools) as call:
+            self._client.metrics = call.metrics
+
             def open_stream() -> AsyncIterator[Any]:
                 return self._base.stream_response(system_instructions, input, *options)
 
-            stream = self._gateway.attempts(open_stream, _classify, progress=call.report, call_id=call.id)
+            stream = self._gateway.attempts(open_stream, _classify, progress=call.report, metrics=call.metrics,
+                                            call_id=call.id)
             try:
                 async for event in stream:
                     if event.type == "response.output_text.delta":
@@ -110,11 +115,15 @@ def _usage(usage: Any) -> Usage:
                  output_tokens_details=usage.output_tokens_details)
 
 
-class _ImageClient:
-    """SDK 生成的图片格式是 {"file": {"file_id": …}}，模型服务要求 file_id 在外层。"""
+class _ModelClient:
+    """在 SDK 和模型服务之间调整图片格式，并记录用量。
+
+    SDK 生成的图片格式是 {"file": {"file_id": …}}，模型服务要求 file_id 在外层。
+    SDK 会把没有返回的缓存命中数量填成 0，所以用量要在它转换之前读取。
+    """
 
     def __init__(self, client: AsyncOpenAI):
-        self._client = client
+        self._client, self.metrics = client, CallMetrics()
         self.chat = self.completions = self
 
     def __getattr__(self, name: str) -> Any:
@@ -124,7 +133,20 @@ class _ImageClient:
         params["messages"] = [{**message, "content": [_flatten(part) for part in message["content"]]}
                               if isinstance(message.get("content"), list) else message
                               for message in params["messages"]]
-        return await self._client.chat.completions.create(**params)
+        return _MeasuredStream(await self._client.chat.completions.create(**params), self.metrics)
+
+
+class _MeasuredStream:
+    def __init__(self, stream: Any, metrics: CallMetrics):
+        self._stream, self._metrics = stream, metrics
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self._stream, name)
+
+    async def __aiter__(self) -> AsyncIterator[Any]:
+        async for chunk in self._stream:
+            record_usage(self._metrics, chunk.usage)
+            yield chunk
 
 
 def _flatten(part: dict[str, Any]) -> dict[str, Any]:

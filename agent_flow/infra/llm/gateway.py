@@ -14,6 +14,7 @@ from typing import Any, Literal
 import httpx
 from openai import APIConnectionError, APIStatusError, AsyncOpenAI
 
+from application.ports.metrics import CallMetrics
 from application.ports.runtime import RuntimeUnavailable
 
 log = logging.getLogger(__name__)
@@ -83,6 +84,18 @@ def _failure(error: Exception | None) -> tuple[str, str]:
     return "gateway_error", f"模型调用异常（{type(error).__name__}）"
 
 
+def record_usage(metrics: CallMetrics, usage: Any) -> None:
+    """记录服务端返回的用量。没有返回缓存命中数量时保留 None，和没有命中区分开。"""
+    if usage is None:
+        return
+    details = getattr(usage, "prompt_tokens_details", None)
+    cached = getattr(details, "cached_tokens", None)
+    if cached is None:
+        cached = getattr(usage, "prompt_cache_hit_tokens", None)  # DeepSeek 的另一种写法
+    metrics.prompt_tokens, metrics.output_tokens = usage.prompt_tokens, usage.completion_tokens
+    metrics.cached_tokens = cached
+
+
 class ModelGateway:
     def __init__(self, endpoint: ModelEndpoint, policy: CallPolicy | None = None, *,
                  client: AsyncOpenAI | None = None):
@@ -117,13 +130,17 @@ class ModelGateway:
     # ── 普通文本补全 ─────────────────────────────────────────────
 
     async def stream_chat(self, messages: list[dict[str, Any]], *, max_tokens: int | None = None,
-                          progress: Progress | None = None, call_id: str = "") -> AsyncIterator[str]:
+                          progress: Progress | None = None, metrics: CallMetrics | None = None,
+                          call_id: str = "") -> AsyncIterator[str]:
+        metrics = metrics or CallMetrics()
+
         async def open_stream():
             stream = await self.request_client.chat.completions.create(
                 model=self.model, messages=messages, max_tokens=max_tokens or self.max_tokens, stream=True,
-                extra_body={"reasoning_split": True})
+                stream_options={"include_usage": True}, extra_body={"reasoning_split": True})
             try:
                 async for chunk in stream:
+                    record_usage(metrics, chunk.usage)
                     yield chunk
             finally:
                 await asyncio.wait_for(stream.close(), 5)
@@ -134,7 +151,8 @@ class ModelGateway:
             delta = chunk.choices[0].delta
             return "body" if delta.content else "progress" if getattr(delta, "reasoning_content", None) else None
 
-        async with aclosing(self.attempts(open_stream, classify, progress=progress, call_id=call_id)) as chunks:
+        attempts = self.attempts(open_stream, classify, progress=progress, metrics=metrics, call_id=call_id)
+        async with aclosing(attempts) as chunks:
             async for chunk in chunks:
                 if classify(chunk) == "body":
                     yield chunk.choices[0].delta.content
@@ -145,12 +163,13 @@ class ModelGateway:
     # ── 超时和重试 ───────────────────────────────────────────────
 
     async def attempts(self, open_stream: Callable[[], AsyncIterator[Any]], classify: Callable[[Any], Fragment], *,
-                       progress: Progress | None = None, call_id: str = "") -> AsyncIterator[Any]:
+                       progress: Progress | None = None, metrics: CallMetrics | None = None,
+                       call_id: str = "") -> AsyncIterator[Any]:
         """只在出现正文之前重试，正文开始后失败直接抛出，不会重复执行工具。
 
         正文之前的片段先留着，确定这次请求有效后再一起交给调用方。
         """
-        run = _Attempts(self, progress, call_id or str(uuid.uuid4()))
+        run = _Attempts(self, progress, metrics or CallMetrics(), call_id or str(uuid.uuid4()))
         for attempt in range(1, self.policy.max_retries + 2):
             run.begin(attempt)
             pending: list[Any] | None = []
@@ -166,7 +185,7 @@ class ModelGateway:
                         return
                     kind = classify(item)
                     if kind:
-                        run.effective()
+                        run.effective(kind)
                     if pending is not None:
                         pending.append(item)
                         if kind != "body":
@@ -186,21 +205,25 @@ class ModelGateway:
 class _Attempts:
     """一次调用的计时、状态上报和重试判断。"""
 
-    def __init__(self, gateway: ModelGateway, progress: Progress | None, call_id: str):
-        self._gateway, self._progress, self._call_id = gateway, progress, call_id
+    def __init__(self, gateway: ModelGateway, progress: Progress | None, metrics: CallMetrics, call_id: str):
+        self._gateway, self._progress, self._metrics, self._call_id = gateway, progress, metrics, call_id
         self._policy = gateway.policy
         self._started = gateway._clock()
         self._total_deadline = self._started + self._policy.total_timeout
-        self._attempt, self._stage, self._deadline = 0, "first_output", 0.0
+        self._attempt, self._stage, self._deadline, self._sent = 0, "first_output", 0.0, self._started
 
     def begin(self, attempt: int) -> None:
         self._attempt, self._stage = attempt, "first_output"
-        self._deadline = self._gateway._clock() + self._policy.first_output_timeout
+        self._sent = self._gateway._clock()
+        self._deadline = self._sent + self._policy.first_output_timeout
+        self._metrics.restart()
         self._report("waiting")
 
-    def effective(self) -> None:
+    def effective(self, kind: Fragment) -> None:
+        now = self._gateway._clock()
+        self._metrics.received((now - self._sent) * 1000, body=kind == "body")
         self._stage = "idle"
-        self._deadline = self._gateway._clock() + self._policy.idle_timeout
+        self._deadline = now + self._policy.idle_timeout
 
     async def before(self, operation: Callable[[], Any], *, total_only: bool = False) -> Any:
         clock = self._gateway._clock

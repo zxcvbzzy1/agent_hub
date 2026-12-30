@@ -94,7 +94,7 @@ class JsonAgentRunner:
         with self._observer.generation(agent, role, gateway.model, messages) as span:
             async with self._calls.call(agent, role, gateway, messages) as call:
                 parts: list[str] = []
-                stream = gateway.stream_chat(messages, progress=call.report, call_id=call.id)
+                stream = gateway.stream_chat(messages, progress=call.report, metrics=call.metrics, call_id=call.id)
                 async with aclosing(stream) as deltas:
                     async for delta in deltas:
                         parts.append(delta)

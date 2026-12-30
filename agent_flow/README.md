@@ -40,6 +40,7 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 | `events/` | 运行事件和人工审批 |
 | `tooling/` | 工具登记、调用流程和属于业务的工具 |
 | `memory/` | 长期记忆，见[长期记忆](domain/memory/long/README.md) |
+| `metrics/` | 模型性能的指标定义和统计 |
 | `workspaces/` | 工作目录、文件修改和输入文件 |
 
 ## 一次运行
@@ -165,6 +166,17 @@ def echo_tool() -> ToolBinding:
 - 图片先上传到模型服务，再用文件编号引用，不进入提示词、记忆和事件，运行结束时删除。支持 JPEG、PNG、GIF、WebP，单张最大 64 MiB。
 
 上下文的构建、压缩和用量统计见 [CONTEXT_RUNTIME.md](CONTEXT_RUNTIME.md)。
+
+## 模型性能
+
+任务里的每次模型调用结束后，在后台往 MongoDB 的 `model_calls` 写一条记录，供前端的「性能」页面使用。不经过 Redis 和事件流，写入失败只记日志，不影响任务。
+
+- 首 token 时间在模型网关里测量：从发出请求到第一个有效片段，包括思考内容和工具调用。重试时只算最后一次请求。
+- 缓存命中率按 token 总数计算，读取模型服务返回的 `usage`。没有返回命中数量时记为空，不当作 0。
+- 记录包含模型、用途、状态、耗时和 token 数，不包含提示词和回复，90 天后自动删除。删除会话不会删除记录。
+- 记忆提取和智能体创建助手的调用不统计。
+
+增加指标时，在 `application/metrics/definitions.py` 的 `METRICS` 里加一项，接口和前端都不用改。需要新的测量内容时，再修改 `application/ports/metrics.py` 的 `CallMetrics`。
 
 ## 文件和部署
 

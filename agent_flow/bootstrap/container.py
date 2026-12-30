@@ -21,6 +21,7 @@ from application.memory.commands import MemoryCommandService
 from application.memory.coordinator import RunMemoryCoordinator
 from application.memory.management import MemoryManagementService
 from application.memory.service import LongTermMemoryService
+from application.metrics.service import ModelPerformanceService
 from application.ports.agents import Observer
 from application.runs.answers import QuestionAnswerService
 from application.runs.executor import RunExecutor, RunLimits
@@ -52,6 +53,7 @@ from infra.deploy.manager import DeploymentManager
 from infra.llm.images import ImageRuntime
 from infra.llm.text_model import ModelDirectory, StreamingTextModel
 from infra.memory.settings import MongoMemorySettings
+from infra.persistence.model_calls import MongoModelCalls
 from infra.persistence.mongodb import DocumentStore
 from infra.persistence.repositories import (
     MongoAgents,
@@ -120,7 +122,8 @@ class Container:
     def _build_execution(self) -> None:
         limits, observer = self.settings.runner, self.observer
         questions = SystemQuestions(self.invoker)
-        calls = ModelCallReporter(self.events, questions)
+        self.model_calls = MongoModelCalls(self.store)
+        calls = ModelCallReporter(self.events, questions, self.model_calls)
         text = StreamingTextModel(self.models, calls, observer)
         images = ImageRuntime(self.models.vision, resolve_upload=self.inputs.exposed_path)
         runner = build_agent_runner(self._mode, models=self.models, calls=calls, tools=self.invoker, observer=observer,
@@ -154,7 +157,7 @@ class Container:
             runs=self.run_service, confirmations=self.confirmations, agents=self.agents, contexts=self.contexts,
             answers=QuestionAnswerService(self.runs, self.inputs, self.confirmations),
             builder=AgentBuilderService(self.models.text, self.registry), skills=self.skills,
-            memory=self.memory_management, workspaces=self.workspaces, edits=self.edits, inputs=self.inputs,
+            memory=self.memory_management, performance=ModelPerformanceService(self.model_calls), workspaces=self.workspaces, edits=self.edits, inputs=self.inputs,
             deployments=self.deployments)
 
     async def start(self) -> None:
@@ -170,7 +173,7 @@ class Container:
         for name, step in (("runs", self.runtime.close), ("deployments", self.deployments.close),
                            ("memory documents", self.memory.documents.close),
                            ("memory processing", self.memory.processing.close), ("text model", self.models.text.close),
-                           ("vision model", self.models.vision.close)):
+                           ("vision model", self.models.vision.close), ("model calls", self.model_calls.close)):
             try:
                 await step()
             except Exception:

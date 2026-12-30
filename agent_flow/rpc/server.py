@@ -13,16 +13,25 @@ from application.catalog.skills import SkillService
 from application.contexts.service import ContextService
 from application.events import HumanConfirmationService
 from application.memory.management import MemoryManagementService
+from application.metrics.service import ModelPerformanceService
 from application.ports.files import Deployments
 from application.runs.answers import QuestionAnswerService
 from application.runs.service import RunService
 from application.workspaces.edits import FileEditService
 from application.workspaces.inputs import InputFileService
 from application.workspaces.service import WorkspaceService
-from gen.agentflow.v1 import catalog_pb2_grpc, memory_pb2_grpc, run_pb2_grpc, skill_pb2_grpc, workspace_pb2_grpc
+from gen.agentflow.v1 import (
+    catalog_pb2_grpc,
+    memory_pb2_grpc,
+    metrics_pb2_grpc,
+    run_pb2_grpc,
+    skill_pb2_grpc,
+    workspace_pb2_grpc,
+)
 from rpc.catalog import CatalogServicer
 from rpc.interceptor import ServiceInterceptor
 from rpc.memory import MemoryServicer
+from rpc.metrics import MetricsServicer
 from rpc.runs import RunServicer
 from rpc.skills import SkillServicer
 from rpc.workspaces import WorkspaceServicer
@@ -48,6 +57,7 @@ class Services:
     builder: AgentBuilderService
     skills: SkillService
     memory: MemoryManagementService
+    performance: ModelPerformanceService
     workspaces: WorkspaceService
     edits: FileEditService
     inputs: InputFileService
@@ -78,6 +88,7 @@ class RpcServer:
         catalog_pb2_grpc.add_CatalogServiceServicer_to_server(
             CatalogServicer(item.agents, item.contexts, item.builder, item.runs), server)
         memory_pb2_grpc.add_MemoryServiceServicer_to_server(MemoryServicer(item.memory), server)
+        metrics_pb2_grpc.add_MetricsServiceServicer_to_server(MetricsServicer(item.performance), server)
         skill_pb2_grpc.add_SkillServiceServicer_to_server(SkillServicer(item.skills), server)
         workspace_pb2_grpc.add_WorkspaceServiceServicer_to_server(
             WorkspaceServicer(item.workspaces, item.edits, item.inputs, item.deployments), server)

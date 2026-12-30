@@ -6,6 +6,7 @@ from contextlib import AbstractAsyncContextManager, AbstractContextManager
 from dataclasses import dataclass
 from typing import Any, Protocol
 
+from application.ports.metrics import CallMetrics
 from domain.agent.agent import Agent
 from domain.agent.images import ImageReference
 from domain.tool import ReviewDecision, Tool, ToolContext, ToolResult
@@ -36,6 +37,7 @@ class ModelCall(Protocol):
     """一次模型调用的上报。"""
 
     id: str
+    metrics: CallMetrics  # 由模型网关填写
 
     def report(self, item: dict[str, Any]) -> None: ...
 

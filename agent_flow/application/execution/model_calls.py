@@ -7,12 +7,14 @@ import time
 import uuid
 from collections.abc import Awaitable, Callable, Iterable, Sequence
 from contextlib import asynccontextmanager, suppress
+from dataclasses import asdict
 from typing import Any
 
 from application.events import RunEvents
 from application.execution.context_usage import measure_context
 from application.execution.questions import SystemQuestions
 from application.ports.agents import ModelLimits
+from application.ports.metrics import CallMetrics, ModelCallLog
 from domain.agent.agent import Agent
 from domain.execution import ensure_execution_active
 from domain.tool import Tool
@@ -68,9 +70,9 @@ class ReportedCall:
     """一次模型调用。report 是同步的，网关可以直接当作进度回调使用。"""
 
     def __init__(self, events: RunEvents, agent: Agent, role: str, model: str):
-        self.id = str(uuid.uuid4())
+        self.id, self.metrics = str(uuid.uuid4()), CallMetrics()
         self._events, self._agent, self._role, self._model = events, agent, role, model
-        self._started_at = time.time()
+        self._started_at, self._started = time.time(), time.monotonic()
         self._statuses: asyncio.Queue = asyncio.Queue()
         self._status_sequence = self._sequence = self._chunks = 0
         self._attempt = self._max_attempts = 1
@@ -108,6 +110,14 @@ class ReportedCall:
         await self._events.publish_agent(self._agent, "llm.completed", {
             "call_role": self._role, "call_id": self.id, "content": content, "attempt": self._attempt,
             "token_chunks": self._chunks})
+
+    def sample(self, status: str) -> dict[str, Any]:
+        """用于性能统计的记录，不包含提示词和回复。"""
+        agent = self._agent
+        return {"call_id": self.id, "run_id": agent.run_id, "agent_id": agent.id, "owner_id": agent.run.owner_id,
+                "model": self._model, "role": self._role, "status": status, "attempts": self._attempt,
+                "duration_ms": (time.monotonic() - self._started) * 1000, "created_at": self._started_at,
+                **asdict(self.metrics)}
 
     def failed(self, exc: Exception) -> None:
         if not self._failed:
@@ -148,15 +158,15 @@ class ReportedCall:
 
 
 class ModelCallReporter:
-    def __init__(self, events: RunEvents, questions: SystemQuestions):
-        self._events, self._questions = events, questions
+    def __init__(self, events: RunEvents, questions: SystemQuestions, history: ModelCallLog | None = None):
+        self._events, self._questions, self._history = events, questions, history
 
     @asynccontextmanager
     async def call(self, agent: Agent, role: str, limits: ModelLimits, messages: list[dict[str, Any]],
                    tools: Sequence[Tool] = (), *, measured: bool = True):
         """measured 为 False 时不更新用量，用于摘要这类内部调用。"""
         await ensure_execution_active()
-        call = ReportedCall(self._events, agent, role, limits.model)
+        call, status = ReportedCall(self._events, agent, role, limits.model), "failed"
         try:
             if measured:
                 usage = measure_context(agent, role, limits, messages, tools)
@@ -164,14 +174,18 @@ class ModelCallReporter:
             await call.start()
             yield call
         except asyncio.CancelledError:
+            status = "cancelled"
             call.report({"status": None, "terminal": True, "cancelled": True})
             raise
         except Exception as exc:
             call.failed(exc)
             raise
         else:
+            status = "finished"
             call.report({"status": None, "terminal": True})
         finally:
+            if self._history:
+                self._history.record(call.sample(status))
             await call.close()
 
     def over_capacity(self, agent: Agent, role: str, limits: ModelLimits, messages: list[dict[str, Any]],
