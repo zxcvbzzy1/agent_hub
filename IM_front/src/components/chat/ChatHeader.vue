@@ -61,7 +61,7 @@ defineExpose({ confirmCancel })
 .hero-title p span { overflow: hidden; text-overflow: ellipsis; }
 .hero-title p button { flex: 0 0 auto; padding: 0; color: var(--accent); text-decoration: underline; text-underline-offset: 2px; background: none; border: 0; cursor: pointer; }
 .hero-title p button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-@media (max-width: 760px) {
+@media (max-width: 991px) {
   .hero-label { display: none; }
   .hero-actions .ant-btn { padding-inline: 10px; }
 }

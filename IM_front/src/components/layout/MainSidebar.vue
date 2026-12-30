@@ -72,6 +72,8 @@ function startChat() {
   .main-shut .main-sidebar { width: 65px; }
   .main-shut .main-sidebar :deep(.main-label), .main-shut .app-mark { display: none; }
   .main-shut .main-head { justify-content: center; padding: 0; }
+  .main-compact .app-mark { display: grid; }
+  .main-compact .main-toggle { display: none; }
 }
 @media (max-width: 760px) {
   .main-sidebar { width: 128px; }

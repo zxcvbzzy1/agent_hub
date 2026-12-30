@@ -86,7 +86,7 @@ defineExpose({ focus })
 
 <style scoped>
 /* 左右边距和 ChatTimeline 的内容列一致。 */
-.composer-dock { position: absolute; right: 0; bottom: 0; left: 0; z-index: 11; display: grid; gap: 8px; padding: 0 var(--chat-gutter) 16px; background: var(--bg); }
+.composer-dock { position: absolute; right: 0; bottom: 0; left: 0; z-index: 11; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; padding: 0 var(--chat-gutter) 16px; background: var(--bg); }
 .composer-dock > .composer-plan { padding: 0 12px; }
 .expanded-composer-input { display: flex; flex: 1 1 auto; flex-direction: column; gap: 12px; min-height: 0; }
 .composer-actions { flex-direction: row; align-items: center; }

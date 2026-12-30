@@ -26,7 +26,10 @@ const title = computed(() => creationTitle(props.creation))
 const agent = computed(() => props.creation.result?.agent)
 const conversation = computed(() => props.creation.result?.conversation)
 const names = computed(() => [agent.value?.name, conversation.value?.title].filter(Boolean).join(' · '))
-const members = computed(() => (form.value.conversation?.member_agent_ids || []).map(id => agents.name(id)).join('、'))
+// 方案里的智能体可能刚刚被删除，也要列出来，让用户可以去掉。
+const hasMembers = computed(() => Boolean(creationForm(props.creation).conversation?.member_agent_ids?.length))
+const memberOptions = computed(() => [...new Set([...agents.executors.map(item => item.agent_id), ...form.value.conversation.member_agent_ids])]
+  .map(id => ({ value: id, label: agents.name(id, '已删除的智能体') })))
 const leads = computed(() => agents.items.map(item => ({ value: item.agent_id, label: item.name })))
 const executor = computed(() => form.value.agent?.agent_type !== 'planner')
 // 提问工具始终可用，不用选，提交时仍然保留。
@@ -94,7 +97,10 @@ function openConversation() { chat.reveal(conversation.value.conversation_id).ca
           <label class="creation-row"><span>标题</span><a-input v-model:value="form.conversation.title" :maxlength="120" /></label>
           <div v-if="form.agent" class="creation-row"><span>主智能体</span><strong>{{ form.agent.name || '新建的智能体' }}</strong></div>
           <label class="creation-row" v-else><span>主智能体</span><a-select v-model:value="form.conversation.lead_agent_id" :options="leads" show-search option-filter-prop="label" aria-label="主智能体" /></label>
-          <div v-if="members" class="creation-row"><span>可以参与</span><strong>{{ members }}</strong></div>
+          <label v-if="hasMembers" class="creation-row">
+            <span>可以参与</span>
+            <a-select v-model:value="form.conversation.member_agent_ids" mode="multiple" :options="memberOptions" option-filter-prop="label" placeholder="不限制" aria-label="可以参与的智能体" />
+          </label>
           <div v-if="form.conversation.mode === 'plan'" class="creation-row"><span>执行方式</span><strong>先做计划</strong></div>
           <label class="creation-row"><span>第一条消息</span><a-textarea v-model:value="form.conversation.message" :auto-size="{ minRows: 2, maxRows: 8 }" placeholder="不填时只创建会话" /></label>
         </template>

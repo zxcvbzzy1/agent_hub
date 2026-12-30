@@ -189,6 +189,27 @@ class User:
         path = f"{API}/runs/{question['run_id']}/confirmations/{question['confirmation_id']}/answer"
         return self.http.post(path, json={"answers": answers, "file_ids": list(file_ids)})
 
+    def resolve(self, item: dict, approved: bool, reason: str = "") -> httpx.Response:
+        path = f"{API}/runs/{item['run_id']}/confirmations/{item['confirmation_id']}"
+        return self.http.post(path, json={"approved": approved, "reason": reason})
+
+    def create_plan(self, item: dict, plan: dict) -> httpx.Response:
+        """确认创建方案，plan 是用户修改后的内容。"""
+        path = f"{API}/runs/{item['run_id']}/confirmations/{item['confirmation_id']}/create"
+        return self.http.post(path, json=plan)
+
+    def creation_card(self, conversation_id: str) -> dict:
+        def probe():
+            return next((m["metadata"]["creation"] for m in self.messages(conversation_id)["items"]
+                         if m["metadata"].get("source") == "creation"), None)
+        return wait_until(probe, "创建方案的卡片")
+
+    def agents(self) -> list[dict]:
+        return self.ok(self.http.get(f"{API}/agents"))["items"]
+
+    def conversations(self) -> list[dict]:
+        return self.ok(self.http.get(f"{API}/conversations"))["items"]
+
     def upload(self, name: str, content: bytes, mime: str = "text/plain") -> dict:
         return self.ok(self.http.post(f"{API}/files/upload", files={"file": (name, content, mime)}))["item"]
 

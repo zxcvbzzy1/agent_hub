@@ -33,7 +33,7 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 
 | 应用层目录 | 内容 |
 | --- | --- |
-| `catalog/` | 智能体、技能的管理和对话式创建 |
+| `catalog/` | 智能体、技能的管理，以及创建方案的检查 |
 | `contexts/` | 上下文的配置和组装 |
 | `runs/` | 运行的启动、取消、状态和提问 |
 | `execution/` | 组装智能体、执行、委派、计划、压缩和用量统计 |
@@ -118,6 +118,7 @@ TOOL_CALL_MODE = ToolCallMode.JSON
 | `deploy` | 运行静态网页或后端服务 | `application/tooling/deploy.py` |
 | `inline_artifact` | 展示图片、文档、网页等产物 | `application/tooling/artifacts.py` |
 | `ask_user`、`delegate_agent`、`load_images`、`recall_skill`、`manage_memory` | 提问、委派、加载图片、召回技能、修改记忆 | `application/tooling/agent_tools.py` |
+| `create_agent`、`create_conversation` | 提出新建智能体和会话的方案，用户确认后由 `im_server` 创建。只提供给主智能体，默认执行者除外 | `application/tooling/creation.py` |
 
 工具失败时，错误作为结果返回给智能体，不会自动重跑，也不会中断运行。
 

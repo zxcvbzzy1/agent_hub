@@ -1,6 +1,7 @@
 <script setup>
-import { onMounted, onUnmounted, watch } from 'vue'
+import { computed, onMounted, onUnmounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { Grid } from 'ant-design-vue'
 import { MenuOutlined, PlusOutlined } from '@ant-design/icons-vue'
 import MainSidebar from '@/components/layout/MainSidebar.vue'
 import { clearAuthedUrls } from '@/composables/useAuthedUrl'
@@ -15,6 +16,9 @@ const chat = useChatStore()
 const layout = useLayoutStore()
 const route = useRoute()
 const router = useRouter()
+const screens = Grid.useBreakpoint()
+// 中等宽度放不下两级边栏和内容，一级边栏固定只显示图标。
+const compact = computed(() => screens.value.lg === false)
 
 function startChat() {
   chat.openDraft()
@@ -42,7 +46,7 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div class="app-layout" :class="{ 'main-shut': !layout.mainOpen, 'sub-shut': !layout.subOpen, 'drawer-open': layout.drawerOpen }">
+  <div class="app-layout" :class="{ 'main-shut': compact || !layout.mainOpen, 'main-compact': compact, 'sub-shut': !layout.subOpen, 'drawer-open': layout.drawerOpen }">
     <header class="mobile-bar">
       <a-button type="text" aria-label="打开边栏" :aria-expanded="layout.drawerOpen" @click="layout.setDrawer(true)"><template #icon><MenuOutlined /></template></a-button>
       <strong>Agent IM</strong>
