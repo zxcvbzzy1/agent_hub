@@ -67,7 +67,7 @@ func (u *InputFiles) upload(ctx context.Context, ownerID string, item interfaces
 		return fmt.Errorf("open attachment: %w", err)
 	}
 	defer func() { _ = content.Close() }()
-	return send(ctx, content, sender[pb.UploadInputFileRequest, pb.UploadInputFileResponse]{
+	_, err = send(ctx, content, sender[pb.UploadInputFileRequest, pb.UploadInputFileResponse]{
 		open: u.client.workspaces.UploadInputFile,
 		header: &pb.UploadInputFileRequest{Item: &pb.UploadInputFileRequest_Header{Header: &pb.UploadInputFileHeader{
 			OwnerId: ownerID, FileId: item.ID, Name: item.Name, MimeType: item.MimeType}}},
@@ -78,6 +78,7 @@ func (u *InputFiles) upload(ctx context.Context, ownerID string, item interfaces
 			return &pb.UploadInputFileRequest{Item: &pb.UploadInputFileRequest_Sha256{Sha256: sum}}
 		},
 	})
+	return err
 }
 
 // DeleteInputFile 删除 agent_flow 里的附件副本。
@@ -94,15 +95,15 @@ type sender[Req, Res any] struct {
 	digest func(string) *Req
 }
 
-// send 发送一个文件。连续 30 秒没有进展时中断。
-func send[Req, Res any](ctx context.Context, content io.Reader, s sender[Req, Res]) error {
+// send 发送一个文件，返回服务端的结果。连续 30 秒没有进展时中断。
+func send[Req, Res any](ctx context.Context, content io.Reader, s sender[Req, Res]) (*Res, error) {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	idle := time.AfterFunc(idleTimeout, cancel)
 	defer idle.Stop()
 	stream, err := s.open(ctx)
 	if err != nil {
-		return translate(err)
+		return nil, translate(err)
 	}
 	err = stream.Send(s.header)
 	sum, buffer := sha256.New(), make([]byte, chunkBytes)
@@ -118,17 +119,18 @@ func send[Req, Res any](ctx context.Context, content io.Reader, s sender[Req, Re
 		}
 	}
 	if !errors.Is(err, io.EOF) && !errors.Is(err, io.ErrUnexpectedEOF) {
-		return fmt.Errorf("send file: %w", translate(err))
+		return nil, fmt.Errorf("send file: %w", translate(err))
 	}
 	// 服务端提前结束时 Send 返回 io.EOF，真正的原因由 CloseAndRecv 返回。
 	if err := stream.Send(s.digest(hex.EncodeToString(sum.Sum(nil)))); err != nil && !errors.Is(err, io.EOF) {
-		return translate(err)
+		return nil, translate(err)
 	}
 	idle.Reset(idleTimeout)
-	if _, err := stream.CloseAndRecv(); err != nil {
-		return translate(err)
+	response, err := stream.CloseAndRecv()
+	if err != nil {
+		return nil, translate(err)
 	}
-	return nil
+	return response, nil
 }
 
 // chunk 是分块下载的一条响应，最后一条是摘要。

@@ -27,6 +27,7 @@ type draft struct {
 	id, conversationID, messageID, ownerID string
 	mode, text                             string
 	memoryWrite                            bool
+	knowledge                              interfaces.KnowledgeScope
 	lineup                                 Lineup
 }
 
@@ -34,7 +35,7 @@ func newRun(d draft, now clock.Seconds) *Run {
 	return &Run{data: interfaces.RunRecord{
 		ID: d.id, ConversationID: d.conversationID, MessageID: d.messageID, OwnerID: d.ownerID, Mode: d.mode,
 		Prompt: clip(d.text, promptPreview), LeadAgentID: d.lineup.LeadID, AvailableAgents: d.lineup.Available,
-		RequiredAgents: d.lineup.Required, MemoryWrite: d.memoryWrite, Status: interfaces.RunPending,
+		RequiredAgents: d.lineup.Required, MemoryWrite: d.memoryWrite, Knowledge: d.knowledge, Status: interfaces.RunPending,
 		Agents: []interfaces.CardRecord{}, CreatedAt: now, UpdatedAt: now,
 	}}
 }

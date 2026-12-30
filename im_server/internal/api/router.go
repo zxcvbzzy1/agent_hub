@@ -10,6 +10,7 @@ import (
 	"github.com/gin-gonic/gin"
 	sloggin "github.com/samber/slog-gin"
 
+	"agenthub/internal/domain/agent"
 	"agenthub/internal/domain/asset"
 )
 
@@ -27,6 +28,7 @@ type Deps struct {
 	Agents         AgentService
 	Contexts       ContextService
 	Skills         SkillService
+	Knowledge      KnowledgeService
 	Deployments    DeploymentService
 	Memory         MemoryService
 	Performance    PerformanceService
@@ -70,11 +72,13 @@ func NewRouter(deps Deps) *gin.Engine {
 	h.chatRoutes(private)
 	h.contentRoutes(private)
 	h.catalogRoutes(private)
+	h.knowledgeRoutes(private.Group("/knowledge-bases"))
 	h.memoryRoutes(private.Group("/memory"))
 
 	// 上传接口各自限制大小，必须放在鉴权之后。
 	uploads := engine.Group("/api/im", requireUser(deps.Auth, h.errs))
 	uploads.POST("/files/upload", limitBody(asset.MaxFile+multipartExtra), h.uploadFile)
+	uploads.POST("/knowledge-bases/:id/documents", limitBody(agent.MaxKnowledgeFile+multipartExtra), h.uploadKnowledge)
 	uploads.POST("/artifacts/upload", limitBody(maxArtifactBody), h.uploadArtifact)
 	uploads.POST("/artifacts/bundle", limitBody(maxArtifactBody), h.bundleArtifacts)
 	uploads.POST("/conversations/:id/workspace/import", limitBody(maxImportBody), h.importWorkspace)
@@ -177,4 +181,17 @@ func (h handler) memoryRoutes(r *gin.RouterGroup) {
 	r.GET("/batches/:id", h.getBatch)
 	r.POST("/batches/:id/retry", h.retryBatch)
 	r.DELETE("/batches/:id", h.deleteBatch)
+}
+
+func (h handler) knowledgeRoutes(r *gin.RouterGroup) {
+	r.GET("", h.listKnowledgeBases)
+	r.POST("", h.createKnowledgeBase)
+	r.PATCH("/:id", h.updateKnowledgeBase)
+	r.DELETE("/:id", h.deleteKnowledgeBase)
+	r.POST("/:id/search", h.searchKnowledge)
+	r.GET("/:id/documents", h.listKnowledgeDocuments)
+	r.DELETE("/:id/documents/:doc_id", h.deleteKnowledgeDocument)
+	r.POST("/:id/documents/:doc_id/retry", h.retryKnowledgeDocument)
+	r.GET("/:id/documents/:doc_id/chunks", h.listKnowledgeChunks)
+	r.GET("/:id/documents/:doc_id/download", h.downloadKnowledgeDocument)
 }

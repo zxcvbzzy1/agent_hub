@@ -31,7 +31,7 @@ func (c *Client) DeleteWorkspace(ctx context.Context, ownerID, workspaceID strin
 
 // WriteFile 写入文件，同名文件会被替换。
 func (c *Client) WriteFile(ctx context.Context, ref interfaces.WorkspaceRef, path string, content io.Reader) error {
-	return send(ctx, content, sender[pb.WriteFileRequest, pb.WriteFileResponse]{
+	_, err := send(ctx, content, sender[pb.WriteFileRequest, pb.WriteFileResponse]{
 		open: c.workspaces.WriteFile,
 		header: &pb.WriteFileRequest{Item: &pb.WriteFileRequest_Header{
 			Header: &pb.WriteFileHeader{Workspace: toRef(ref), Path: path}}},
@@ -42,6 +42,7 @@ func (c *Client) WriteFile(ctx context.Context, ref interfaces.WorkspaceRef, pat
 			return &pb.WriteFileRequest{Item: &pb.WriteFileRequest_Sha256{Sha256: sum}}
 		},
 	})
+	return err
 }
 
 // ApplyEdit 写入智能体提出的修改。

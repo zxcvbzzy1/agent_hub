@@ -16,6 +16,12 @@ type workspaceDoc struct {
 	ManagedID string `bson:"managed_id"`
 }
 
+// knowledgeDoc 是会话可以查的知识库。以前保存的会话没有这一项，mode 为空。
+type knowledgeDoc struct {
+	Mode    string   `bson:"mode"`
+	BaseIDs []string `bson:"base_ids"`
+}
+
 type conversationDoc struct {
 	ID             string        `bson:"_id"`
 	Title          string        `bson:"title"`
@@ -25,6 +31,7 @@ type conversationDoc struct {
 	Mode           string        `bson:"mode"`
 	Workspace      workspaceDoc  `bson:"workspace"`
 	MemoryWrite    bool          `bson:"memory_write"`
+	Knowledge      knowledgeDoc  `bson:"knowledge"`
 	AvatarURL      string        `bson:"avatar_url"`
 	OriginID       string        `bson:"origin_id"`
 	Pinned         bool          `bson:"pinned"`
@@ -39,7 +46,8 @@ type conversationDoc struct {
 func newConversationDoc(c interfaces.ConversationRecord) conversationDoc {
 	return conversationDoc{
 		ID: c.ID, Title: c.Title, OwnerID: c.OwnerID, LeadAgentID: c.LeadAgentID, MemberAgentIDs: c.MemberAgentIDs,
-		Mode: c.Mode, Workspace: workspaceDoc(c.Workspace), MemoryWrite: c.MemoryWrite, AvatarURL: c.AvatarURL, OriginID: c.OriginID,
+		Mode: c.Mode, Workspace: workspaceDoc(c.Workspace), MemoryWrite: c.MemoryWrite, Knowledge: knowledgeDoc(c.Knowledge),
+		AvatarURL: c.AvatarURL, OriginID: c.OriginID,
 		Pinned: c.Pinned, PinnedAt: c.PinnedAt, Archived: c.Archived, ArchivedAt: c.ArchivedAt, Deleting: c.Deleting,
 		CreatedAt: c.CreatedAt, UpdatedAt: c.UpdatedAt,
 	}
@@ -48,7 +56,8 @@ func newConversationDoc(c interfaces.ConversationRecord) conversationDoc {
 func (d conversationDoc) item() interfaces.ConversationRecord {
 	return interfaces.ConversationRecord{
 		ID: d.ID, Title: d.Title, OwnerID: d.OwnerID, LeadAgentID: d.LeadAgentID, MemberAgentIDs: d.MemberAgentIDs,
-		Mode: d.Mode, Workspace: interfaces.DirectoryRecord(d.Workspace), MemoryWrite: d.MemoryWrite, AvatarURL: d.AvatarURL, OriginID: d.OriginID,
+		Mode: d.Mode, Workspace: interfaces.DirectoryRecord(d.Workspace), MemoryWrite: d.MemoryWrite, Knowledge: interfaces.KnowledgeScope(d.Knowledge),
+		AvatarURL: d.AvatarURL, OriginID: d.OriginID,
 		Pinned: d.Pinned, PinnedAt: d.PinnedAt, Archived: d.Archived, ArchivedAt: d.ArchivedAt, Deleting: d.Deleting,
 		CreatedAt: d.CreatedAt, UpdatedAt: d.UpdatedAt,
 	}
@@ -86,7 +95,7 @@ func (r *Conversations) Update(ctx context.Context, c interfaces.ConversationRec
 	doc := newConversationDoc(c)
 	_, err := r.updateOne(ctx, bson.M{"_id": c.ID}, bson.M{
 		"title": doc.Title, "lead_agent_id": doc.LeadAgentID, "member_agent_ids": doc.MemberAgentIDs, "mode": doc.Mode,
-		"memory_write": doc.MemoryWrite, "avatar_url": doc.AvatarURL, "pinned": doc.Pinned, "pinned_at": doc.PinnedAt,
+		"memory_write": doc.MemoryWrite, "knowledge": doc.Knowledge, "avatar_url": doc.AvatarURL, "pinned": doc.Pinned, "pinned_at": doc.PinnedAt,
 		"archived": doc.Archived, "archived_at": doc.ArchivedAt,
 	})
 	return err

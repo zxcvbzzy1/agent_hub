@@ -165,6 +165,21 @@ type SkillService interface {
 	Delete(ctx context.Context, userID, id string) error
 }
 
+// KnowledgeService 管理自己的知识库和资料。
+type KnowledgeService interface {
+	List(ctx context.Context, userID string) ([]agent.KnowledgeBase, error)
+	Create(ctx context.Context, userID, name, description string) (agent.KnowledgeBase, error)
+	Update(ctx context.Context, userID, id string, changes agent.KnowledgeChanges) (agent.KnowledgeBase, error)
+	Delete(ctx context.Context, userID, id string) error
+	Search(ctx context.Context, userID, id, query string) (agent.KnowledgeResult, error)
+	Documents(ctx context.Context, userID, id string) ([]agent.KnowledgeDocument, error)
+	Upload(ctx context.Context, userID, id, name string, content io.Reader) (agent.KnowledgeUpload, error)
+	DeleteDocument(ctx context.Context, ref agent.KnowledgeRef) error
+	Retry(ctx context.Context, ref agent.KnowledgeRef) (agent.KnowledgeDocument, error)
+	Preview(ctx context.Context, ref agent.KnowledgeRef, start, limit int) (agent.KnowledgePreview, error)
+	Download(ctx context.Context, ref agent.KnowledgeRef) (string, io.ReadCloser, error)
+}
+
 // DeploymentService 管理自己的部署。
 type DeploymentService interface {
 	List(ctx context.Context, ownerID string) ([]agent.Deployment, error)

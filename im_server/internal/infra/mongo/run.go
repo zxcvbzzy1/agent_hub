@@ -35,6 +35,7 @@ type runDoc struct {
 	RequiredAgents  []string       `bson:"required_agent_ids"`
 	WorkspaceID     string         `bson:"workspace_id"`
 	MemoryWrite     bool           `bson:"memory_write"`
+	Knowledge       knowledgeDoc   `bson:"knowledge"`
 	Status          string         `bson:"status"`
 	CancelRequested bool           `bson:"cancel_requested"`
 	Final           string         `bson:"final"`
@@ -63,7 +64,7 @@ func newRunDoc(r interfaces.RunRecord) runDoc {
 	return runDoc{
 		ID: r.ID, ConversationID: r.ConversationID, MessageID: r.MessageID, OwnerID: r.OwnerID, Mode: r.Mode, Prompt: r.Prompt,
 		LeadAgentID: r.LeadAgentID, AvailableAgents: r.AvailableAgents, RequiredAgents: r.RequiredAgents,
-		WorkspaceID: r.WorkspaceID, MemoryWrite: r.MemoryWrite, Status: r.Status, CancelRequested: r.CancelRequested,
+		WorkspaceID: r.WorkspaceID, MemoryWrite: r.MemoryWrite, Knowledge: knowledgeDoc(r.Knowledge), Status: r.Status, CancelRequested: r.CancelRequested,
 		Final: r.Final, Error: r.Error, ErrorCode: r.ErrorCode, Plan: r.Plan, Health: r.Health, Agents: cardDocs(r.Agents),
 		Launched: r.Launched, Cursor: r.Cursor, CreatedAt: r.CreatedAt, StartedAt: r.StartedAt, FinishedAt: r.FinishedAt,
 		UpdatedAt: r.UpdatedAt,
@@ -78,7 +79,7 @@ func (d runDoc) item() interfaces.RunRecord {
 	return interfaces.RunRecord{
 		ID: d.ID, ConversationID: d.ConversationID, MessageID: d.MessageID, OwnerID: d.OwnerID, Mode: d.Mode, Prompt: d.Prompt,
 		LeadAgentID: d.LeadAgentID, AvailableAgents: d.AvailableAgents, RequiredAgents: d.RequiredAgents,
-		WorkspaceID: d.WorkspaceID, MemoryWrite: d.MemoryWrite, Status: d.Status, CancelRequested: d.CancelRequested,
+		WorkspaceID: d.WorkspaceID, MemoryWrite: d.MemoryWrite, Knowledge: interfaces.KnowledgeScope(d.Knowledge), Status: d.Status, CancelRequested: d.CancelRequested,
 		Final: d.Final, Error: d.Error, ErrorCode: d.ErrorCode, Plan: d.Plan, Health: d.Health, Agents: cards,
 		Launched: d.Launched, Cursor: d.Cursor, CreatedAt: d.CreatedAt, StartedAt: d.StartedAt, FinishedAt: d.FinishedAt,
 		UpdatedAt: d.UpdatedAt,

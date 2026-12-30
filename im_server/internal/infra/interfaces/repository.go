@@ -72,6 +72,7 @@ type ConversationRecord struct {
 	Mode           string
 	Workspace      DirectoryRecord
 	MemoryWrite    bool
+	Knowledge      KnowledgeScope
 	AvatarURL      string
 	// OriginID 是通过对话创建这个会话的来源会话，用户自己新建的为空。
 	OriginID   string
@@ -235,6 +236,7 @@ type RunRecord struct {
 	RequiredAgents  []string
 	WorkspaceID     string
 	MemoryWrite     bool
+	Knowledge       KnowledgeScope
 	Status          string
 	CancelRequested bool
 	Final           string

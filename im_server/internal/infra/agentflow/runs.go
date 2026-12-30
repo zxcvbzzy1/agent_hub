@@ -32,7 +32,8 @@ func (c *Client) StartRun(ctx context.Context, request interfaces.StartRequest) 
 		RunId: task.ID, Mode: mode, Prompt: request.Prompt, UserQuestion: request.UserQuestion,
 		LeadAgentId: task.LeadAgentID, AvailableAgentIds: task.AvailableAgents, RequiredAgentIds: task.RequiredAgents,
 		PinnedContext: request.PinnedContext, InputFiles: inputFiles(request.Files),
-		Options:     &pb.RunOptions{OwnerId: task.OwnerID, WorkspaceId: task.WorkspaceID, MemoryWrite: task.MemoryWrite},
+		Options: &pb.RunOptions{OwnerId: task.OwnerID, WorkspaceId: task.WorkspaceID, MemoryWrite: task.MemoryWrite,
+			Knowledge: knowledgeScope(task.Knowledge)},
 		MemoryScope: &pb.MemoryScope{UserId: task.OwnerID, ConversationId: task.ConversationID},
 	}
 	for _, item := range request.History {

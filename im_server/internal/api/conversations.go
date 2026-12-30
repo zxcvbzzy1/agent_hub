@@ -9,26 +9,28 @@ import (
 )
 
 type conversationRequest struct {
-	Title          string   `json:"title"`
-	LeadAgentID    string   `json:"lead_agent_id"`
-	MemberAgentIDs []string `json:"member_agent_ids"`
-	Mode           string   `json:"mode"`
-	WorkspacePath  string   `json:"workspace_path"`
-	MemoryWrite    *bool    `json:"memory_write_enabled"`
-	AvatarURL      string   `json:"avatar_url"`
-	CopyFrom       string   `json:"copy_from"`
+	Title          string               `json:"title"`
+	LeadAgentID    string               `json:"lead_agent_id"`
+	MemberAgentIDs []string             `json:"member_agent_ids"`
+	Mode           string               `json:"mode"`
+	WorkspacePath  string               `json:"workspace_path"`
+	MemoryWrite    *bool                `json:"memory_write_enabled"`
+	Knowledge      *chat.KnowledgeScope `json:"knowledge"`
+	AvatarURL      string               `json:"avatar_url"`
+	CopyFrom       string               `json:"copy_from"`
 }
 
 type conversationChanges struct {
-	Title          *string   `json:"title"`
-	LeadAgentID    *string   `json:"lead_agent_id"`
-	MemberAgentIDs *[]string `json:"member_agent_ids"`
-	Mode           *string   `json:"mode"`
-	WorkspacePath  *string   `json:"workspace_path"`
-	MemoryWrite    *bool     `json:"memory_write_enabled"`
-	AvatarURL      *string   `json:"avatar_url"`
-	Pinned         *bool     `json:"pinned"`
-	Archived       *bool     `json:"archived"`
+	Title          *string              `json:"title"`
+	LeadAgentID    *string              `json:"lead_agent_id"`
+	MemberAgentIDs *[]string            `json:"member_agent_ids"`
+	Mode           *string              `json:"mode"`
+	WorkspacePath  *string              `json:"workspace_path"`
+	MemoryWrite    *bool                `json:"memory_write_enabled"`
+	Knowledge      *chat.KnowledgeScope `json:"knowledge"`
+	AvatarURL      *string              `json:"avatar_url"`
+	Pinned         *bool                `json:"pinned"`
+	Archived       *bool                `json:"archived"`
 }
 
 func (h handler) createConversation(c *gin.Context) {
@@ -38,7 +40,7 @@ func (h handler) createConversation(c *gin.Context) {
 	}
 	created, err := h.deps.Flows.CreateConversation(c.Request.Context(), userID(c), chat.ConversationDraft{
 		Title: req.Title, LeadAgentID: req.LeadAgentID, MemberAgentIDs: req.MemberAgentIDs, Mode: req.Mode,
-		WorkspacePath: req.WorkspacePath, MemoryWrite: req.MemoryWrite, AvatarURL: req.AvatarURL,
+		WorkspacePath: req.WorkspacePath, MemoryWrite: req.MemoryWrite, Knowledge: req.Knowledge, AvatarURL: req.AvatarURL,
 		CopyFrom: req.CopyFrom,
 	})
 	h.item(c, created, err)

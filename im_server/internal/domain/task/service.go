@@ -185,10 +185,12 @@ func (s *Service) Create(c *domain.Ctx) error {
 	if err != nil {
 		return err
 	}
+	scope, bases := conversation.Knowledge()
 	run := newRun(draft{
 		id: s.deps.IDs.NewID(), conversationID: conversation.ID(), messageID: message.ID(), ownerID: conversation.OwnerID(),
 		mode: name, text: message.Text(), memoryWrite: conversation.MemoryWrite(),
-		lineup: selectLineup(mode, conversation.LeadAgentID(), conversation.MemberAgentIDs(), message.Mentions(), c.Agent.Visible),
+		knowledge: interfaces.KnowledgeScope{Mode: scope, BaseIDs: bases},
+		lineup:    selectLineup(mode, conversation.LeadAgentID(), conversation.MemberAgentIDs(), message.Mentions(), c.Agent.Visible),
 	}, s.now())
 	run.replaces = message.RunID()
 	if err := s.deps.Runs.Insert(c, run.data); err != nil {

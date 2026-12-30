@@ -14,30 +14,33 @@ type DirectoryView struct {
 
 // ConversationView 是会话。
 type ConversationView struct {
-	ID             string        `json:"conversation_id"`
-	Title          string        `json:"title"`
-	OwnerID        string        `json:"created_by"`
-	LeadAgentID    string        `json:"lead_agent_id"`
-	MemberAgentIDs []string      `json:"member_agent_ids"`
-	Mode           string        `json:"mode"`
-	Workspace      DirectoryView `json:"workspace"`
-	MemoryWrite    bool          `json:"memory_write_enabled"`
-	AvatarURL      string        `json:"avatar_url"`
-	OriginID       string        `json:"origin_conversation_id"`
-	Pinned         bool          `json:"pinned"`
-	PinnedAt       clock.Seconds `json:"pinned_at"`
-	Archived       bool          `json:"archived"`
-	ArchivedAt     clock.Seconds `json:"archived_at"`
-	CreatedAt      clock.Seconds `json:"created_at"`
-	UpdatedAt      clock.Seconds `json:"updated_at"`
+	ID             string         `json:"conversation_id"`
+	Title          string         `json:"title"`
+	OwnerID        string         `json:"created_by"`
+	LeadAgentID    string         `json:"lead_agent_id"`
+	MemberAgentIDs []string       `json:"member_agent_ids"`
+	Mode           string         `json:"mode"`
+	Workspace      DirectoryView  `json:"workspace"`
+	MemoryWrite    bool           `json:"memory_write_enabled"`
+	Knowledge      KnowledgeScope `json:"knowledge"`
+	AvatarURL      string         `json:"avatar_url"`
+	OriginID       string         `json:"origin_conversation_id"`
+	Pinned         bool           `json:"pinned"`
+	PinnedAt       clock.Seconds  `json:"pinned_at"`
+	Archived       bool           `json:"archived"`
+	ArchivedAt     clock.Seconds  `json:"archived_at"`
+	CreatedAt      clock.Seconds  `json:"created_at"`
+	UpdatedAt      clock.Seconds  `json:"updated_at"`
 }
 
 // View 返回对外的格式。
 func (c *Conversation) View() ConversationView {
 	d := c.data
+	mode, bases := c.Knowledge()
 	return ConversationView{ID: d.ID, Title: d.Title, OwnerID: d.OwnerID, LeadAgentID: d.LeadAgentID,
 		MemberAgentIDs: d.MemberAgentIDs, Mode: d.Mode, Workspace: DirectoryView{Path: d.Workspace.Path},
-		MemoryWrite: d.MemoryWrite, AvatarURL: d.AvatarURL, OriginID: d.OriginID, Pinned: d.Pinned, PinnedAt: d.PinnedAt, Archived: d.Archived,
+		MemoryWrite: d.MemoryWrite, Knowledge: KnowledgeScope{Mode: mode, BaseIDs: bases},
+		AvatarURL: d.AvatarURL, OriginID: d.OriginID, Pinned: d.Pinned, PinnedAt: d.PinnedAt, Archived: d.Archived,
 		ArchivedAt: d.ArchivedAt, CreatedAt: d.CreatedAt, UpdatedAt: d.UpdatedAt}
 }
 

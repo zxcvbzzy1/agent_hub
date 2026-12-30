@@ -73,6 +73,8 @@ type Conversation interface {
 	MemberAgentIDs() []string
 	Mode() string
 	MemoryWrite() bool
+	// Knowledge 是可以查的知识库，mode 是 all、selected 或 off。
+	Knowledge() (mode string, baseIDs []string)
 	// WorkspaceID 是当前使用的工作目录；ManagedID 是系统创建的目录，没有创建时为空。
 	WorkspaceID() string
 	ManagedID() string

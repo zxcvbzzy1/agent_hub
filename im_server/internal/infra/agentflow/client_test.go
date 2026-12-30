@@ -159,6 +159,7 @@ func connect(t *testing.T, runs *fakeRuns, workspaces *fakeWorkspaces) *Client {
 	pb.RegisterWorkspaceServiceServer(server, workspaces)
 	pb.RegisterMetricsServiceServer(server, fakeMetrics{})
 	pb.RegisterTrainingServiceServer(server, fakeTraining{})
+	pb.RegisterKnowledgeServiceServer(server, fakeKnowledge{})
 	go func() { _ = server.Serve(listener) }()
 	t.Cleanup(server.Stop)
 	client, err := Dial(Options{Address: listener.Addr().String(), Token: "secret"})
@@ -189,13 +190,15 @@ func TestStartRunCarriesTheWholeRequest(t *testing.T) {
 	client := connect(t, runs, &fakeWorkspaces{})
 	require.NoError(t, client.StartRun(t.Context(), interfaces.StartRequest{
 		Run: interfaces.RunRecord{ID: "r", OwnerID: "u", ConversationID: "c", WorkspaceID: "w", LeadAgentID: "a", Mode: "plan",
-			AvailableAgents: []string{"b"}, RequiredAgents: []string{"b"}, MemoryWrite: true},
+			AvailableAgents: []string{"b"}, RequiredAgents: []string{"b"}, MemoryWrite: true,
+			Knowledge: interfaces.KnowledgeScope{Mode: interfaces.KnowledgeSelected, BaseIDs: []string{"kb"}}},
 		Prompt: "做", History: []interfaces.HistoryItem{{Role: "user", Content: "前文"}}, Files: []interfaces.InputFile{{FileID: "f", SHA256: "s"}}}))
 	got := runs.request
 	assert.Equal(t, pb.RunMode_RUN_MODE_PLAN, got.GetMode())
 	assert.Equal(t, []string{"b"}, got.GetRequiredAgentIds())
 	assert.Equal(t, "w", got.GetOptions().GetWorkspaceId())
 	assert.True(t, got.GetOptions().GetMemoryWrite())
+	assert.Equal(t, []string{"kb"}, got.GetOptions().GetKnowledge().GetBaseIds())
 	assert.Equal(t, "c", got.GetMemoryScope().GetConversationId())
 	assert.Equal(t, "前文", got.GetHistory()[0].GetContent())
 	assert.Equal(t, "f", got.GetInputFiles()[0].GetFileId())

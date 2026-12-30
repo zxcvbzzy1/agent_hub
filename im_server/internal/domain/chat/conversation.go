@@ -14,11 +14,35 @@ import (
 // DefaultTitle 是没有填写标题时使用的名称。
 const DefaultTitle = "新对话"
 
-const maxTitle = 200
+const (
+	maxTitle          = 200
+	maxKnowledgeBases = 100
+)
 
 // Conversation 是一个用户的会话。没有指定主智能体时使用默认主智能体；
 // 没有指定成员时，主智能体可以请用户能看到的全部智能体。
 type Conversation struct{ data interfaces.ConversationRecord }
+
+// KnowledgeScope 是智能体可以查的知识库。Mode 是 all、selected 或 off，BaseIDs 只在 selected 时使用。
+type KnowledgeScope struct {
+	Mode    string   `json:"mode"`
+	BaseIDs []string `json:"base_ids"`
+}
+
+// clean 检查范围。编号不属于用户，或者知识库已经删除时，由 agent_flow 忽略。
+func (k KnowledgeScope) clean() (interfaces.KnowledgeScope, error) {
+	switch k.Mode {
+	case interfaces.KnowledgeAll, interfaces.KnowledgeOff:
+		return interfaces.KnowledgeScope{Mode: k.Mode, BaseIDs: []string{}}, nil
+	case interfaces.KnowledgeSelected:
+		if len(k.BaseIDs) == 0 || len(k.BaseIDs) > maxKnowledgeBases {
+			return interfaces.KnowledgeScope{}, fault.Invalid("请选择 1～100 个知识库")
+		}
+		return interfaces.KnowledgeScope{Mode: k.Mode, BaseIDs: slices.Clone(k.BaseIDs)}, nil
+	default:
+		return interfaces.KnowledgeScope{}, fault.Invalid("knowledge.mode 必须是 all、selected 或 off")
+	}
+}
 
 // ConversationDraft 是新建会话的内容。CopyFrom 不为空时，没有填写的设置和收藏从那个会话复制。
 // ID 为空时自动生成；OriginID 是通过对话创建时的来源会话。
@@ -31,6 +55,7 @@ type ConversationDraft struct {
 	Mode           string
 	WorkspacePath  string
 	MemoryWrite    *bool
+	Knowledge      *KnowledgeScope
 	AvatarURL      string
 	CopyFrom       string
 }
@@ -43,6 +68,7 @@ type ConversationChanges struct {
 	Mode           *string
 	WorkspacePath  *string
 	MemoryWrite    *bool
+	Knowledge      *KnowledgeScope
 	AvatarURL      *string
 	Pinned         *bool
 	Archived       *bool
@@ -65,6 +91,9 @@ func newConversation(id, ownerID string, draft ConversationDraft, source *Conver
 	if draft.MemoryWrite != nil {
 		c.data.MemoryWrite = *draft.MemoryWrite
 	}
+	if err := c.setKnowledge(draft.Knowledge); err != nil {
+		return nil, err
+	}
 	if c.data.MemberAgentIDs == nil {
 		c.data.MemberAgentIDs = []string{}
 	}
@@ -85,6 +114,7 @@ func (c *Conversation) inherit(source *Conversation) {
 		c.data.Mode = source.data.Mode
 	}
 	c.data.MemoryWrite = source.data.MemoryWrite
+	c.data.Knowledge = source.data.Knowledge
 	c.useDirectory(source.data.Workspace.Path, source.data.Workspace.CustomID)
 }
 
@@ -117,6 +147,25 @@ func (c *Conversation) Mode() string { return c.data.Mode }
 // MemoryWrite 表示是否把内容写入长期记忆。
 func (c *Conversation) MemoryWrite() bool { return c.data.MemoryWrite }
 
+// Knowledge 返回可以查的知识库。没有设置过的会话可以查全部。
+func (c *Conversation) Knowledge() (string, []string) {
+	if c.data.Knowledge.Mode == "" {
+		return interfaces.KnowledgeAll, []string{}
+	}
+	return c.data.Knowledge.Mode, slices.Clone(c.data.Knowledge.BaseIDs)
+}
+
+func (c *Conversation) setKnowledge(scope *KnowledgeScope) error {
+	if scope == nil {
+		return nil
+	}
+	cleaned, err := scope.clean()
+	if err == nil {
+		c.data.Knowledge = cleaned
+	}
+	return err
+}
+
 // WorkspacePath 返回用户指定的已有目录。
 func (c *Conversation) WorkspacePath() string { return c.data.Workspace.Path }
 
@@ -139,6 +188,9 @@ func (c *Conversation) change(changes ConversationChanges, now clock.Seconds) er
 			return err
 		}
 		c.data.Title = title
+	}
+	if err := c.setKnowledge(changes.Knowledge); err != nil {
+		return err
 	}
 	set(&c.data.Mode, changes.Mode)
 	set(&c.data.LeadAgentID, changes.LeadAgentID)

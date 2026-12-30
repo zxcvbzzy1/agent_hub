@@ -30,6 +30,8 @@ const (
 
 // longMethods 需要调用模型、停止进程或返回大量内容。
 var longMethods = map[string]bool{
+	pb.KnowledgeService_DeleteKnowledgeBase_FullMethodName:  true,
+	pb.KnowledgeService_SearchKnowledge_FullMethodName:      true,
 	pb.MemoryService_TestRecall_FullMethodName:              true,
 	pb.MemoryService_DeleteMemory_FullMethodName:            true,
 	pb.MemoryService_DeleteMemoryBatch_FullMethodName:       true,
@@ -59,6 +61,10 @@ const retryPolicy = `{"methodConfig":[{"name":[
 {"service":"agentflow.v1.CatalogService","method":"ResetContextLayout"},
 {"service":"agentflow.v1.CatalogService","method":"ListTools"},
 {"service":"agentflow.v1.CatalogService","method":"GetToolConfig"},
+{"service":"agentflow.v1.KnowledgeService","method":"ListKnowledgeBases"},
+{"service":"agentflow.v1.KnowledgeService","method":"ListKnowledgeDocuments"},
+{"service":"agentflow.v1.KnowledgeService","method":"ListKnowledgeChunks"},
+{"service":"agentflow.v1.KnowledgeService","method":"SearchKnowledge"},
 {"service":"agentflow.v1.MetricsService","method":"GetModelPerformance"},
 {"service":"agentflow.v1.SkillService","method":"ListSkills"},
 {"service":"agentflow.v1.SkillService","method":"GetSkill"},
@@ -80,6 +86,7 @@ type Client struct {
 	conn       *grpc.ClientConn
 	runs       pb.RunServiceClient
 	catalog    pb.CatalogServiceClient
+	knowledge  pb.KnowledgeServiceClient
 	memories   pb.MemoryServiceClient
 	metrics    pb.MetricsServiceClient
 	skills     pb.SkillServiceClient
@@ -107,7 +114,7 @@ func Dial(options Options) (*Client, error) {
 	}
 	return &Client{
 		conn: conn, runs: pb.NewRunServiceClient(conn), catalog: pb.NewCatalogServiceClient(conn),
-		memories: pb.NewMemoryServiceClient(conn), metrics: pb.NewMetricsServiceClient(conn),
+		knowledge: pb.NewKnowledgeServiceClient(conn), memories: pb.NewMemoryServiceClient(conn), metrics: pb.NewMetricsServiceClient(conn),
 		skills: pb.NewSkillServiceClient(conn), workspaces: pb.NewWorkspaceServiceClient(conn),
 		training: pb.NewTrainingServiceClient(conn), health: healthpb.NewHealthClient(conn),
 	}, nil
