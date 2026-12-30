@@ -63,7 +63,7 @@ onUnmounted(() => {
 
 <style scoped>
 .markdown-original { white-space: pre-wrap; overflow-wrap: anywhere; }
-.markdown-retry { border: 0; padding: 4px 0; background: transparent; color: #3578ff; cursor: pointer; }
+.markdown-retry { border: 0; padding: 4px 0; background: transparent; color: var(--accent); cursor: pointer; }
 .markdown-content :deep(> div > :first-child) { margin-top: 0; }
 .markdown-content :deep(> div > :last-child) { margin-bottom: 0; }
 </style>

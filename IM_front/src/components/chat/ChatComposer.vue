@@ -83,15 +83,14 @@ defineExpose({ focus })
 </template>
 
 <style scoped>
-.composer-dock { position: absolute; right: 16px; bottom: 16px; left: 16px; z-index: 11; display: grid; gap: 8px; max-width: max(55vw, 640px); margin: auto; }
+/* 左右边距和 ChatTimeline 的内容列一致。 */
+.composer-dock { position: absolute; right: 0; bottom: 0; left: 0; z-index: 11; display: grid; gap: 8px; padding: 0 var(--chat-gutter) 16px; background: var(--bg); }
 .composer-dock > .composer-plan { padding: 0 12px; }
-.composer { position: static; width: 100%; margin: 0; }
 .expanded-composer-input { display: flex; flex: 1 1 auto; flex-direction: column; gap: 12px; min-height: 0; }
 .composer-actions { flex-direction: row; align-items: center; }
 .composer-expand-foot { gap: 12px; }
 .composer-tools { display: flex; align-items: center; gap: 8px; min-width: 0; }
 @media (max-width: 760px) {
-  .composer-dock { max-width: none; }
   .composer-tools { flex-wrap: wrap; }
 }
 </style>

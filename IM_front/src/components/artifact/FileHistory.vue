@@ -40,7 +40,7 @@ const open = defineModel('open', { type: Boolean })
   justify-content: space-between;
   gap: 12px;
   padding: 8px 10px;
-  border: 1px solid var(--ant-color-border, #eef0f3);
+  border: 1px solid var(--line);
   border-radius: 8px;
 }
 .artifact-history-main {
@@ -50,7 +50,7 @@ const open = defineModel('open', { type: Boolean })
   min-width: 0;
 }
 .artifact-history-note {
-  color: #6b7280;
+  color: var(--muted);
   font-size: 12px;
   white-space: nowrap;
   overflow: hidden;
@@ -62,7 +62,7 @@ const open = defineModel('open', { type: Boolean })
   align-items: center;
   gap: 12px;
   font-size: 12px;
-  color: #9ca3af;
+  color: var(--muted);
   white-space: nowrap;
 }
 </style>

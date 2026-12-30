@@ -51,18 +51,18 @@ function step(card) {
 <style scoped>
 .agent-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px; }
 .agent-cards.compact { display: flex; overflow-x: auto; padding: 2px; }
-.agent-card { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 10px 12px; border: 1px solid var(--border-color, #e3e7ee); border-radius: 12px; background: var(--surface, rgba(255, 255, 255, 0.92)); color: inherit; font: inherit; text-align: left; cursor: pointer; transition: border-color 0.18s ease, box-shadow 0.18s ease; }
+.agent-card { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); color: inherit; font: inherit; text-align: left; cursor: pointer; transition: border-color 0.18s ease, box-shadow 0.18s ease; }
 .agent-cards.compact .agent-card { flex: 1 0 210px; max-width: 320px; padding: 8px 10px; }
-.agent-card:hover, .agent-card.active { border-color: rgba(53, 120, 255, 0.5); box-shadow: 0 6px 18px rgba(53, 120, 255, 0.1); }
-.agent-card:focus-visible { outline: 2px solid var(--accent, #3578ff); outline-offset: 2px; }
-.agent-card.waiting { border-color: #f5a524; }
+.agent-card:hover, .agent-card.active { border-color: var(--accent); }
+.agent-card:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.agent-card.waiting { border-color: var(--warning); }
 .agent-card-main { display: grid; flex: 1; min-width: 0; gap: 2px; }
 .agent-card-name { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .agent-card-name strong { overflow: hidden; font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
-.agent-card-name :deep(.anticon) { color: #f5a524; }
-.agent-card-name small, .agent-card-step { color: var(--muted, #707782); font-size: 12px; }
+.agent-card-name :deep(.anticon) { color: var(--warning); }
+.agent-card-name small, .agent-card-step { color: var(--muted); font-size: 12px; }
 .agent-card-step { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .agent-card-side { display: grid; justify-items: end; gap: 4px; }
 .agent-card-side :deep(.ant-tag) { margin: 0; }
-.agent-card-pending { color: #b45309; font-size: 11px; white-space: nowrap; }
+.agent-card-pending { color: var(--warning); font-size: 11px; white-space: nowrap; }
 </style>

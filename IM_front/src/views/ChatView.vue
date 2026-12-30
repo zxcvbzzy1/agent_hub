@@ -99,7 +99,7 @@ onUnmounted(() => {
       <ChatHeader ref="header" :hidden="collapsed" @settings="settingsOpen = true" />
       <div class="chat-body">
         <ChatTimeline ref="timeline" :items="items" :scope-key="chat.scopeKey" :has-more="chat.hasMore" :loading-older="chat.loadingOlder"
-          :load-older="chat.loadOlder" :top-padding="collapsed ? 32 : Math.max(136, headerHeight + 48)" :bottom-padding="Math.max(246, dockHeight + 32)">
+          :load-older="chat.loadOlder" :top-padding="collapsed ? 32 : headerHeight + 40" :bottom-padding="dockHeight + 24">
           <template #empty><a-empty :description="chat.conversation ? '暂无消息' : '发送第一条消息，开始新的对话'" /></template>
           <template #default="{ entry }">
             <MessageRow v-if="entry.kind === 'message'" :message="entry.message" @reply="refer('reply', $event)" @quote="refer('quote', $event)"

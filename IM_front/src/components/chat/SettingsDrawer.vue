@@ -107,5 +107,5 @@ function ignore(promise) { promise.catch(() => {}) /* 请求层已经提示错�
 <style scoped>
 .lead-row { display: flex; gap: 8px; }
 .lead-row > :first-child { flex: 1; min-width: 0; }
-.drawer-hint { margin: -4px 0 8px; color: #8c8c8c; font-size: 12px; }
+.drawer-hint { margin: -4px 0 8px; color: var(--muted); font-size: 12px; }
 </style>

@@ -13,5 +13,5 @@ const { url, failed } = useAuthedUrl(() => props.src)
 </template>
 
 <style scoped>
-.image-failed { color: var(--muted, #707782); font-size: 12px; }
+.image-failed { color: var(--muted); font-size: 12px; }
 </style>

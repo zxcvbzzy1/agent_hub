@@ -49,9 +49,9 @@ const segments = computed(() => diffSegments(rows.value, props.expanded))
 .diff-gutter {
   width: 36px;
   text-align: right;
-  color: #9ca3af;
+  color: var(--muted);
   user-select: none;
-  background: rgba(0, 0, 0, 0.02);
+  background: var(--panel-soft);
 }
 .diff-before,
 .diff-after {
@@ -64,12 +64,12 @@ const segments = computed(() => diffSegments(rows.value, props.expanded))
   opacity: 0.7;
 }
 .diff-before.removed {
-  background: rgba(239, 68, 68, 0.12);
-  color: #b91c1c;
+  background: var(--danger-soft);
+  color: var(--danger);
 }
 .diff-after.added {
-  background: rgba(34, 197, 94, 0.14);
-  color: #15803d;
+  background: var(--success-soft);
+  color: var(--success);
 }
 .diff-collapsed-row {
   cursor: pointer;
@@ -78,16 +78,16 @@ const segments = computed(() => diffSegments(rows.value, props.expanded))
 .diff-collapsed-row td {
   text-align: center;
   padding: 4px 8px;
-  color: #6b7280;
-  background: rgba(0, 0, 0, 0.03);
-  border-top: 1px dashed var(--ant-color-border, #e5e7eb);
-  border-bottom: 1px dashed var(--ant-color-border, #e5e7eb);
+  color: var(--muted);
+  background: var(--panel-soft);
+  border-top: 1px dashed var(--line);
+  border-bottom: 1px dashed var(--line);
   font-size: 11px;
   letter-spacing: 0.02em;
   transition: background 0.15s;
 }
 .diff-collapsed-row:hover td {
-  background: rgba(37, 99, 235, 0.06);
-  color: #2563eb;
+  background: var(--hover);
+  color: var(--accent);
 }
 </style>

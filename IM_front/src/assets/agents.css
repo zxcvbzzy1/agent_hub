@@ -8,8 +8,8 @@
 }
 
 .tool-collapse {
-  background: rgba(255, 255, 255, 0.42);
-  border: 1px solid rgba(255, 255, 255, 0.62);
+  background: var(--panel);
+  border: 1px solid var(--line);
   border-radius: var(--radius-md);
 }
 
@@ -36,7 +36,7 @@
 }
 
 .tool-checkbox-group .ant-checkbox-wrapper:hover {
-  background: rgba(255, 255, 255, 0.48);
+  background: var(--hover);
 }
 
 .tool-checkbox-group .ant-checkbox + span {
@@ -52,7 +52,7 @@
 .tool-checkbox-group .tool-name {
   display: block;
   min-width: 0;
-  font-weight: 700;
+  font-weight: 600;
   overflow-wrap: anywhere;
 }
 
@@ -114,19 +114,19 @@
   margin: 0;
   padding: 8px 12px;
   white-space: pre-wrap;
-  background: rgba(255, 255, 255, 0.7);
+  background: var(--hover);
   border-radius: var(--radius-md);
 }
 
 .builder-msg.user p {
   color: #fff;
-  background: var(--brand, #18c6d4);
+  background: var(--accent);
 }
 
 .builder-draft {
   padding: 10px 12px;
-  background: rgba(24, 198, 212, 0.08);
-  border: 1px solid rgba(24, 198, 212, 0.2);
+  background: var(--panel-soft);
+  border: 1px solid var(--line);
   border-radius: var(--radius-md);
 }
 

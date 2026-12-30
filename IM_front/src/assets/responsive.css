@@ -8,11 +8,15 @@
 
 @media (max-width: 760px) {
   .app-topbar {
+    grid-template-columns: minmax(0, 1fr) auto;
     height: auto;
-    gap: 12px;
-    align-items: flex-start;
-    flex-direction: column;
-    padding: 14px;
+    gap: 8px;
+    padding: 8px 14px;
+  }
+
+  .topbar-nav {
+    grid-row: 2;
+    grid-column: 1 / -1;
   }
 
   .im-workspace {
@@ -30,10 +34,12 @@
     height: min(720px, calc(100vh - 16px));
     max-height: calc(100vh - 16px);
     border-right: 0;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.62);
+    border-bottom: 1px solid var(--line);
   }
 
   .chat-main {
+    --chat-gutter: 12px;
+
     min-height: 720px;
   }
 
@@ -47,11 +53,6 @@
   .chat-body {
     flex-direction: column;
     overflow: hidden;
-  }
-
-  .message-list {
-    padding-top: 150px;
-    padding-bottom: 190px;
   }
 
   .message-preview-modal .ant-modal {
@@ -69,7 +70,7 @@
   }
 
   .message-row,
-.message-row.mine {
+  .message-row.mine {
     grid-template-columns: 32px minmax(0, 1fr);
     justify-content: stretch;
   }
@@ -80,6 +81,7 @@
 
   .message-row.mine .message-bubble {
     grid-column: 2;
+    justify-self: stretch;
   }
 
   .trace-card {
@@ -87,16 +89,12 @@
   }
 
   .trace-summary {
-    grid-template-columns: 5px 30px minmax(0, 1fr) auto 28px 16px;
+    grid-template-columns: 30px minmax(0, 1fr) auto 28px 16px;
   }
 
   .trace-stats {
-    grid-column: 3 / 5;
+    grid-column: 2 / 4;
     justify-content: flex-start;
-  }
-
-  .trace-expanded {
-    margin-left: 0;
   }
 
   .auth-page {

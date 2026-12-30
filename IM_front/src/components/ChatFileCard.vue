@@ -47,8 +47,8 @@ function remove() {
 </template>
 
 <style scoped>
-.chat-file-card { display: flex; align-items: center; gap: 10px; padding: 12px; border: 1px solid var(--border-color, #ddd); border-radius: 8px; max-width: 560px; }
+.chat-file-card { display: flex; align-items: center; gap: 10px; padding: 12px; border: 1px solid var(--line); border-radius: 8px; max-width: 560px; }
 .file-info { min-width: 0; flex: 1; }
 .file-info strong { display: block; overflow-wrap: anywhere; }
-.file-info small { display: block; color: #888; margin-top: 4px; }
+.file-info small { display: block; color: var(--muted); margin-top: 4px; }
 </style>

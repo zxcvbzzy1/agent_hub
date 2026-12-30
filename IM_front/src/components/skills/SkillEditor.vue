@@ -27,7 +27,7 @@ const summary = computed(() => {
       </div>
       <a-space>
         <a-button v-if="!creating" :loading="busy" @click="$emit('copy')"><template #icon><CopyOutlined /></template>复制一份</a-button>
-        <a-button v-if="!readonly" type="primary" class="skills-save-button" :loading="busy" @click="$emit('save')"><template #icon><SaveOutlined /></template>保存</a-button>
+        <a-button v-if="!readonly" type="primary" :loading="busy" @click="$emit('save')"><template #icon><SaveOutlined /></template>保存</a-button>
         <a-popconfirm v-if="!creating && !readonly" title="确认删除这个技能？删除后不能恢复。" ok-text="删除" cancel-text="取消" ok-type="danger" @confirm="$emit('remove')">
           <a-button danger :disabled="busy"><template #icon><DeleteOutlined /></template>删除</a-button>
         </a-popconfirm>
@@ -75,14 +75,8 @@ const summary = computed(() => {
   flex-direction: column;
   min-height: 0;
   overflow: hidden;
-  padding: 22px 24px 24px;
-  background:
-    radial-gradient(circle at 80% 10%, rgba(139, 92, 246, 0.07), transparent 30%),
-    radial-gradient(circle at 10% 90%, rgba(53, 120, 255, 0.06), transparent 28%);
+  padding: 20px 24px 24px;
 }
-
-
-
 
 /* ── editor head ── */
 .skills-editor-head {
@@ -93,16 +87,9 @@ const summary = computed(() => {
   gap: 16px;
   margin-bottom: 16px;
   padding: 16px;
-  background:
-    linear-gradient(135deg, rgba(255, 255, 255, 0.80), rgba(246, 250, 255, 0.58)),
-    rgba(255, 255, 255, 0.42);
-  border: 1px solid rgba(255, 255, 255, 0.82);
-  border-radius: 16px;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.88),
-    0 14px 34px rgba(27, 39, 66, 0.08);
-  backdrop-filter: blur(18px) saturate(1.16);
-  -webkit-backdrop-filter: blur(18px) saturate(1.16);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
 }
 
 .skills-editor-title {
@@ -116,12 +103,11 @@ const summary = computed(() => {
   display: grid;
   flex: 0 0 auto;
   place-items: center;
-  width: 44px;
-  height: 44px;
-  color: #fff;
-  background: linear-gradient(135deg, var(--accent), var(--accent-2) 58%, var(--accent-5));
-  border-radius: 13px;
-  box-shadow: 0 14px 30px rgba(53, 120, 255, 0.22);
+  width: 40px;
+  height: 40px;
+  color: var(--accent);
+  background: var(--accent-soft);
+  border-radius: var(--radius-sm);
   font-size: 18px;
 }
 
@@ -136,21 +122,20 @@ const summary = computed(() => {
   margin-bottom: 2px;
   color: var(--accent);
   font-size: 11px;
-  font-weight: 850;
+  font-weight: 600;
 }
 
 .status-dot {
   width: 7px;
   height: 7px;
-  background: linear-gradient(135deg, var(--accent-3), var(--accent-2));
+  background: var(--accent);
   border-radius: 999px;
-  box-shadow: 0 0 0 3px rgba(88, 214, 141, 0.16);
 }
 
 .skills-editor-title h2 {
   margin: 0;
   font-size: 22px;
-  font-weight: 800;
+  font-weight: 600;
   color: var(--text);
   overflow: hidden;
   white-space: nowrap;
@@ -171,11 +156,10 @@ const summary = computed(() => {
   display: inline-flex;
   align-items: center;
   padding: 4px 9px;
-  background: rgba(53, 120, 255, 0.08);
-  border: 1px solid rgba(53, 120, 255, 0.14);
-  border-radius: 999px;
+  background: var(--accent-soft);
+  border-radius: 6px;
   font-size: 11.5px;
-  color: #175199;
+  color: var(--muted);
   white-space: nowrap;
   max-width: 220px;
   overflow: hidden;
@@ -203,16 +187,9 @@ const summary = computed(() => {
 .skills-form-panel {
   min-height: 100%;
   padding: 18px;
-  background:
-    linear-gradient(135deg, rgba(255, 255, 255, 0.82), rgba(250, 252, 255, 0.66)),
-    rgba(255, 255, 255, 0.48);
-  border: 1px solid rgba(255, 255, 255, 0.82);
-  border-radius: 18px;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.88),
-    0 18px 46px rgba(27, 39, 66, 0.09);
-  backdrop-filter: blur(20px) saturate(1.12);
-  -webkit-backdrop-filter: blur(20px) saturate(1.12);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
 }
 
 .form-panel-head {
@@ -222,7 +199,7 @@ const summary = computed(() => {
   gap: 14px;
   margin-bottom: 18px;
   padding-bottom: 14px;
-  border-bottom: 1px solid rgba(95, 111, 139, 0.12);
+  border-bottom: 1px solid var(--line);
 }
 
 .form-panel-title {
@@ -237,7 +214,7 @@ const summary = computed(() => {
   display: block;
   color: var(--text);
   font-size: 15px;
-  font-weight: 800;
+  font-weight: 600;
 }
 
 .form-panel-title div {
@@ -250,13 +227,12 @@ const summary = computed(() => {
 
 .form-panel-chip {
   flex: 0 0 auto;
-  padding: 5px 10px;
-  color: #087681;
-  background: rgba(234, 255, 244, 0.78);
-  border: 1px solid rgba(88, 214, 141, 0.20);
-  border-radius: 999px;
+  margin-left: auto;
+  padding: 2px 8px;
+  color: var(--muted);
+  background: var(--accent-soft);
+  border-radius: 6px;
   font-size: 12px;
-  font-weight: 780;
 }
 
 .form-grid {
@@ -276,13 +252,13 @@ const summary = computed(() => {
 
 .form-label {
   font-size: 12px;
-  font-weight: 800;
+  font-weight: 600;
   color: var(--muted);
   letter-spacing: 0;
 }
 
 .form-required {
-  color: #e02424;
+  color: var(--danger);
   margin-left: 2px;
 }
 
@@ -303,20 +279,6 @@ const summary = computed(() => {
   line-height: 1.7 !important;
   min-height: 360px;
   resize: vertical;
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.84), rgba(246, 250, 255, 0.66)),
-    rgba(14, 20, 38, 0.025);
-  border-color: rgba(53, 120, 255, 0.16);
-  border-radius: 12px;
-}
-
-.skills-content-editor:hover {
-  border-color: rgba(53, 120, 255, 0.38);
-}
-
-.skills-content-editor:focus {
-  border-color: rgba(53, 120, 255, 0.56);
-  box-shadow: 0 0 0 3px rgba(53, 120, 255, 0.10);
 }
 
 @media (max-width: 760px) {

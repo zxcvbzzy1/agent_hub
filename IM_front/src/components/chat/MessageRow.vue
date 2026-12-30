@@ -89,5 +89,5 @@ function download() { downloadArtifacts(artifacts.value.map(partArtifact)).catch
 
 <style scoped>
 .human-question-bubble { width: fit-content; max-width: 100%; }
-.message-actions .is-favorited { color: #faad14; }
+.message-actions .is-favorited { color: var(--warning); }
 </style>

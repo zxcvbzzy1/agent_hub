@@ -53,7 +53,7 @@ const reasonNames = { selected: '已入选', limit: '超过块数限制', token_
 const statusOptions = Object.entries(statusNames).map(([value, label]) => ({ value, label }))
 const formatDate = (value) => value ? new Date(value * 1000).toLocaleString('zh-CN', { hour12: false }) : '—'
 const score = (value) => Number(value || 0).toFixed(4)
-const statusColor = (value) => ({ active: 'green', expired: 'orange', deleted: 'red', unavailable: 'orange' }[value] || 'default')
+const statusColor = (value) => ({ active: 'success', expired: 'warning', deleted: 'error', unavailable: 'warning' }[value] || 'default')
 
 const filters = reactive({ q: '', status: 'active', conversation_id: undefined })
 const page = ref(1)
@@ -199,8 +199,8 @@ onMounted(() => { loadList(); loadConversations(); loadSettings() })
   <main class="memory-workspace">
     <header class="memory-heading">
       <div class="heading-icon"><DatabaseOutlined /></div>
-      <div><span class="eyebrow">MEMORY</span><h1>长期记忆</h1><p>管理积累的记忆，预览后台增量维护的 L1 文件。</p></div>
-      <a-tag class="account-tag" color="blue">当前账号 · 跨聊天共享</a-tag>
+      <div><h1>长期记忆</h1><p>管理积累的记忆，预览后台增量维护的 L1 文件。</p></div>
+      <a-tag class="account-tag">当前账号 · 跨聊天共享</a-tag>
     </header>
 
     <a-tabs v-model:activeKey="tab" class="memory-tabs">
@@ -222,7 +222,7 @@ onMounted(() => { loadList(); loadConversations(); loadSettings() })
               <div v-for="item in items" :key="item.block_id" class="memory-card" role="button" tabindex="0" @click="openDetail(item.block_id)" @keydown.enter.self="openDetail(item.block_id)" @keydown.space.self.prevent="openDetail(item.block_id)">
                 <div class="card-top"><span class="kind-label"><FileTextOutlined /> {{ kindNames[item.section_kind] || item.section_kind }}</span><a-tag :color="statusColor(item.status)">{{ statusNames[item.status] || item.status }}</a-tag></div>
                 <p class="card-summary">{{ item.summary }}</p>
-                <div class="card-tags"><a-tag>{{ item.memory_type === 'unclassified' ? '未分类' : item.memory_type }}</a-tag><a-tag v-for="tag in item.tags" :key="tag" color="blue">{{ tag }}</a-tag></div>
+                <div class="card-tags"><a-tag>{{ item.memory_type === 'unclassified' ? '未分类' : item.memory_type }}</a-tag><a-tag v-for="tag in item.tags" :key="tag">{{ tag }}</a-tag></div>
                 <div class="card-source">{{ item.conversation_name }}</div>
                 <div class="card-meta"><span>约 {{ item.token_count }} tokens</span><span>使用 {{ item.usage_count }} 次</span><span>v{{ item.version }}</span></div>
                 <div class="card-date">更新于 {{ formatDate(item.updated_at) }}<span>查看详情 →</span></div>
@@ -253,7 +253,7 @@ onMounted(() => { loadList(); loadConversations(); loadSettings() })
         <a-collapse ghost><a-collapse-panel key="bm25" header="BM25 诊断工具（不会直接注入智能体）">
         <div class="retrieval-layout">
           <section class="memory-panel config-panel">
-            <div class="panel-title"><SettingOutlined /><h2>检索配置</h2><a-tag v-if="saved" :color="dirty ? 'orange' : 'green'">{{ dirty ? '未保存草稿' : '已保存' }}</a-tag></div>
+            <div class="panel-title"><SettingOutlined /><h2>检索配置</h2><a-tag v-if="saved" :color="dirty ? 'warning' : 'success'">{{ dirty ? '未保存草稿' : '已保存' }}</a-tag></div>
             <p class="muted">仅用于记忆检索诊断，不改变 L1 文件及运行时静态注入。测试使用当前表单参数。</p>
             <a-spin :spinning="settingsLoading">
               <a-alert v-if="settingsError" type="error" show-icon message="配置加载失败"><template #action><a-button size="small" @click="loadSettings">重试</a-button></template></a-alert>
@@ -296,7 +296,7 @@ onMounted(() => { loadList(); loadConversations(); loadSettings() })
                 <a-collapse-panel key="diagnostics" header="候选筛选诊断">
                   <p class="muted">分数为 BM25 相关度，不代表概率。</p>
                   <a-alert v-if="result.diagnostics_truncated" type="info" message="诊断仅展示前 100 条候选；所有已选块均已展示在上方。" class="notice" />
-                  <div class="diagnostics-scroll"><table class="diagnostics-table"><thead><tr><th>排名</th><th>候选内容</th><th>BM25 分数</th><th>结果</th></tr></thead><tbody><tr v-for="row in result.diagnostics" :key="row.block_id"><td>{{ row.rank }}</td><td><button class="text-link" @click="openDetail(row.block_id)">{{ row.summary }}</button></td><td>{{ score(row.score) }}</td><td><a-tag :color="row.reason === 'selected' ? 'green' : 'default'">{{ reasonNames[row.reason] }}</a-tag></td></tr></tbody></table></div>
+                  <div class="diagnostics-scroll"><table class="diagnostics-table"><thead><tr><th>排名</th><th>候选内容</th><th>BM25 分数</th><th>结果</th></tr></thead><tbody><tr v-for="row in result.diagnostics" :key="row.block_id"><td>{{ row.rank }}</td><td><button class="text-link" @click="openDetail(row.block_id)">{{ row.summary }}</button></td><td>{{ score(row.score) }}</td><td><a-tag :color="row.reason === 'selected' ? 'success' : 'default'">{{ reasonNames[row.reason] }}</a-tag></td></tr></tbody></table></div>
                   <a-empty v-if="!result.diagnostics.length" description="没有匹配候选" />
                 </a-collapse-panel>
                 <a-collapse-panel key="context" header="诊断格式化原文（非实际 L1 文件）">
@@ -364,80 +364,79 @@ onMounted(() => { loadList(); loadConversations(); loadSettings() })
 <style scoped>
 .memory-workspace { width: min(1400px, 100%); margin: 0 auto; padding: 28px 32px 48px; color: var(--text); }
 .memory-heading { display: flex; align-items: center; gap: 16px; margin-bottom: 16px; }
-.heading-icon { display: grid; place-items: center; width: 52px; height: 52px; border-radius: 16px; color: var(--accent, #3578ff); background: #eaf1ff; font-size: 26px; flex-shrink: 0; }
-.eyebrow { font-size: 10px; letter-spacing: 2px; font-weight: 750; color: var(--muted); }
-h1 { font-size: 26px; margin: 2px 0 5px; letter-spacing: -.5px; }
+.heading-icon { display: grid; place-items: center; width: 44px; height: 44px; border-radius: var(--radius-md); color: var(--accent); background: var(--accent-soft); font-size: 20px; flex-shrink: 0; }
+h1 { font-size: 22px; font-weight: 600; margin: 0 0 4px; }
 .memory-heading p { margin: 0; color: var(--muted); font-size: 13px; }
 .account-tag { margin-left: auto; }
-.memory-panel { background: rgba(255,255,255,.9); border: 1px solid rgba(112,135,169,.17); border-radius: 18px; padding: 24px; box-shadow: 0 6px 24px rgba(27,39,66,.035); min-width: 0; }
+.memory-panel { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius-md); padding: 24px; min-width: 0; }
 .memory-tabs :deep(.ant-tabs-nav) { margin-bottom: 20px; }
 .filter-grid { display: grid; grid-template-columns: minmax(200px, 1.6fr) repeat(2, minmax(120px, 1fr)) auto; gap: 12px; align-items: end; }
-label { display: grid; gap: 7px; font-size: 12px; font-weight: 650; color: var(--muted); }
+label { display: grid; gap: 7px; font-size: 12px; font-weight: 600; color: var(--muted); }
 .filter-grid :deep(.ant-select) { width: 100%; }
 .list-heading { display: flex; justify-content: space-between; align-items: center; margin: 22px 0 12px; font-size: 13px; color: var(--muted); }
 .list-heading strong { color: var(--text); }
 .memory-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; min-height: 100px; }
-.memory-card { text-align: left; width: 100%; min-width: 0; cursor: pointer; color: inherit; font: inherit; padding: 18px; border: 1px solid #e4eaf3; border-radius: 12px; background: #fff; transition: border-color .15s, box-shadow .15s; }
-.memory-card:hover, .memory-card:focus-visible { border-color: var(--accent, #3578ff); box-shadow: 0 5px 18px #3578ff12; outline: none; }
+.memory-card { text-align: left; width: 100%; min-width: 0; cursor: pointer; color: inherit; font: inherit; padding: 18px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); transition: border-color .15s, box-shadow .15s; }
+.memory-card:hover, .memory-card:focus-visible { border-color: var(--accent); outline: none; }
 .card-top, .card-date { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .kind-label { color: var(--muted); font-size: 12px; }
 .card-summary { font-size: 14px; line-height: 1.7; min-height: 48px; margin: 14px 0 12px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
 .card-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 12px; }
 .card-source { font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.card-meta { display: flex; flex-wrap: wrap; gap: 16px; font-size: 12px; color: #637087; margin: 12px 0; }
-.card-date { border-top: 1px solid #f0f3f8; padding-top: 12px; color: var(--muted); font-size: 11px; }
-.card-date span { color: var(--accent, #3578ff); white-space: nowrap; }
+.card-meta { display: flex; flex-wrap: wrap; gap: 16px; font-size: 12px; color: var(--muted); margin: 12px 0; }
+.card-date { border-top: 1px solid var(--line); padding-top: 12px; color: var(--muted); font-size: 11px; }
+.card-date span { color: var(--accent); white-space: nowrap; }
 .memory-pagination { display: flex; justify-content: flex-end; flex-wrap: wrap; margin-top: 22px; }
 .empty-state { padding: 42px 0; }
 .retrieval-layout { display: grid; grid-template-columns: 320px minmax(0,1fr); gap: 22px; align-items: start; }
 .test-column { display: grid; gap: 20px; min-width: 0; }
-.panel-title { display: flex; align-items: center; gap: 9px; color: var(--accent, #3578ff); }
+.panel-title { display: flex; align-items: center; gap: 9px; color: var(--accent); }
 .panel-title h2 { color: var(--text); font-size: 17px; margin: 0; flex: 1; }
 .panel-title :deep(.ant-tag) { margin: 0; }
 .muted { color: var(--muted); font-size: 12px; line-height: 1.7; }
 .config-fields { padding: 0; margin: 20px 0; border: 0; display: grid; gap: 18px; min-width: 0; }
 .config-fields :deep(.ant-input-number) { width: 100%; }
 .config-fields small { font-size: 11px; line-height: 1.6; font-weight: 400; }
-.bm25-heading { padding-top: 16px; border-top: 1px solid #e9edf4; color: var(--text); font-weight: 650; font-size: 12px; }
+.bm25-heading { padding-top: 16px; border-top: 1px solid var(--line); color: var(--text); font-weight: 600; font-size: 12px; }
 .config-actions, .test-actions { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 18px; }
-.saved-summary { margin-top: 16px; border-top: 1px solid #edf1f6; padding-top: 14px; color: var(--muted); font-size: 11px; line-height: 1.8; }
+.saved-summary { margin-top: 16px; border-top: 1px solid var(--line); padding-top: 14px; color: var(--muted); font-size: 11px; line-height: 1.8; }
 .query-label { margin: 18px 0 8px; }
 .notice { margin: 14px 0; }
 .test-placeholder { color: var(--muted); text-align: center; padding: 55px 20px; font-size: 13px; }
 .test-placeholder :deep(.anticon) { font-size: 30px; opacity: .45; }
 .tested-query { font-size: 13px; color: var(--muted); overflow-wrap: anywhere; white-space: pre-wrap; }
-.result-stats { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 10px; background: #f5f8fd; padding: 16px; border-radius: 12px; margin: 18px 0 10px; }
+.result-stats { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 10px; background: var(--panel-soft); padding: 16px; border-radius: 12px; margin: 18px 0 10px; }
 .result-stats div { display: grid; gap: 4px; }
-.result-stats strong { font-size: 23px; font-variant-numeric: tabular-nums; font-weight: 650; }
+.result-stats strong { font-size: 23px; font-variant-numeric: tabular-nums; font-weight: 600; }
 .result-stats span { color: var(--muted); font-size: 11px; }
 .result-config { margin-bottom: 20px; }
-.recall-hit { padding: 18px 0; border-top: 1px solid #e8edf4; }
+.recall-hit { padding: 18px 0; border-top: 1px solid var(--line); }
 .hit-title { display: flex; align-items: center; gap: 12px; font-size: 12px; margin-bottom: 14px; }
 .hit-title strong { flex: 1; }
-.hit-title > span { color: var(--accent, #3578ff); white-space: nowrap; }
+.hit-title > span { color: var(--accent); white-space: nowrap; }
 .source-reference { overflow-wrap: anywhere; margin-bottom: 0; }
 .diagnostics-scroll { overflow-x: auto; }
 .diagnostics-table { width: 100%; border-collapse: collapse; font-size: 12px; min-width: 430px; }
 .diagnostics-table th { text-align: left; color: var(--muted); font-weight: 500; white-space: nowrap; }
-.diagnostics-table td, .diagnostics-table th { padding: 10px 8px; border-bottom: 1px solid #edf1f6; }
+.diagnostics-table td, .diagnostics-table th { padding: 10px 8px; border-bottom: 1px solid var(--line); }
 .diagnostics-table .text-link { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; min-width: 100px; }
-.text-link { background: none; border: 0; padding: 0; color: var(--accent, #3578ff); font: inherit; cursor: pointer; text-align: left; overflow-wrap: anywhere; }
+.text-link { background: none; border: 0; padding: 0; color: var(--accent); font: inherit; cursor: pointer; text-align: left; overflow-wrap: anywhere; }
 .text-link:hover { text-decoration: underline; }
-.raw-text { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; line-height: 1.8; background: #f5f7fb; border-radius: 8px; padding: 16px; }
+.raw-text { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; line-height: 1.8; background: var(--panel-soft); border-radius: 8px; padding: 16px; }
 .detail-content { margin: 20px 0 28px; overflow-wrap: anywhere; }
 .detail-delete-button { margin-inline: 16px; }
 .detail-section { margin-top: 26px; }
-.evidence-item { padding: 14px 0; border-bottom: 1px solid #edf1f6; font-size: 12px; overflow-wrap: anywhere; }
+.evidence-item { padding: 14px 0; border-bottom: 1px solid var(--line); font-size: 12px; overflow-wrap: anywhere; }
 .detail-section h3 { font-size: 15px; }
 .break-anywhere { overflow-wrap: anywhere; }
 .related-item { display: flex; align-items: start; gap: 10px; margin: 12px 0; font-size: 12px; }
 .related-item > span { white-space: nowrap; }
 .related-item .text-link { flex: 1; }
-.source-lines { margin-top: 16px; font-size: 12px; background: #f7f9fc; padding: 12px 0; border: 1px solid #edf1f6; border-radius: 8px; }
+.source-lines { margin-top: 16px; font-size: 12px; background: var(--panel-soft); padding: 12px 0; border: 1px solid var(--line); border-radius: 8px; }
 .source-line { display: grid; grid-template-columns: 42px minmax(0,1fr); line-height: 1.8; }
-.source-line > span { color: #8390a5; padding: 0 10px; text-align: right; user-select: none; }
+.source-line > span { color: var(--muted); padding: 0 10px; text-align: right; user-select: none; }
 .source-line code { white-space: pre-wrap; overflow-wrap: anywhere; padding-right: 12px; }
-.source-line--selected { background: #e7f0ff; }
+.source-line--selected { background: var(--accent-soft); }
 @media (max-width: 1050px) { .filter-grid { grid-template-columns: repeat(3,minmax(0,1fr)); } .search-field { grid-column: span 2; } .retrieval-layout { grid-template-columns: 280px minmax(0,1fr); gap: 14px; } .memory-workspace { padding: 24px 20px; } .memory-panel { padding: 20px; } }
-@media (max-width: 720px) { .memory-workspace { padding: 18px 12px 32px; } .memory-heading { gap: 12px; align-items: start; } .heading-icon { width: 42px; height: 42px; font-size: 22px; } h1 { font-size: 22px; } .account-tag { display: none; } .memory-heading p { font-size: 12px; } .memory-panel { padding: 16px; border-radius: 14px; } .filter-grid { grid-template-columns: repeat(2,minmax(0,1fr)); } .memory-grid, .retrieval-layout { grid-template-columns: minmax(0,1fr); } .config-fields { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 14px; } .bm25-heading { grid-column: 1 / -1; } .result-stats { padding: 12px; } .result-stats strong { font-size: 20px; } .memory-pagination { justify-content: center; } .card-date { font-size: 10px; } .test-actions > span { max-width: 55%; } }
+@media (max-width: 720px) { .memory-workspace { padding: 18px 12px 32px; } .memory-heading { gap: 12px; align-items: start; } .heading-icon { width: 40px; height: 40px; } .account-tag { display: none; } .memory-heading p { font-size: 12px; } .memory-panel { padding: 16px; border-radius: 14px; } .filter-grid { grid-template-columns: repeat(2,minmax(0,1fr)); } .memory-grid, .retrieval-layout { grid-template-columns: minmax(0,1fr); } .config-fields { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 14px; } .bm25-heading { grid-column: 1 / -1; } .result-stats { padding: 12px; } .result-stats strong { font-size: 20px; } .memory-pagination { justify-content: center; } .card-date { font-size: 10px; } .test-actions > span { max-width: 55%; } }
 </style>

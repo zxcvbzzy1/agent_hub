@@ -28,5 +28,5 @@ const name = item => agents.name(item.agent_id, item.agent_name)
 
 <style scoped>
 .flow-switch { margin-bottom: 12px; }
-.flow-parent { color: var(--muted, #707782); font-size: 12px; }
+.flow-parent { color: var(--muted); font-size: 12px; }
 </style>

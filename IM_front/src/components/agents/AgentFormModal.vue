@@ -76,5 +76,5 @@ async function save() { if (await submit(props.agent?.agent_id)) open.value = fa
 </template>
 
 <style scoped>
-.form-hint { display: block; margin-top: 4px; color: #8a919c; font-size: 12px; }
+.form-hint { display: block; margin-top: 4px; color: var(--muted); font-size: 12px; }
 </style>
