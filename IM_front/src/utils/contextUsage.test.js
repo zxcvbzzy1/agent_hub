@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { mergeContextUsage, preferredContextAgent } from './contextUsage.js'
+import { chartSegments, groupModules, mergeContextUsage, preferredContextAgent } from './contextUsage.js'
 
 test('late usage cannot overwrite a newer snapshot or another agent', () => {
   const items = [{ agent_id: 'p', agent_type: 'planner', input_tokens: 200, updated_at: 3 },
@@ -35,4 +35,19 @@ test('Planner is default; explicit executor selection stays selected', () => {
   assert.equal(preferredContextAgent(items), 'p')
   assert.equal(preferredContextAgent(items, 'e'), 'e')
   assert.equal(preferredContextAgent([], 'e'), '')
+})
+
+test('parts with the same name become one module in sent order', () => {
+  const parts = [{ name: 'system_prompt', tokens: 5 }, { name: 'tool_output', tokens: 10 }, { name: 'images', tokens: 0 },
+    { name: 'tool_output', tokens: 20 }]
+  assert.deepEqual(groupModules(parts, ['c1', 'c2'], 'other').map(item => [item.label, item.tokens, item.color]),
+    [['系统指令', 5, 'c1'], ['工具反馈', 30, 'c2']])
+})
+
+test('modules beyond the palette are merged in the chart but stay listed', () => {
+  const parts = [['a', 1], ['b', 9], ['c', 2], ['d', 8]].map(([name, tokens]) => ({ name, tokens }))
+  const modules = groupModules(parts, ['c1', 'c2'], 'other')
+  assert.deepEqual(modules.map(item => item.color), ['other', 'c1', 'other', 'c2'])
+  assert.deepEqual(chartSegments(modules).map(item => [item.label, item.tokens]), [['b', 9], ['d', 8], ['其他', 3]])
+  assert.equal(chartSegments(modules.slice(1, 2)).length, 1)
 })

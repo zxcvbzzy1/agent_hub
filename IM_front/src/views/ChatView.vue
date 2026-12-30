@@ -4,6 +4,7 @@ import { MenuUnfoldOutlined } from '@ant-design/icons-vue'
 import { deploymentApi } from '@/api/im'
 import ChatTimeline from '@/components/ChatTimeline.vue'
 import AgentFormModal from '@/components/agents/AgentFormModal.vue'
+import ContextDrawer from '@/components/context/ContextDrawer.vue'
 import AgentFlowDrawer from '@/components/chat/AgentFlowDrawer.vue'
 import ApprovalModal from '@/components/chat/ApprovalModal.vue'
 import ChatComposer from '@/components/chat/ChatComposer.vue'
@@ -54,12 +55,14 @@ watch(() => chat.opened, () => timeline.value?.scrollToBottom())
 const settingsOpen = ref(false)
 const flowTarget = ref(null)
 const editTarget = ref(null)
+const context = reactive({ open: false, agentId: '' })
 const preview = reactive({ message: null, title: '' })
 const agentForm = reactive({ open: false, agent: null })
-watch(scopeKey, () => { flowTarget.value = editTarget.value = preview.message = null })
+watch(scopeKey, () => { flowTarget.value = editTarget.value = preview.message = null; context.open = false })
 
 function openAgentForm(agent = null) { Object.assign(agentForm, { open: true, agent }) }
 function openFlow(run, card) { flowTarget.value = { runId: run.run_id, agentId: card.agent_id } }
+function inspectContext(agentId) { Object.assign(context, { open: true, agentId }) }
 function previewMessage(message) { Object.assign(preview, { message, title: message.sender_type === 'user' ? '你' : agents.name(message.sender_id) }) }
 function previewArtifact(message, artifact) {
   const part = message.content_parts.find(item => (item.metadata?.artifact || item) === artifact) || artifact
@@ -107,11 +110,12 @@ onUnmounted(() => {
             <RunPanel v-else :run="entry.run" @select-agent="openFlow" @cancel="header.confirmCancel($event)" />
           </template>
         </ChatTimeline>
-        <ChatComposer ref="dock" :composer="composer" :files="files" :settings="settings" :usage="usage" @select-agent="openFlow" @sent="timeline?.scrollToBottom()" />
+        <ChatComposer ref="dock" :composer="composer" :files="files" :settings="settings" :usage="usage" @select-agent="openFlow" @sent="timeline?.scrollToBottom()" @inspect-context="inspectContext" />
       </div>
     </section>
 
     <SettingsDrawer v-model:open="settingsOpen" :settings="settings" @edit-agent="openAgentForm" />
+    <ContextDrawer v-model:open="context.open" v-model:agent-id="context.agentId" :usage="usage.items.value" @edit-agent="openAgentForm" />
     <AgentFlowDrawer v-model:target="flowTarget" />
     <AgentFormModal v-model:open="agentForm.open" :agent="agentForm.agent" />
     <MessagePreview v-model:message="preview.message" :title="preview.title" @selection-edit="refer('selection', $event)" @file-deleted="chat.markFileDeleted" />
