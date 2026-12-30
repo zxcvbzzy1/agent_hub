@@ -83,14 +83,19 @@ curl http://127.0.0.1:8010/health
 
 ```text
 im_server/
-├── cmd/im-server/         # 读配置、启动、优雅退出
+├── cmd/im-server/         # 读配置、创建并连接全部对象、启动、优雅退出
 └── internal/
-    ├── domain/            # 实体和业务规则，只用标准库
-    ├── usecase/           # 业务流程，声明自己需要的接口
-    ├── transport/         # httpapi：HTTP 和 SSE；worker：后台任务
-    ├── infra/             # 接口的实现：agentflow、mongostore、redisstore、localfs、security
-    ├── config/            # YAML 配置
-    └── bootstrap/         # 唯一的装配位置
+    ├── api/               # HTTP 和 SSE 接口
+    ├── worker/            # 后台任务
+    ├── flow/              # 跨业务的流程
+    ├── domain/            # 业务：identity、chat、task、asset、agent、notification，以及流程上下文 ctx
+    ├── plugins/           # 可扩展的能力
+    ├── kernel/            # 插件的登记和查找
+    ├── infra/
+    │   ├── interfaces/    # 统一的基础设施接口，domain 只调用这里
+    │   └── …              # 接口的实现：agentflow、mongo、redis、storage、security
+    ├── shared/            # 错误、事件、时间等公共类型
+    └── config/            # YAML 配置
 ```
 
 详见 [im_server/README.md](im_server/README.md)。

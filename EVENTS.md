@@ -11,9 +11,9 @@
 
 名称定义在这些地方，新增事件时要一起修改：
 
-- 会话的业务事件：`im_server/internal/domain/event`
+- 会话的业务事件：`im_server/internal/shared/event`
 - 运行事件：`agent_flow/application`，在产生事件的位置直接写名称
-- 哪些运行事件进入会话流：`im_server/internal/usecase/projection` 的 `visible`
+- 哪些运行事件进入会话流：`im_server/internal/domain/task/card.go` 的 `visible`
 - 前端接收哪些事件：`IM_front/src/utils/runtimeEvents.js`。没有登记的事件，浏览器收不到
 
 ## 传输

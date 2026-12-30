@@ -16,27 +16,57 @@ curl http://127.0.0.1:8010/health
 
 ## 代码组织
 
-依赖只能指向内层，由 `golangci-lint` 的 `depguard` 检查：
+```text
+cmd → api、worker → flow → domain → infra/interfaces ← infra 的各个实现
+```
 
-| 层 | 目录 | 职责 | 可以导入 |
-| --- | --- | --- | --- |
-| 领域 | `internal/domain/*` | 实体、业务规则、领域错误、跨层共用的请求和结果类型 | 标准库 |
-| 用例 | `internal/usecase/*` | 业务流程，在 `ports.go` 声明自己需要的接口 | 领域 |
-| 入口 | `internal/transport/httpapi`、`worker` | HTTP、SSE、鉴权、错误转换和后台任务 | 领域、gin |
-| 基础设施 | `internal/infra/*` | 实现用例声明的接口 | 领域、第三方客户端 |
-| 装配 | `internal/bootstrap`、`cmd` | 创建对象并通过构造函数注入 | 所有层 |
+| 目录 | 职责 | 可以导入 |
+| --- | --- | --- |
+| `cmd/im-server` | 创建全部对象，通过构造函数传入；启动和退出 | 全部 |
+| `internal/api` | HTTP、SSE、鉴权、错误转换 | `flow`、`domain`、gin |
+| `internal/worker` | 跟踪运行中的任务，定时重试 | `infra/interfaces` |
+| `internal/flow` | 跨业务的流程，决定步骤的顺序和失败后的退回 | `domain`、`kernel` |
+| `internal/domain/<业务>` | 模型、业务规则和业务服务 | `domain`、`infra/interfaces`、`kernel` |
+| `internal/domain` | 流程上下文 `Ctx` | 只有公共类型 |
+| `internal/plugins` | 可扩展的能力 | `domain`、`infra/interfaces`、`kernel` |
+| `internal/kernel` | 插件的登记和查找 | `domain` 的 `Ctx` |
+| `internal/infra/interfaces` | 统一的基础设施接口和存取的数据格式 | 只有公共类型 |
+| `internal/infra/<实现>` | `mongo`、`redis`、`agentflow`、`storage`、`security` | `infra/interfaces`、第三方客户端 |
 
-接口由使用方声明，实现方不导入接口所在的包。用例之间不互相导入。
+`internal/shared` 是公共类型（错误、事件、时间、编号），各层都可以用。`internal/infra/fake` 是内存实现，只给测试使用。以上规则由 `golangci-lint` 的 `depguard` 检查。
 
-| 用例 | 内容 |
+### 业务
+
+| 目录 | 内容 |
 | --- | --- |
-| `task`、`projection`、`runcontrol` | 启动任务、跟踪运行并保存回复、取消和读取运行 |
-| `conversation`、`message`、`question` | 会话、消息、智能体的提问和回答 |
-| `file`、`artifact`、`workspace` | 附件、上传的产物、工作目录 |
-| `favorite`、`memory`、`auth` | 收藏、记忆页面的会话名称、登录 |
-| `notify`、`cleanup` | 事件的保存、推送和补发；级联删除和重试 |
+| `identity` | 注册、登录和令牌 |
+| `chat` | 会话、消息、收藏 |
+| `task` | 启动、取消和跟踪任务，智能体卡片 |
+| `asset` | 附件、上传的产物和打包下载 |
+| `agent` | 智能体、技能、部署、工作目录和记忆，数据都在 `agent_flow` |
+| `notification` | 事件的保存、推送和补发 |
 
-智能体、技能和部署没有聊天侧的业务规则，HTTP 入口声明接口后，由 `infra/agentflow` 直接实现。
+业务之间不互相导入。只涉及一个业务的请求，`api` 直接调用这个业务；涉及多个业务的请求走 `flow`。
+
+### 流程上下文
+
+`domain.Ctx` 是一个结构体，字段固定，按业务分组：`c.Chat`、`c.Task`、`c.Asset`、`c.Agent`。每组只由对应的业务写入，其他业务直接读取，例如 `task` 读 `c.Chat.Message.Text()`。写入方由 `internal/domain/owner_test.go` 检查，所以 `Ctx` 类型的变量统一命名为 `c`。
+
+增加跨业务的数据时，在 `ctx_data.go` 对应的分组里加字段。
+
+### 插件
+
+| 插件 | 能力 | 关闭以后 |
+| --- | --- | --- |
+| `content` | 代码和 diff 内容 | 不能发送这两种内容 |
+| `artifact` | 产物的展示和打包 | 回复里没有产物，打包时都存成文字文件 |
+| `mode` | plan 执行方式 | 只剩 react |
+| `question` | 智能体的提问和回答 | 不能回答提问 |
+| `favorite` | 把启用的收藏发给智能体 | 收藏仍可管理，但不会发给智能体 |
+
+在 `config/im_server.yaml` 的 `plugins.disabled` 里填写名称可以关闭插件，默认全部启用。
+
+新增能力时，在 `internal/plugins` 写一个实现，在 `Register` 里登记到对应的扩展点，再加到 `Builtin`。
 
 ## 数据
 
@@ -65,4 +95,4 @@ curl http://127.0.0.1:8010/health
 gofmt -l . && golangci-lint run ./... && go test -race ./...
 ```
 
-`internal/bootstrap`、`infra/mongostore` 和 `infra/redisstore` 的集成测试需要临时的 MongoDB 和 Redis，用 `IM_TEST_MONGO_URL`、`IM_TEST_REDIS_URL` 指定，没有设置时跳过。测试会新建 `im_server_test_*` 和 `im_store_test_*` 库，结束后删除。不要指向正在使用的库。
+`cmd/im-server`、`internal/infra/mongo` 和 `internal/infra/redis` 的集成测试需要临时的 MongoDB 和 Redis，用 `IM_TEST_MONGO_URL`、`IM_TEST_REDIS_URL` 指定，没有设置时跳过。测试会新建 `im_server_test_*` 和 `im_store_test_*` 库，结束后删除。不要指向正在使用的库。

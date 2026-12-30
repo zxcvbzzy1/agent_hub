@@ -10,29 +10,81 @@ linters:
       rules:
         - name: file-length-limit
           arguments: [{max: 800, skipComments: false, skipBlankLines: false}]
+    # 依赖方向：cmd → api/worker → flow → domain → infra/interfaces ← infra 的各个实现。
+    # 说明见 docs/代码组织规范.md。
     depguard:
       rules:
-        domain:
-          files: ["**/internal/domain/**", "!$test"]
+        # 流程上下文和统一接口层是最底层的约定，只能用公共类型。
+        context:
+          files: ["**/internal/domain/*.go", "!$test"]
           list-mode: strict
-          allow: [$gostd, agenthub/internal/domain]
-        usecase:
-          files: ["**/internal/usecase/**", "!$test"]
+          allow: [$gostd, agenthub/internal/shared]
+        interfaces:
+          files: ["**/internal/infra/interfaces/**", "!$test"]
+          list-mode: strict
+          allow: [$gostd, agenthub/internal/shared]
+        # 业务之间互不依赖：允许的列表里没有其他业务。
+        business:
+          files: ["**/internal/domain/*/**", "!$test"]
+          list-mode: strict
+          allow:
+            - $gostd
+            - agenthub/internal/domain$
+            - agenthub/internal/infra/interfaces
+            - agenthub/internal/kernel
+            - agenthub/internal/shared
+        kernel:
+          files: ["**/internal/kernel/**", "!$test"]
+          list-mode: strict
+          allow: [$gostd, agenthub/internal/domain$, agenthub/internal/shared]
+        plugins:
+          files: ["**/internal/plugins/**", "!$test"]
           list-mode: strict
           allow:
             - $gostd
             - agenthub/internal/domain
-        transport:
-          files: ["**/internal/transport/**"]
+            - agenthub/internal/infra/interfaces
+            - agenthub/internal/kernel
+            - agenthub/internal/shared
+        flow:
+          files: ["**/internal/flow/**", "!$test"]
+          list-mode: strict
+          allow: [$gostd, agenthub/internal/domain, agenthub/internal/kernel, agenthub/internal/shared]
+        api:
+          files: ["**/internal/api/**", "!$test"]
           deny:
             - pkg: agenthub/internal/infra
-              desc: transport 只能通过 usecase 访问外部系统
-            - pkg: agenthub/internal/usecase
-              desc: transport 依赖自己声明的接口
+              desc: api 只调用 flow 和 domain
+            - pkg: agenthub/internal/worker
+              desc: api 和 worker 互不依赖
+            - pkg: agenthub/internal/plugins
+              desc: 插件只在 cmd 里加载
+        worker:
+          files: ["**/internal/worker/**", "!$test"]
+          list-mode: strict
+          allow:
+            - $gostd
+            - github.com/cenkalti/backoff/v5
+            - agenthub/internal/infra/interfaces
+            - agenthub/internal/shared
+        # 每个实现只依赖统一接口层，不认识业务。
         infra:
-          files: ["**/internal/infra/**"]
+          files: ["**/internal/infra/**", "!**/internal/infra/interfaces/**", "!$test"]
           deny:
-            - pkg: agenthub/internal/transport
-              desc: infra 不能反向依赖入口层
-            - pkg: agenthub/internal/usecase
-              desc: infra 隐式实现接口，不导入 usecase
+            - pkg: agenthub/internal/domain
+              desc: infra 只实现 infra/interfaces 里的接口
+            - pkg: agenthub/internal/flow
+              desc: infra 不能反向依赖上层
+            - pkg: agenthub/internal/kernel
+              desc: infra 不能反向依赖上层
+            - pkg: agenthub/internal/plugins
+              desc: infra 不能反向依赖上层
+            - pkg: agenthub/internal/api
+              desc: infra 不能反向依赖上层
+            - pkg: agenthub/internal/worker
+              desc: infra 不能反向依赖上层
+        fake:
+          files: ["!$test"]
+          deny:
+            - pkg: agenthub/internal/infra/fake
+              desc: 内存实现只给测试使用
