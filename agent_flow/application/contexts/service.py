@@ -6,8 +6,10 @@ import uuid
 from typing import Any
 
 from application.contexts.factory import ContextEngineFactory
-from application.contexts.templates import CATALOG, context_template, normalize_providers
-from application.ports.repositories import AgentRepository, ContextRepository
+from application.contexts.layout import apply_layout, check_layout, layout_view
+from application.contexts.templates import CATALOG, context_template, normalize_providers, with_required
+from application.ports.repositories import AgentRepository, ContextLayoutRepository, ContextRepository
+from domain.agent.definition import AgentDefinition
 from domain.context.context import ContextEngine
 
 DEFAULT_KINDS = ("executor", "planner", "step")
@@ -15,8 +17,9 @@ DEFAULT_CONTEXT_IDS = frozenset(f"default_{kind}" for kind in DEFAULT_KINDS)
 
 
 class ContextService:
-    def __init__(self, contexts: ContextRepository, agents: AgentRepository, factory: ContextEngineFactory):
-        self._contexts, self._agents, self._factory = contexts, agents, factory
+    def __init__(self, contexts: ContextRepository, agents: AgentRepository, layouts: ContextLayoutRepository,
+                 factory: ContextEngineFactory):
+        self._contexts, self._agents, self._layouts, self._factory = contexts, agents, layouts, factory
 
     def ensure_defaults(self) -> None:
         for kind in DEFAULT_KINDS:
@@ -46,6 +49,38 @@ class ContextService:
 
     def build_engine(self, context_id: str) -> ContextEngine:
         return self._factory.build(self.get(context_id))
+
+    # ── 用户的顺序和开关 ─────────────────────────────────────────
+
+    def build_for(self, definition: AgentDefinition, owner_id: str) -> ContextEngine:
+        """按这个用户的顺序和开关组装。没有设置时与 build_engine 相同。"""
+        record, saved = self._completed(definition), self._layouts.get(owner_id, definition.agent_id)
+        if saved:
+            record["provider_config"] = apply_layout(record["provider_config"], saved["items"])
+        return self._factory.build(record)
+
+    def layout(self, definition: AgentDefinition, owner_id: str) -> dict[str, Any]:
+        config, saved = self._completed(definition)["provider_config"], self._layouts.get(owner_id, definition.agent_id)
+        return {"items": layout_view(apply_layout(config, saved["items"]) if saved else config),
+                "customized": saved is not None}
+
+    def save_layout(self, definition: AgentDefinition, owner_id: str, items: list[dict[str, Any]]) -> dict[str, Any]:
+        checked = check_layout(self._completed(definition)["provider_config"], items)
+        self._layouts.save(owner_id, definition.agent_id, checked)
+        return self.layout(definition, owner_id)
+
+    def reset_layout(self, definition: AgentDefinition, owner_id: str) -> dict[str, Any]:
+        self._layouts.delete(owner_id, definition.agent_id)
+        return self.layout(definition, owner_id)
+
+    def forget_agent(self, agent_id: str) -> None:
+        self._layouts.delete_agent(agent_id)
+
+    def _completed(self, definition: AgentDefinition) -> dict[str, Any]:
+        record = self.get(definition.context_id)
+        return {**record, "provider_config": with_required(record.get("kind"), record["provider_config"])}
+
+    # ── 配置 ─────────────────────────────────────────────────────
 
     def update_providers(self, context_id: str, provider_config: list[dict[str, Any]]) -> dict[str, Any]:
         record = self._contexts.get(context_id)

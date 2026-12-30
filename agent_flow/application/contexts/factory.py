@@ -4,6 +4,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import Any
 
+from application.contexts.templates import with_required
 from domain.agent.plan.providers import (
     AvailableExecutorsProvider,
     ExecutorStatusProvider,
@@ -84,10 +85,10 @@ class ContextEngineFactory:
         """每次返回新的引擎和短期记忆，运行之间互不影响。"""
         memory = DefaultShortTermMemory(MEMORY_FIELDS)
         config = record.get("provider_config") or []
-        providers = [self._provider(item, memory) for item in config if item.get("enabled", True) is not False]
-        if not providers:
+        if not any(item.get("enabled", True) is not False for item in config):
             raise ValueError("至少需要一个启用的 provider")
-        self._add_required(providers, config, record.get("kind"), memory)
+        providers = [self._provider(item, memory) for item in with_required(record.get("kind"), config)
+                     if item.get("enabled", True) is not False]
         return ContextEngine(providers=providers, memory=memory)
 
     def _provider(self, config: dict[str, Any], memory: DefaultShortTermMemory) -> ContextProvider:
@@ -103,16 +104,3 @@ class ContextEngineFactory:
         if provider_id == "available_tools":
             return AvailableToolsProvider(self._tools, params.get("available_fields"), params.get("available_tools"))
         raise ValueError(f"未知 provider: {provider_id}")
-
-    @staticmethod
-    def _add_required(providers: list[ContextProvider], config: list[dict[str, Any]], kind: str | None,
-                      memory: DefaultShortTermMemory) -> None:
-        """固定上下文、错误回灌和技能对所有配置生效；没有内容时不输出。"""
-        declared = {item.get("provider_id") for item in config}
-        if kind != "step" and "long_term_memory" not in declared:
-            providers.insert(1, MemoryDocumentProvider())
-        present = {type(item) for item in providers}
-        for cls, create in ((PinnedContextProvider, PinnedContextProvider), (ErrorProvider, lambda: ErrorProvider(memory)),
-                            (SkillProvider, lambda: SkillProvider(memory))):
-            if cls not in present:
-                providers.append(create())

@@ -15,6 +15,9 @@ service CatalogService {
   rpc UpdateAgent(UpdateAgentRequest) returns (UpdateAgentResponse);
   rpc DeleteAgent(DeleteAgentRequest) returns (DeleteAgentResponse);
   rpc ListContexts(ListContextsRequest) returns (ListContextsResponse);
+  rpc GetContextLayout(GetContextLayoutRequest) returns (GetContextLayoutResponse);
+  rpc UpdateContextLayout(UpdateContextLayoutRequest) returns (UpdateContextLayoutResponse);
+  rpc ResetContextLayout(ResetContextLayoutRequest) returns (ResetContextLayoutResponse);
   rpc ListTools(ListToolsRequest) returns (ListToolsResponse);
   rpc GetToolConfig(GetToolConfigRequest) returns (GetToolConfigResponse);
   rpc UpdateToolConfig(UpdateToolConfigRequest) returns (UpdateToolConfigResponse);
@@ -106,6 +109,49 @@ message ListContextsRequest {
 
 message ListContextsResponse {
   repeated google.protobuf.Struct items = 1;
+}
+
+// 一个可以调整的上下文来源。
+message ContextSource {
+  string provider_id = 1;
+  bool enabled = 2;
+  bool required = 3;  // 不能关闭
+  bool stable = 4;    // 在不同任务之间基本不变，排在前面有利于缓存
+}
+
+// 用户对一个智能体设置的来源顺序和开关，从下一次运行开始生效。
+message ContextLayout {
+  repeated ContextSource items = 1;
+  bool customized = 2;  // false 表示使用默认设置
+}
+
+message GetContextLayoutRequest {
+  string user_id = 1;
+  string agent_id = 2;
+}
+
+message GetContextLayoutResponse {
+  ContextLayout layout = 1;
+}
+
+// 只使用 items 里的 provider_id 和 enabled。没有列出的来源按默认位置插入。
+message UpdateContextLayoutRequest {
+  string user_id = 1;
+  string agent_id = 2;
+  repeated ContextSource items = 3;
+}
+
+message UpdateContextLayoutResponse {
+  ContextLayout layout = 1;
+}
+
+message ResetContextLayoutRequest {
+  string user_id = 1;
+  string agent_id = 2;
+}
+
+message ResetContextLayoutResponse {
+  ContextLayout layout = 1;
 }
 
 message ListToolsRequest {}

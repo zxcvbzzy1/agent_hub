@@ -22,6 +22,11 @@ def _selection(request: Any) -> dict[str, list[str]]:
     return {"tool_names": list(request.tools.names), "tool_fields": list(request.tools.fields)}
 
 
+def _layout(value: dict[str, Any]) -> catalog_pb2.ContextLayout:
+    return catalog_pb2.ContextLayout(items=[catalog_pb2.ContextSource(**item) for item in value["items"]],
+                                     customized=value["customized"])
+
+
 class CatalogServicer(catalog_pb2_grpc.CatalogServiceServicer):
     def __init__(self, agents: AgentCatalogService, contexts: ContextService, builder: AgentBuilderService,
                  runs: RunService):
@@ -61,6 +66,22 @@ class CatalogServicer(catalog_pb2_grpc.CatalogServiceServicer):
                            context: Context) -> catalog_pb2.ListContextsResponse:
         items = await asyncio.to_thread(self._contexts.list, request.user_id)
         return catalog_pb2.ListContextsResponse(items=map(struct, items))
+
+    async def GetContextLayout(self, request: catalog_pb2.GetContextLayoutRequest,
+                               context: Context) -> catalog_pb2.GetContextLayoutResponse:
+        value = await asyncio.to_thread(self._agents.context_layout, request.agent_id, request.user_id)
+        return catalog_pb2.GetContextLayoutResponse(layout=_layout(value))
+
+    async def UpdateContextLayout(self, request: catalog_pb2.UpdateContextLayoutRequest,
+                                  context: Context) -> catalog_pb2.UpdateContextLayoutResponse:
+        items = [{"provider_id": item.provider_id, "enabled": item.enabled} for item in request.items]
+        value = await asyncio.to_thread(self._agents.save_context_layout, request.agent_id, request.user_id, items)
+        return catalog_pb2.UpdateContextLayoutResponse(layout=_layout(value))
+
+    async def ResetContextLayout(self, request: catalog_pb2.ResetContextLayoutRequest,
+                                 context: Context) -> catalog_pb2.ResetContextLayoutResponse:
+        value = await asyncio.to_thread(self._agents.reset_context_layout, request.agent_id, request.user_id)
+        return catalog_pb2.ResetContextLayoutResponse(layout=_layout(value))
 
     async def ListTools(self, request: catalog_pb2.ListToolsRequest, context: Context) -> catalog_pb2.ListToolsResponse:
         return catalog_pb2.ListToolsResponse(tools=[

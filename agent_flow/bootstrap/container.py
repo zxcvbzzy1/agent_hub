@@ -56,6 +56,7 @@ from infra.memory.settings import MongoMemorySettings
 from infra.persistence.mongodb import DocumentStore
 from infra.persistence.repositories import (
     MongoAgents,
+    MongoContextLayouts,
     MongoContexts,
     MongoContextSnapshots,
     MongoInputFiles,
@@ -99,7 +100,8 @@ class Container:
 
     def _build_catalog(self) -> None:
         agents = MongoAgents(self.store)
-        self.contexts = ContextService(MongoContexts(self.store), agents, ContextEngineFactory(self.registry))
+        self.contexts = ContextService(MongoContexts(self.store), agents, MongoContextLayouts(self.store),
+                                       ContextEngineFactory(self.registry))
         self.agents = AgentCatalogService(agents, self.contexts, self.registry)
         skills = SkillRegistry()
         self.skills = SkillService(SkillFileStore(BUILTIN_SKILLS, self._data / "skills"), skills)

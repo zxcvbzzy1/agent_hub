@@ -107,6 +107,26 @@ class MongoRuns(_Collection):
         return [row["run_id"] for row in rows]
 
 
+class MongoContextLayouts:
+    collection = "context_layouts"
+
+    def __init__(self, store: DocumentStore):
+        self._store = store
+        store.ensure_index(self.collection, [("agent_id", 1), ("owner_id", 1)], unique=True)
+
+    def get(self, owner_id: str, agent_id: str) -> Record | None:
+        return self._store.find_one(self.collection, {"owner_id": owner_id, "agent_id": agent_id})
+
+    def save(self, owner_id: str, agent_id: str, items: list[Record]) -> None:
+        self._store.upsert(self.collection, {"owner_id": owner_id, "agent_id": agent_id}, {"items": items})
+
+    def delete(self, owner_id: str, agent_id: str) -> int:
+        return self._store.delete_one(self.collection, {"owner_id": owner_id, "agent_id": agent_id})
+
+    def delete_agent(self, agent_id: str) -> int:
+        return self._store.delete_many(self.collection, {"agent_id": agent_id})
+
+
 class MongoContextSnapshots:
     collection = "context_snapshots"
 
