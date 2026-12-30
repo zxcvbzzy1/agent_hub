@@ -32,6 +32,6 @@ async function resolve(approved) {
 </template>
 
 <style scoped>
-.approval-tip { margin: 0 0 8px; color: #6b7280; font-size: 13px; }
-.approval-content { max-height: 240px; margin: 0; padding: 12px 14px; overflow: auto; border: 1px solid rgba(239, 68, 68, 0.2); border-radius: 8px; background: rgba(239, 68, 68, 0.06); font-size: 12.5px; white-space: pre-wrap; word-break: break-word; }
+.approval-tip { margin: 0 0 8px; color: var(--muted); font-size: 13px; }
+.approval-content { max-height: 240px; margin: 0; padding: 12px 14px; overflow: auto; border: 1px solid var(--danger-soft); border-radius: 8px; background: var(--danger-soft); font-size: 12.5px; white-space: pre-wrap; word-break: break-word; }
 </style>

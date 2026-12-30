@@ -82,8 +82,8 @@ onMounted(loadList)
 <style scoped>
 .skills-workspace {
   display: grid;
-  grid-template-columns: 320px minmax(0, 1fr);
-  height: calc(100vh - 66px);
+  grid-template-columns: 300px minmax(0, 1fr);
+  height: calc(100vh - var(--topbar-height));
   overflow: hidden;
 }
 
@@ -100,7 +100,7 @@ onMounted(loadList)
 
 .skills-placeholder-icon {
   font-size: 52px;
-  color: rgba(53, 120, 255, 0.22);
+  color: var(--line-strong);
 }
 
 .skills-placeholder p {

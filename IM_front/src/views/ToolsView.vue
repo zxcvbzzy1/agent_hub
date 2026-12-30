@@ -12,7 +12,6 @@ const required = computed(() => new Set(detail.value?.input_schema?.required || 
 const parameters = computed(() => Object.entries(detail.value?.input_schema?.properties || {}).map(([key, value]) => ({
   key, type: typeName(value), description: value.enum ? `可选值：${value.enum.join('、')}` : value.description || '',
 })))
-const fieldColor = field => ({ system: 'blue', search: 'green', memory: 'purple', human: 'orange', robot: 'magenta' }[field] || 'default')
 
 function typeName(value) {
   if (Array.isArray(value.type)) return value.type.join(' | ')
@@ -27,7 +26,6 @@ onMounted(() => agents.fetchTools().catch(() => {}).finally(() => { loading.valu
     <aside class="tools-sidebar">
       <div class="tools-sidebar-head">
         <div>
-          <span class="tools-sidebar-kicker">TOOLS</span>
           <h2>工具目录</h2>
         </div>
         <span class="tools-count">{{ tools.length }} 个工具</span>
@@ -55,7 +53,7 @@ onMounted(() => agents.fetchTools().catch(() => {}).finally(() => { loading.valu
         >
           <div class="tool-card-top">
             <strong class="tool-card-name">{{ tool.name }}</strong>
-            <a-tag v-if="tool.field" :color="fieldColor(tool.field)" class="tool-field-tag">{{ tool.field }}</a-tag>
+            <a-tag v-if="tool.field" class="tool-field-tag">{{ tool.field }}</a-tag>
           </div>
           <span v-if="tool.description" class="tool-card-desc muted">{{ tool.description }}</span>
         </div>
@@ -82,7 +80,7 @@ onMounted(() => agents.fetchTools().catch(() => {}).finally(() => { loading.valu
               <p>{{ detail.description || '—' }}</p>
             </div>
           </div>
-          <a-tag v-if="detail.field" :color="fieldColor(detail.field)">{{ detail.field }}</a-tag>
+          <a-tag v-if="detail.field">{{ detail.field }}</a-tag>
         </div>
 
         <div class="tools-detail-body">
@@ -104,7 +102,7 @@ onMounted(() => agents.fetchTools().catch(() => {}).finally(() => { loading.valu
                   <td><code>{{ p.key }}</code></td>
                   <td class="schema-type">{{ p.type }}</td>
                   <td>
-                    <a-tag v-if="required.has(p.key)" color="red" size="small">必填</a-tag>
+                    <a-tag v-if="required.has(p.key)" color="error" size="small">必填</a-tag>
                     <span v-else class="muted">可选</span>
                   </td>
                   <td class="schema-desc">{{ p.description }}</td>
@@ -121,50 +119,34 @@ onMounted(() => agents.fetchTools().catch(() => {}).finally(() => { loading.valu
 <style scoped>
 .tools-workspace {
   display: grid;
-  grid-template-columns: 320px minmax(0, 1fr);
-  height: calc(100vh - 66px);
+  grid-template-columns: 300px minmax(0, 1fr);
+  height: calc(100vh - var(--topbar-height));
   overflow: hidden;
 }
 .tools-sidebar {
   display: flex;
   flex-direction: column;
   min-height: 0;
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.7), rgba(255, 255, 255, 0.48)),
-    radial-gradient(circle at 20% 4%, rgba(53, 120, 255, 0.12), transparent 28%);
-  border-right: 1px solid rgba(255, 255, 255, 0.62);
-  backdrop-filter: blur(20px);
+  background: var(--panel-soft);
+  border-right: 1px solid var(--line);
 }
 .tools-sidebar-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
   flex: 0 0 auto;
-  padding: 18px 16px 14px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.62);
-}
-.tools-sidebar-kicker {
-  display: block;
-  margin-bottom: 2px;
-  color: var(--accent);
-  font-size: 10px;
-  font-weight: 850;
-  letter-spacing: 0.08em;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--line);
 }
 .tools-sidebar-head h2 {
   margin: 0;
   font-size: 18px;
-  font-weight: 800;
+  font-weight: 600;
   color: var(--text);
 }
 .tools-count {
-  padding: 4px 9px;
-  color: #175199;
-  background: rgba(255, 255, 255, 0.66);
-  border: 1px solid rgba(255, 255, 255, 0.82);
-  border-radius: 999px;
+  color: var(--muted);
   font-size: 12px;
-  font-weight: 750;
 }
 .tools-list-scroll {
   flex: 1 1 auto;
@@ -173,31 +155,25 @@ onMounted(() => agents.fetchTools().catch(() => {}).finally(() => { loading.valu
   padding: 12px;
   display: grid;
   align-content: start;
-  gap: 8px;
+  gap: 2px;
   scrollbar-width: none;
 }
 .tools-list-scroll::-webkit-scrollbar { display: none; }
 .tool-card {
-  padding: 13px;
-  background: rgba(255, 255, 255, 0.58);
-  border: 1px solid rgba(255, 255, 255, 0.56);
-  border-radius: 12px;
-  box-shadow: 0 6px 16px rgba(27, 39, 66, 0.04);
-  cursor: pointer;
-  transition: transform 0.18s ease, box-shadow 0.18s ease, background 0.18s ease;
+  position: relative;
   display: grid;
-  gap: 5px;
+  gap: 4px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: background 0.16s ease;
 }
 .tool-card:hover {
-  transform: translateY(-1px);
-  background: rgba(255, 255, 255, 0.82);
-  box-shadow: 0 12px 28px rgba(27, 39, 66, 0.08);
+  background: var(--hover);
 }
-.tool-card--active {
-  background:
-    linear-gradient(135deg, rgba(53, 120, 255, 0.16), rgba(24, 198, 212, 0.12)),
-    rgba(255, 255, 255, 0.88);
-  border-color: rgba(53, 120, 255, 0.24);
+.tool-card--active,
+.tool-card--active:hover {
+  background: var(--accent-soft);
 }
 .tool-card--skeleton { cursor: default; pointer-events: none; min-height: 60px; }
 .tool-card-top {
@@ -208,7 +184,7 @@ onMounted(() => agents.fetchTools().catch(() => {}).finally(() => { loading.valu
 }
 .tool-card-name {
   color: var(--text);
-  font-weight: 760;
+  font-weight: 600;
   font-size: 13.5px;
   overflow: hidden;
   white-space: nowrap;
@@ -231,15 +207,12 @@ onMounted(() => agents.fetchTools().catch(() => {}).finally(() => { loading.valu
   padding: 40px 16px;
   color: var(--muted);
 }
-.tools-empty-icon { font-size: 36px; color: rgba(53, 120, 255, 0.36); }
+.tools-empty-icon { font-size: 36px; color: var(--line-strong); }
 
 .tools-detail {
   min-height: 0;
   overflow-y: auto;
-  padding: 22px 24px 28px;
-  background:
-    radial-gradient(circle at 80% 10%, rgba(53, 120, 255, 0.06), transparent 30%),
-    radial-gradient(circle at 10% 90%, rgba(24, 198, 212, 0.05), transparent 28%);
+  padding: 20px 24px 28px;
 }
 .tools-placeholder {
   height: 100%;
@@ -251,7 +224,7 @@ onMounted(() => agents.fetchTools().catch(() => {}).finally(() => { loading.valu
   color: var(--muted);
   text-align: center;
 }
-.tools-placeholder-icon { font-size: 52px; color: rgba(53, 120, 255, 0.22); }
+.tools-placeholder-icon { font-size: 52px; color: var(--line-strong); }
 .tools-placeholder p { margin: 0; font-size: 14px; max-width: 320px; }
 
 .tools-detail-head {
@@ -261,25 +234,20 @@ onMounted(() => agents.fetchTools().catch(() => {}).finally(() => { loading.valu
   gap: 16px;
   margin-bottom: 16px;
   padding: 16px;
-  background:
-    linear-gradient(135deg, rgba(255, 255, 255, 0.8), rgba(246, 250, 255, 0.58)),
-    rgba(255, 255, 255, 0.42);
-  border: 1px solid rgba(255, 255, 255, 0.82);
-  border-radius: 16px;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.88), 0 14px 34px rgba(27, 39, 66, 0.08);
-  backdrop-filter: blur(18px) saturate(1.16);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
 }
 .tools-detail-title { display: flex; align-items: center; gap: 13px; min-width: 0; }
 .tools-title-icon {
   display: grid;
   flex: 0 0 auto;
   place-items: center;
-  width: 44px;
-  height: 44px;
-  color: #fff;
-  background: linear-gradient(135deg, var(--accent), var(--accent-2));
-  border-radius: 13px;
-  box-shadow: 0 14px 30px rgba(53, 120, 255, 0.22);
+  width: 40px;
+  height: 40px;
+  color: var(--accent);
+  background: var(--accent-soft);
+  border-radius: var(--radius-sm);
   font-size: 18px;
 }
 .tools-title-copy { min-width: 0; }
@@ -290,15 +258,15 @@ onMounted(() => agents.fetchTools().catch(() => {}).finally(() => { loading.valu
   margin-bottom: 2px;
   color: var(--accent);
   font-size: 11px;
-  font-weight: 850;
+  font-weight: 600;
 }
 .status-dot {
   width: 7px;
   height: 7px;
-  background: linear-gradient(135deg, var(--accent-3, #58d68d), var(--accent-2));
+  background: var(--accent);
   border-radius: 999px;
 }
-.tools-detail-title h2 { margin: 0; font-size: 22px; font-weight: 800; color: var(--text); }
+.tools-detail-title h2 { margin: 0; font-size: 22px; font-weight: 600; color: var(--text); }
 .tools-detail-title p {
   max-width: 640px;
   margin: 3px 0 0;
@@ -307,13 +275,10 @@ onMounted(() => agents.fetchTools().catch(() => {}).finally(() => { loading.valu
 }
 .tools-detail-body { display: grid; gap: 16px; }
 .tools-panel {
-  padding: 16px 18px;
-  background:
-    linear-gradient(135deg, rgba(255, 255, 255, 0.82), rgba(250, 252, 255, 0.66)),
-    rgba(255, 255, 255, 0.48);
-  border: 1px solid rgba(255, 255, 255, 0.82);
-  border-radius: 16px;
-  box-shadow: 0 14px 36px rgba(27, 39, 66, 0.07);
+  padding: 18px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
 }
 .panel-head {
   display: flex;
@@ -322,34 +287,33 @@ onMounted(() => agents.fetchTools().catch(() => {}).finally(() => { loading.valu
   margin-bottom: 14px;
   color: var(--accent);
 }
-.panel-head strong { color: var(--text); font-size: 15px; font-weight: 800; }
+.panel-head strong { color: var(--text); font-size: 15px; font-weight: 600; }
 .panel-chip {
+  flex: 0 0 auto;
   margin-left: auto;
-  padding: 4px 10px;
-  color: #087681;
-  background: rgba(234, 255, 244, 0.78);
-  border: 1px solid rgba(88, 214, 141, 0.2);
-  border-radius: 999px;
+  padding: 2px 8px;
+  color: var(--muted);
+  background: var(--accent-soft);
+  border-radius: 6px;
   font-size: 12px;
-  font-weight: 700;
 }
 .schema-table { width: 100%; border-collapse: collapse; font-size: 13px; }
 .schema-table th,
 .schema-table td {
   text-align: left;
   padding: 8px 10px;
-  border-bottom: 1px solid rgba(95, 111, 139, 0.12);
+  border-bottom: 1px solid var(--line);
   vertical-align: top;
 }
-.schema-table th { color: var(--muted); font-weight: 700; font-size: 12px; }
+.schema-table th { color: var(--muted); font-weight: 600; font-size: 12px; }
 .schema-table code {
   font-family: 'JetBrains Mono', 'Fira Code', monospace;
   font-size: 12px;
-  background: rgba(53, 120, 255, 0.08);
+  background: var(--accent-soft);
   padding: 1px 6px;
   border-radius: 5px;
 }
-.schema-type { color: #175199; font-family: 'JetBrains Mono', monospace; font-size: 12px; }
+.schema-type { color: var(--muted); font-family: 'JetBrains Mono', monospace; font-size: 12px; }
 .schema-desc { color: var(--muted); }
 .muted { color: var(--muted); }
 

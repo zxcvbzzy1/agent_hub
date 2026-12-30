@@ -8,7 +8,7 @@ import { formatTime } from '@/utils/messages'
 const props = defineProps({ runId: { type: String, required: true }, agentId: { type: String, required: true }, active: Boolean })
 const { rows, status, loading, reload } = useAgentFlow(() => props.runId, () => props.agentId, () => props.active)
 const opened = reactive(new Set())
-const toolLabels = { running: ['执行中', 'blue'], retrying: ['重试中', 'orange'], finished: ['成功', 'green'], failed: ['失败', 'red'] }
+const toolLabels = { running: ['执行中', 'processing'], retrying: ['重试中', 'warning'], finished: ['成功', 'success'], failed: ['失败', 'error'] }
 function toggle(key) { if (!opened.delete(key)) opened.add(key) }
 </script>
 
@@ -49,6 +49,6 @@ function toggle(key) { if (!opened.delete(key)) opened.add(key) }
 .flow-toggle { width: 100%; padding: 0; border: 0; background: transparent; font: inherit; text-align: left; cursor: pointer; }
 .flow-chevron { margin-left: auto; transition: transform 0.18s ease; }
 .flow-chevron.expanded { transform: rotate(90deg); }
-.flow-divider { color: var(--muted, #707782); font-size: 12px; }
-.agent-flow small { color: var(--muted, #707782); }
+.flow-divider { color: var(--muted); font-size: 12px; }
+.agent-flow small { color: var(--muted); }
 </style>

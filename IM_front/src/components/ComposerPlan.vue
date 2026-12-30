@@ -49,20 +49,20 @@ const rows = computed(() => (props.plan?.steps || []).map(step => {
 </template>
 
 <style scoped>
-.composer-plan { min-width: 0; flex: 0 0 auto; color: var(--muted, #707782); font-size: 12px; }
+.composer-plan { min-width: 0; flex: 0 0 auto; color: var(--muted); font-size: 12px; }
 .plan-summary { display: flex; align-items: center; gap: 6px; width: 100%; min-width: 0; padding: 3px 0; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
-.plan-summary:hover { color: var(--text, #30343b); }
-.plan-summary:focus-visible { outline: 2px solid var(--accent, #5685ac); outline-offset: 3px; border-radius: 4px; }
+.plan-summary:hover { color: var(--text); }
+.plan-summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 4px; }
 .plan-summary-text { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .plan-toggle-label { flex-shrink: 0; }
-.plan-details { max-height: 240px; overflow-y: auto; overscroll-behavior: contain; margin-bottom: 6px; padding: 8px 10px; border: 1px solid var(--border-color, #e8e8e8); border-radius: 10px; background: var(--surface, rgba(255, 255, 255, .94)); backdrop-filter: blur(18px); }
+.plan-details { max-height: 240px; overflow-y: auto; overscroll-behavior: contain; margin-bottom: 6px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); }
 .plan-steps { list-style: none; padding: 0; margin: 0; }
 .plan-step { padding: 8px 4px; overflow-wrap: anywhere; }
-.plan-step + .plan-step { border-top: 1px solid var(--border-color, #e8e8e8); }
+.plan-step + .plan-step { border-top: 1px solid var(--line); }
 .step-heading { display: flex; align-items: baseline; gap: 6px; }
-.step-heading strong { min-width: 0; flex: 1; font-weight: 500; color: var(--text, #30343b); }
+.step-heading strong { min-width: 0; flex: 1; font-weight: 500; color: var(--text); }
 .step-status, .step-icon { flex-shrink: 0; }
-.running .step-status, .running .step-icon { color: var(--accent, #5685ac); }
+.running .step-status, .running .step-icon { color: var(--accent); }
 .step-executor { margin: 4px 0 0 18px; }
 .step-description { margin: 4px 0 0 18px; white-space: pre-wrap; line-height: 1.6; }
 .plan-empty { margin: 8px 0; }

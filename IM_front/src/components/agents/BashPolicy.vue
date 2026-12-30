@@ -21,5 +21,5 @@ function change(changes) { policy.value = { ...policy.value, ...changes } }
 
 <style scoped>
 .bash-policy { display: grid; justify-items: start; gap: 6px; }
-.bash-policy > span { color: var(--muted, #707782); font-size: 12px; }
+.bash-policy > span { color: var(--muted); font-size: 12px; }
 </style>

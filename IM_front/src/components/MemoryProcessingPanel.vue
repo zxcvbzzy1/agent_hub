@@ -18,7 +18,7 @@ const valid = computed(() => Number.isInteger(draft.run_batch_size) && draft.run
 const names = { waiting: '等待组批', pending: '待处理', classifying: '分类中', extracting: '提取中', publishing: '发布中', finalizing: '结果保存中', completed: '已完成', failed: '失败', deleted: '已删除，等待清理' }
 const categoryNames = { user_preference: '用户偏好', project_state: '项目状态', user_fact: '稳定用户事实', decision: '用户／系统决策', reusable_conclusion: '可复用实验结论' }
 const stageNames = { waiting: '等待', classification: '筛选与分类', extraction: '分类提取与归并', publication: '发布', completed: '完成' }
-const color = (status) => ({ failed: 'red', completed: 'green', waiting: 'default', pending: 'gold', deleted: 'default' }[status] || 'blue')
+const color = (status) => ({ failed: 'error', completed: 'success', waiting: 'default', pending: 'warning', deleted: 'default' }[status] || 'processing')
 const date = (value) => value ? new Date(value * 1000).toLocaleString('zh-CN', { hour12: false }) : '—'
 async function loadSettings() {
   loading.value = true; settingsError.value = false
@@ -124,7 +124,7 @@ onBeforeUnmount(() => { clearInterval(timer); ++listSequence; ++detailSequence }
 <template>
   <div class="generation-layout">
     <section class="generation-panel">
-      <div class="panel-title"><h2>生成配置</h2><a-tag :color="dirty ? 'orange' : 'green'">{{ dirty ? '未保存草稿' : '已保存配置' }}</a-tag></div>
+      <div class="panel-title"><h2>生成配置</h2><a-tag :color="dirty ? 'warning' : 'success'">{{ dirty ? '未保存草稿' : '已保存配置' }}</a-tag></div>
       <p class="muted">先归档原文，再筛选、分类和批量提取。仅处理新 run，已有记忆保持原样。</p>
       <a-alert v-if="settingsError" type="error" message="配置加载失败" show-icon><template #action><a-button size="small" @click="loadSettings">重试</a-button></template></a-alert>
       <a-spin :spinning="loading">
@@ -186,21 +186,21 @@ onBeforeUnmount(() => { clearInterval(timer); ++listSequence; ++detailSequence }
 
 <style scoped>
 .generation-layout { display: grid; grid-template-columns: 340px minmax(0, 1fr); gap: 22px; align-items: start; }
-.generation-panel { background: #fff; border: 1px solid #e4eaf3; border-radius: 18px; padding: 24px; min-width: 0; }
+.generation-panel { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius-md); padding: 24px; min-width: 0; }
 .panel-title { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
 h2 { font-size: 17px; margin: 0; } h3 { font-size: 15px; margin-top: 26px; }
 small, time, .muted { color: var(--muted); font-size: 12px; line-height: 1.8; }
 .generation-fields { border: 0; padding: 0; margin: 20px 0; display: grid; gap: 18px; min-width: 0; }
 label { display: grid; gap: 8px; font-size: 12px; color: var(--muted); }
 .generation-fields :deep(.ant-input-number), .generation-fields :deep(.ant-select) { width: 100%; }
-.rule-note { padding: 14px; border-radius: 10px; background: #f5f8fd; font-size: 12px; line-height: 1.9; }
+.rule-note { padding: 14px; border-radius: 10px; background: var(--panel-soft); font-size: 12px; line-height: 1.9; }
 .actions { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 16px; }
-.batch-card { border: 1px solid #e4eaf3; border-radius: 12px; padding: 18px; margin-top: 14px; }
+.batch-card { border: 1px solid var(--line); border-radius: 12px; padding: 18px; margin-top: 14px; }
 .batch-counts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-top: 18px; font-size: 12px; color: var(--muted); }
 .batch-counts b { display: block; color: var(--text); font-size: 22px; font-weight: 600; }
-.error-text { font-size: 12px; color: #bd303b; overflow-wrap: anywhere; }
+.error-text { font-size: 12px; color: var(--danger); overflow-wrap: anywhere; }
 .pagination { margin-top: 22px; display: flex; justify-content: flex-end; flex-wrap: wrap; }
-.category-row { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid #edf1f6; font-size: 12px; }
+.category-row { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); font-size: 12px; }
 .identifier { overflow-wrap: anywhere; font-size: 12px; color: var(--muted); line-height: 1.8; }
 .retry { margin-top: 12px; }.candidate-text { white-space: pre-wrap; overflow-wrap: anywhere; }
 @media (max-width: 900px) { .generation-layout { grid-template-columns: minmax(0,1fr); gap: 16px; }.generation-panel { padding: 18px; }.batch-card { padding: 14px; }.panel-title { flex-wrap: wrap; } }

@@ -34,14 +34,13 @@ const summary = computed(() => {
   <article class="trace-card" :class="{ open: state.open }">
     <div class="trace-summary-wrap">
       <button class="trace-summary" :aria-expanded="state.open" :aria-controls="id" @click="state.open = !state.open">
-        <span class="trace-rail"></span>
-        <UserAvatar class="trace-avatar" :src="agents.avatar(lead.agent_id)" :name="name" :size="34" />
+        <UserAvatar :src="agents.avatar(lead.agent_id)" :name="name" :size="30" />
         <div class="trace-main">
           <strong>{{ name }}{{ team ? ` 和另外 ${run.agents.length - 1} 个智能体` : '' }}</strong>
           <span role="status" aria-live="polite" :title="summary">{{ summary }}</span>
         </div>
         <div class="trace-stats">
-          <a-tag v-if="run.mode === 'plan'" color="purple">计划</a-tag>
+          <a-tag v-if="run.mode === 'plan'">计划</a-tag>
           <a-tag :color="statusColor(run.status)">{{ runStatusLabel(run.status) }}</a-tag>
           <small>{{ formatTime(run.created_at) }}</small>
         </div>

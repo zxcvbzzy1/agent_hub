@@ -132,10 +132,10 @@ useTimelineActivity(() => docMode.value === 'edit' || saving.value || historyOpe
 
 <style scoped>
 .artifact-card {
-  border: 1px solid var(--ant-color-border, #e5e7eb);
+  border: 1px solid var(--line);
   border-radius: 12px;
   overflow: hidden;
-  background: var(--ant-color-bg-container, #fff);
+  background: var(--panel);
   margin-top: 8px;
 }
 .artifact-head {
@@ -143,12 +143,12 @@ useTimelineActivity(() => docMode.value === 'edit' || saving.value || historyOpe
   align-items: center;
   gap: 8px;
   padding: 8px 12px;
-  background: rgba(0, 0, 0, 0.025);
-  border-bottom: 1px solid var(--ant-color-border, #eef0f3);
+  background: var(--panel-soft);
+  border-bottom: 1px solid var(--line);
   font-size: 13px;
 }
 .artifact-head-icon {
-  color: #6b7280;
+  color: var(--muted);
 }
 .artifact-title {
   font-weight: 600;
@@ -165,7 +165,7 @@ useTimelineActivity(() => docMode.value === 'edit' || saving.value || historyOpe
 }
 .artifact-open-link,
 .artifact-web-link {
-  color: #2563eb;
+  color: var(--accent);
   font-size: 12px;
   white-space: nowrap;
 }
@@ -185,7 +185,7 @@ useTimelineActivity(() => docMode.value === 'edit' || saving.value || historyOpe
 .artifact-caption {
   display: block;
   margin-top: 6px;
-  color: #6b7280;
+  color: var(--muted);
 }
 .artifact-doc-editor :deep(textarea),
 .artifact-doc-preview {
@@ -209,11 +209,11 @@ useTimelineActivity(() => docMode.value === 'edit' || saving.value || historyOpe
   justify-content: flex-end;
   gap: 10px;
   padding: 8px 12px;
-  border-top: 1px dashed var(--ant-color-border, #e5e7eb);
-  background: rgba(37, 99, 235, 0.04);
+  border-top: 1px dashed var(--line);
+  background: var(--hover);
 }
 .artifact-selection-hint {
   font-size: 12px;
-  color: #6b7280;
+  color: var(--muted);
 }
 </style>

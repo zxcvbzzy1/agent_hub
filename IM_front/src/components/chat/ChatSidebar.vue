@@ -84,7 +84,6 @@ function confirmRemove(agent) {
           <button v-for="agent in agents.items" :key="agent.agent_id" class="nav-card" :class="{ active: draftAgentId === agent.agent_id }"
             :title="`以「${agent.name}」为入口新建对话`" @click="chat.openDraft(agent.agent_id)">
             <UserAvatar :src="agent.metadata?.avatar_url" :name="agent.name" />
-            <span class="presence"></span>
             <div>
               <strong>{{ agent.name }}</strong>
               <div class="agent-tags">
@@ -127,5 +126,5 @@ function confirmRemove(agent) {
 
 <style scoped>
 .agent-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 2px; }
-.agent-tag { padding: 0 6px; border-radius: 6px; background: rgba(99, 102, 241, 0.12); color: #4f46e5; font-size: 11px; line-height: 1.4; white-space: nowrap; }
+.agent-tag { padding: 0 6px; border-radius: 4px; background: var(--accent-soft); color: var(--muted); font-size: 11px; line-height: 1.5; white-space: nowrap; }
 </style>

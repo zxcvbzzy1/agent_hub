@@ -45,7 +45,7 @@ async function send() {
     </div>
     <div v-if="draft" class="builder-draft">
       <div class="builder-draft-head">
-        <strong>当前草稿</strong><a-tag :color="ready ? 'green' : 'orange'">{{ ready ? '可以创建' : '完善中' }}</a-tag>
+        <strong>当前草稿</strong><a-tag :color="ready ? 'success' : 'warning'">{{ ready ? '可以创建' : '完善中' }}</a-tag>
       </div>
       <ul>
         <li>名称：{{ draft.name || '（待定）' }}</li>

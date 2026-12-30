@@ -1,34 +1,13 @@
 /* 登录和注册 */
 
 .auth-page {
-  position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1fr) 430px;
   gap: 44px;
   align-items: center;
   min-height: 100vh;
-  padding: 50px;
-  overflow: hidden;
-  background:
-    radial-gradient(circle at 16% 18%, rgba(53, 120, 255, 0.22), transparent 28%),
-    radial-gradient(circle at 78% 14%, rgba(255, 138, 107, 0.18), transparent 24%),
-    radial-gradient(circle at 52% 92%, rgba(24, 198, 212, 0.16), transparent 30%),
-    linear-gradient(145deg, #fbfdff 0%, #eef7ff 48%, #fff5ee 100%);
-}
-
-.auth-page::before {
-  position: absolute;
-  inset: 28px;
-  pointer-events: none;
-  content: "";
-  border: 1px solid rgba(255, 255, 255, 0.62);
-  border-radius: 28px;
-}
-
-.auth-copy,
-.auth-card {
-  position: relative;
-  z-index: 1;
+  padding: 50px max(50px, calc((100vw - 1200px) / 2));
+  background: var(--bg);
 }
 
 .auth-copy {
@@ -36,27 +15,27 @@
 }
 
 .auth-logo {
-  width: 62px;
-  height: 62px;
+  width: 52px;
+  height: 52px;
   margin-bottom: 22px;
-  font-weight: 850;
-  font-size: 20px;
+  border-radius: var(--radius-md);
+  font-weight: 600;
+  font-size: 18px;
 }
 
 .auth-copy h1 {
   margin: 0;
   color: var(--text);
-  font-size: 52px;
-  font-weight: 850;
-  line-height: 1.05;
-  letter-spacing: 0;
+  font-size: 44px;
+  font-weight: 600;
+  line-height: 1.1;
 }
 
 .auth-copy p {
   max-width: 540px;
-  margin: 18px 0 0;
-  color: #526071;
-  font-size: 18px;
+  margin: 16px 0 0;
+  color: var(--muted);
+  font-size: 17px;
   line-height: 1.7;
 }
 
@@ -68,52 +47,32 @@
 }
 
 .auth-highlights span {
-  padding: 8px 13px;
-  color: #175199;
-  background: rgba(255, 255, 255, 0.68);
-  border: 1px solid rgba(255, 255, 255, 0.78);
-  border-radius: 999px;
-  box-shadow: 0 8px 24px rgba(27, 39, 66, 0.08);
-  font-weight: 700;
-}
-
-.auth-highlights span:nth-child(2) {
-  color: #087681;
-}
-
-.auth-highlights span:nth-child(3) {
-  color: #995331;
+  padding: 6px 12px;
+  color: var(--text);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
 }
 
 .auth-card {
   width: 100%;
-  background: rgba(255, 255, 255, 0.76);
-  border: 1px solid rgba(255, 255, 255, 0.82);
-  border-radius: 22px;
-  box-shadow: var(--shadow-md);
-  backdrop-filter: blur(22px);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
 }
 
 .auth-card h2 {
   margin: 0 0 22px;
-  font-weight: 800;
-}
-
-.auth-card .ant-input-affix-wrapper,
-.auth-card .ant-input {
-  border-radius: 12px;
-}
-
-.auth-card .ant-btn-primary,
-.composer .ant-btn-primary,
-.sidebar-head .ant-btn-primary {
-  background: linear-gradient(135deg, var(--accent), var(--accent-2));
-  border: 0;
-  box-shadow: 0 12px 26px rgba(53, 120, 255, 0.22);
+  font-weight: 600;
 }
 
 .auth-switch {
   margin: 18px 0 0;
   text-align: center;
   color: var(--muted);
+}
+
+.auth-switch a {
+  text-decoration: underline;
 }

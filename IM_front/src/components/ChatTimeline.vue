@@ -212,10 +212,10 @@ defineExpose({ scrollToBottom })
 </template>
 
 <style scoped>
-.chat-timeline { padding: 0 6px; overflow-anchor: none; }
+.chat-timeline { overflow-anchor: none; }
 .timeline-canvas { position: relative; width: 100%; }
-.timeline-item { position: absolute; top: 0; left: 0; width: 100%; display: flow-root; }
-.timeline-history { position: absolute; width: 100%; text-align: center; color: var(--muted, #667085); font-size: 12px; }
-.timeline-history button { border: 0; background: transparent; color: #3578ff; cursor: pointer; }
+.timeline-item { position: absolute; top: 0; left: 0; width: 100%; display: flow-root; padding: 0 var(--chat-gutter); }
+.timeline-history { position: absolute; width: 100%; text-align: center; color: var(--muted); font-size: 12px; }
+.timeline-history button { border: 0; background: transparent; color: var(--accent); text-decoration: underline; cursor: pointer; }
 .timeline-empty { position: absolute; width: 100%; }
 </style>

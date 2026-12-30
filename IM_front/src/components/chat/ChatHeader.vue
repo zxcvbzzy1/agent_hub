@@ -1,7 +1,7 @@
 <script setup>
 import { computed } from 'vue'
 import { Modal } from 'ant-design-vue'
-import { RightOutlined, SettingOutlined, StopOutlined } from '@ant-design/icons-vue'
+import { SettingOutlined, StopOutlined } from '@ant-design/icons-vue'
 import UserAvatar from '@/components/UserAvatar.vue'
 import { useAgentStore } from '@/stores/agents'
 import { useChatStore } from '@/stores/chat'
@@ -31,18 +31,13 @@ defineExpose({ confirmCancel })
 <template>
   <header class="chat-hero">
     <div class="hero-title">
-      <UserAvatar :size="44" :src="chat.conversation?.avatar_url || agents.avatar(leadId)" :name="agents.name(leadId)" />
+      <UserAvatar :size="36" :src="chat.conversation?.avatar_url || agents.avatar(leadId)" :name="agents.name(leadId)" />
       <div><h1>{{ title }}</h1><p>{{ subtitle }}</p></div>
     </div>
     <div class="hero-actions">
       <span v-if="running && chat.run.cancel_requested" role="status">正在停止…</span>
-      <a-button v-else-if="running" danger class="hero-stop" @click="confirmCancel(chat.run)"><template #icon><StopOutlined /></template>停止任务</a-button>
-      <button type="button" class="hero-info-chip" @click="$emit('settings')"><SettingOutlined />对话设置<RightOutlined /></button>
+      <a-button v-else-if="running" danger @click="confirmCancel(chat.run)"><template #icon><StopOutlined /></template>停止任务</a-button>
+      <a-button @click="$emit('settings')"><template #icon><SettingOutlined /></template>对话设置</a-button>
     </div>
   </header>
 </template>
-
-<style scoped>
-.chat-hero { cursor: default; }
-button.hero-info-chip { font: inherit; cursor: pointer; }
-</style>

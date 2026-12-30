@@ -28,7 +28,7 @@ export function regenerateTarget(message) {
 
 export function statusTag(status) {
   return {
-    pending: { label: '等待执行', color: 'default' }, running: { label: '执行中', color: 'blue' },
+    pending: { label: '等待执行', color: 'default' }, running: { label: '执行中', color: 'processing' },
     failed: { label: '失败', color: 'error' }, cancelled: { label: '已取消', color: 'warning' },
   }[status] || null
 }

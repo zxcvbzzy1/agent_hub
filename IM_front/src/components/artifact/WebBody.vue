@@ -38,8 +38,8 @@ const label = computed(() => props.deployment ? props.artifact.command || url.va
   gap: 6px;
   padding: 6px 12px;
   font-size: 12px;
-  color: #6b7280;
-  border-bottom: 1px solid var(--ant-color-border, #eef0f3);
+  color: var(--muted);
+  border-bottom: 1px solid var(--line);
 }
 .artifact-web-title {
   white-space: nowrap;
@@ -51,7 +51,7 @@ const label = computed(() => props.deployment ? props.artifact.command || url.va
   height: 65vh;
   border: 0;
   display: block;
-  background: #fff;
+  background: var(--panel);
 }
 .artifact-web-link {
   display: block;
@@ -61,13 +61,13 @@ const label = computed(() => props.deployment ? props.artifact.command || url.va
 .artifact-deploy-info {
   padding: 12px;
   margin: 0;
-  color: #6b7280;
+  color: var(--muted);
   font-size: 13px;
 }
 .artifact-deploy-error {
   padding: 12px;
   margin: 0;
-  color: #ef4444;
+  color: var(--danger);
   font-size: 13px;
   white-space: pre-wrap;
   word-break: break-word;

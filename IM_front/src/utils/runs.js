@@ -6,7 +6,7 @@ const statusLabels = { pending: '等待执行', running: '执行中', finished: 
 export function isActive(run) { return Boolean(run) && !finished.has(run.status) }
 export function runStatusLabel(status) { return statusLabels[status] || status || '' }
 export function statusColor(status) {
-  return { finished: 'green', failed: 'red', cancelled: 'orange', running: 'blue' }[status] || 'default'
+  return { finished: 'success', failed: 'error', cancelled: 'warning', running: 'processing' }[status] || 'default'
 }
 
 /** 合并任务状态。晚到的旧状态不会覆盖新状态，结束的任务不会重新变成进行中。 */
