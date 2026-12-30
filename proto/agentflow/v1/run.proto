@@ -88,6 +88,13 @@ message RunOptions {
   string owner_id = 1;  // 发起任务的用户
   string workspace_id = 2;
   bool memory_write = 3;
+  KnowledgeScope knowledge = 4;  // 不填时不能查知识库
+}
+
+// 这次运行可以查哪些知识库。只在发起任务的用户自己的知识库里生效。
+message KnowledgeScope {
+  bool all = 1;                  // 全部知识库，包括以后新建的
+  repeated string base_ids = 2;  // all 为 false 时使用；为空表示关闭
 }
 
 message MemoryScope {

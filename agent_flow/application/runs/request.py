@@ -23,6 +23,8 @@ class RunRequest:
     input_file_ids: tuple[str, ...] = ()
     memory_scope: dict[str, str] = field(default_factory=dict)
     memory_write_enabled: bool = False
+    # {"all": 是否全部, "base_ids": 指定的知识库}，为 None 时不能查知识库。
+    knowledge_scope: dict[str, Any] | None = None
 
     def __post_init__(self):
         for name in ("run_id", "lead_agent_id", "workspace_id", "owner_id"):
@@ -52,5 +54,6 @@ class RunRequest:
             "history": list(self.history), "pinned_context": list(self.pinned_context),
             "input_file_ids": list(self.input_file_ids), "workspace_id": self.workspace_id,
             "workspace_path": workspace_path, "project_path": project_path or workspace_path, "memory_scope": scope,
-            "memory_write_enabled": self.memory_write_enabled, "status": "pending", "plan": {}, "final": "",
+            "memory_write_enabled": self.memory_write_enabled, "knowledge_scope": self.knowledge_scope,
+            "status": "pending", "plan": {}, "final": "",
             "started_at": None, "finished_at": None}

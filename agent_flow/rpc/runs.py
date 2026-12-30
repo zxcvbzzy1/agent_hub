@@ -19,6 +19,12 @@ Context = grpc.aio.ServicerContext
 RATING_NAMES = {run_pb2.RUN_RATING_UNSPECIFIED: "", run_pb2.RUN_RATING_GOOD: "good", run_pb2.RUN_RATING_BAD: "bad"}
 
 
+def _knowledge_scope(options: run_pb2.RunOptions) -> dict[str, Any] | None:
+    if not options.HasField("knowledge"):
+        return None
+    return {"all": options.knowledge.all, "base_ids": list(dict.fromkeys(options.knowledge.base_ids))}
+
+
 class RunServicer(run_pb2_grpc.RunServiceServicer):
     def __init__(self, runs: RunService, confirmations: HumanConfirmationService, answers: QuestionAnswerService):
         self._runs, self._confirmations, self._answers = runs, confirmations, answers
@@ -35,7 +41,8 @@ class RunServicer(run_pb2_grpc.RunServiceServicer):
             history=tuple({"role": item.role, "content": item.content} for item in request.history),
             pinned_context=tuple(request.pinned_context),
             input_file_ids=tuple(item.file_id for item in request.input_files),
-            memory_scope=scope, memory_write_enabled=request.options.memory_write))
+            memory_scope=scope, memory_write_enabled=request.options.memory_write,
+            knowledge_scope=_knowledge_scope(request.options)))
         return run_pb2.StartRunResponse(run=run_message(record))
 
     async def WatchRun(self, request: run_pb2.WatchRunRequest,

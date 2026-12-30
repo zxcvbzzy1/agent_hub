@@ -8,4 +8,5 @@ mongomock
 pytest
 pytest-asyncio
 pytest-timeout
+reportlab
 ruff

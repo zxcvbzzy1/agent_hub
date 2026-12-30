@@ -79,6 +79,17 @@ class DocumentStore:
             failed = {item['index'] for item in exc.details.get('writeErrors', [])}
             return {e['event_id'] for i, e in enumerate(events) if i not in failed}
 
+    def insert_many(self, collection: str, documents: list[dict[str, Any]]) -> None:
+        """批量写入，不返回内容，也不补充时间。"""
+        if documents:
+            self._db[collection].insert_many([dict(document) for document in documents], ordered=False)
+
+    def set_many(self, collection: str, items: list[tuple[dict[str, Any], dict[str, Any]]]) -> None:
+        """一次更新多条记录，每项是查询条件和要修改的字段。不会新建记录。"""
+        if items:
+            self._db[collection].bulk_write([UpdateOne(query, {"$set": changes}) for query, changes in items],
+                                            ordered=False)
+
     def ensure_index(self, collection: str, keys: list[tuple[str, int]], **kwargs: Any) -> None:
         # Unique indexes enforce business invariants: failure must not be hidden.
         self._db[collection].create_index(keys, **kwargs)

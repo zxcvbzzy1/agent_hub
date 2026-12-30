@@ -28,7 +28,8 @@ async def receive_header(requests: AsyncIterator[Any]) -> Any:
 
 
 @asynccontextmanager
-async def receive_file(requests: AsyncIterator[Any], temporary: Callable[[], Path]):
+async def receive_file(requests: AsyncIterator[Any], temporary: Callable[[], Path],
+                       limit: int = MAX_FILE_BYTES):
     """接收到结尾的摘要为止，返回临时文件和摘要。退出时删除没有被移走的临时文件。"""
     path = await asyncio.to_thread(temporary)
     try:
@@ -36,7 +37,7 @@ async def receive_file(requests: AsyncIterator[Any], temporary: Callable[[], Pat
         with path.open("wb") as stream:
             while (item := await _next(requests)).WhichOneof("item") == "chunk":
                 size += len(item.chunk)
-                if size > MAX_FILE_BYTES:
+                if size > limit:
                     raise ValueError("文件超过大小上限")
                 digest.update(item.chunk)
                 await asyncio.to_thread(stream.write, item.chunk)

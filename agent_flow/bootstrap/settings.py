@@ -98,6 +98,18 @@ class TrainingSettings(Section):
     record: bool = True
 
 
+class EmbeddingSettings(Section):
+    """向量服务，使用 OpenAI 兼容的 /embeddings 接口。base_url 留空时只用关键词检索。"""
+
+    base_url: str = ""
+    model: str = ""
+    api_key: str = ""
+
+
+class KnowledgeSettings(Section):
+    embedding: EmbeddingSettings = EmbeddingSettings()
+
+
 class LangfuseSettings(Section):
     base_url: str = ""
     public_key: str = ""
@@ -115,6 +127,7 @@ class Settings(Section):
     workspace: WorkspaceSettings = WorkspaceSettings()
     storage: StorageSettings = StorageSettings()
     memory: MemorySettings = MemorySettings()
+    knowledge: KnowledgeSettings = KnowledgeSettings()
     training: TrainingSettings = TrainingSettings()
     langfuse: LangfuseSettings = LangfuseSettings()
 
@@ -133,6 +146,8 @@ class Settings(Section):
             problems.append(f"llm.providers 里没有 {self.llm.default}")
         elif not self.llm.selected().base_url or not self.llm.selected().model:
             problems.append(f"必须填写 llm.providers.{self.llm.default} 的 base_url 和 model")
+        if bool(self.knowledge.embedding.base_url) != bool(self.knowledge.embedding.model):
+            problems.append("knowledge.embedding 的 base_url 和 model 必须同时填写")
         if self.langfuse.base_url and not (self.langfuse.public_key and self.langfuse.secret_key):
             problems.append("填写 langfuse.base_url 后，必须同时填写 public_key 和 secret_key")
         if self.env == "prod" and self.langfuse.base_url and self.langfuse.content == "full":
@@ -159,7 +174,8 @@ class Settings(Section):
     def secrets(self) -> list[str]:
         """上报监控数据前需要遮盖的值。"""
         return [value for value in (self.grpc.token, self.redis.url, self.mongo.url, self.memory.api_key,
-                                    self.memory.typesafe_api_key, self.langfuse.secret_key,
+                                    self.memory.typesafe_api_key, self.knowledge.embedding.api_key,
+                                    self.langfuse.secret_key,
                                     *(item.api_key for item in self.llm.providers.values())) if value]
 
 

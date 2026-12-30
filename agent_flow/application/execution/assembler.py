@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import uuid
 from collections.abc import Sequence
+from dataclasses import asdict
 from typing import Any, Protocol
 
 from application.execution.compaction import ContextCompactor
@@ -11,12 +12,15 @@ from domain.agent.definition import DEFAULT_EXECUTOR_ID, AgentDefinition
 from domain.agent.plan.providers import DelegatesProvider
 from domain.agent.prompts import DELEGATION_GUIDE, TEMPORARY_ROLE
 from domain.context.context import ContextEngine
+from domain.context.providers import ContextProvider
+from domain.knowledge.providers import KnowledgeProvider
 from domain.memory.long.providers import MemoryDocumentProvider
 
 DELEGATE_TOOL = "delegate_agent"
 LOAD_IMAGES_TOOL = "load_images"
 MEMORY_TOOL = "manage_memory"
 CREATION_TOOLS = ("create_agent", "create_conversation")
+KNOWLEDGE_TOOLS = ("search_knowledge", "read_knowledge")
 MAX_REQUIRED_REMINDERS = 2
 TEMPORARY_KINDS = {"react": "llm", "vlm": "vlm"}
 
@@ -25,6 +29,12 @@ class ContextBuilder(Protocol):
     def build_engine(self, context_id: str) -> ContextEngine: ...
 
     def build_for(self, definition: AgentDefinition, owner_id: str) -> ContextEngine: ...
+
+
+def _insert_after_tools(agent: Agent, provider: ContextProvider) -> None:
+    providers = agent.context_engine.providers
+    position = next((index + 1 for index, item in enumerate(providers) if item.name == "available_tools"), 0)
+    providers.insert(position, provider)
 
 
 class AgentAssembler:
@@ -62,11 +72,20 @@ class AgentAssembler:
 
     def _finish(self, agent: Agent, *, creation: bool = False) -> None:
         """创建工具只留给带队的智能体。默认执行者的工具范围包含所有分类，所以要单独排除。"""
-        excluded = {DELEGATE_TOOL, LOAD_IMAGES_TOOL} | (set() if creation else set(CREATION_TOOLS))
+        excluded = {DELEGATE_TOOL, LOAD_IMAGES_TOOL, *KNOWLEDGE_TOOLS} | (set() if creation else set(CREATION_TOOLS))
         agent.restrict_tools(set(agent.tool_names()) - excluded)
+        if agent.run.knowledge and agent.agent_type == "executor":
+            self._allow_knowledge(agent)
         if agent.visual:
             agent.grant_tools(LOAD_IMAGES_TOOL)
         self._compactor.bind(agent)
+
+    @staticmethod
+    def _allow_knowledge(agent: Agent) -> None:
+        """只给执行者开放。会话没有选择知识库，或者里面还没有资料时，看不到这些工具。"""
+        agent.grant_tools(*KNOWLEDGE_TOOLS)
+        agent.states["knowledge"] = [asdict(item) for item in agent.run.knowledge]
+        _insert_after_tools(agent, KnowledgeProvider())
 
     @staticmethod
     def allow_delegation(agent: Agent) -> None:
@@ -76,9 +95,7 @@ class AgentAssembler:
         agent.states["delegates"] = [
             {"agent_id": item.agent_id, "name": item.name, "description": item.description,
              "required": item.agent_id in scope.required} for item in scope.available.values()]
-        providers = agent.context_engine.providers
-        position = next((index + 1 for index, item in enumerate(providers) if item.name == "available_tools"), 0)
-        providers.insert(position, DelegatesProvider())
+        _insert_after_tools(agent, DelegatesProvider())
         agent.guides.append(DELEGATION_GUIDE)
 
         reminders = 0

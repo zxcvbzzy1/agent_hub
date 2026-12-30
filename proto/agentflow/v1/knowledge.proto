@@ -1,0 +1,200 @@
+syntax = "proto3";
+
+package agentflow.v1;
+
+import "google/protobuf/timestamp.proto";
+
+option go_package = "agenthub/gen/agentflow/v1;agentflowv1";
+
+// 知识库：资料的上传、处理和检索。知识库只有创建者能看到，不是自己的按不存在处理。
+service KnowledgeService {
+  rpc ListKnowledgeBases(ListKnowledgeBasesRequest) returns (ListKnowledgeBasesResponse);
+  rpc CreateKnowledgeBase(CreateKnowledgeBaseRequest) returns (CreateKnowledgeBaseResponse);
+  rpc UpdateKnowledgeBase(UpdateKnowledgeBaseRequest) returns (UpdateKnowledgeBaseResponse);
+  // 同时删除里面的全部资料。
+  rpc DeleteKnowledgeBase(DeleteKnowledgeBaseRequest) returns (DeleteKnowledgeBaseResponse);
+
+  rpc ListKnowledgeDocuments(ListKnowledgeDocumentsRequest) returns (ListKnowledgeDocumentsResponse);
+  // 原文件保存后立即返回，解析和计算向量在后台进行。
+  rpc UploadKnowledgeDocument(stream UploadKnowledgeDocumentRequest) returns (UploadKnowledgeDocumentResponse);
+  rpc DeleteKnowledgeDocument(DeleteKnowledgeDocumentRequest) returns (DeleteKnowledgeDocumentResponse);
+  // 重新处理失败的资料，或者补上没有算完的向量。
+  rpc RetryKnowledgeDocument(RetryKnowledgeDocumentRequest) returns (RetryKnowledgeDocumentResponse);
+  rpc ListKnowledgeChunks(ListKnowledgeChunksRequest) returns (ListKnowledgeChunksResponse);
+  rpc DownloadKnowledgeDocument(DownloadKnowledgeDocumentRequest) returns (stream DownloadKnowledgeDocumentResponse);
+
+  // 与智能体查资料时使用相同的检索，供用户检查效果。
+  rpc SearchKnowledge(SearchKnowledgeRequest) returns (SearchKnowledgeResponse);
+}
+
+message KnowledgeBase {
+  string base_id = 1;
+  string name = 2;
+  string description = 3;  // 告诉智能体里面有什么
+  int32 document_count = 4;
+  int32 ready_count = 5;  // 可以检索的资料数量
+  int64 size = 6;         // 全部原文件的字节数
+  google.protobuf.Timestamp created_at = 7;
+  google.protobuf.Timestamp updated_at = 8;
+}
+
+enum KnowledgeDocumentStatus {
+  KNOWLEDGE_DOCUMENT_STATUS_UNSPECIFIED = 0;
+  KNOWLEDGE_DOCUMENT_STATUS_WAITING = 1;
+  KNOWLEDGE_DOCUMENT_STATUS_PARSING = 2;
+  KNOWLEDGE_DOCUMENT_STATUS_EMBEDDING = 3;  // 已经可以用关键词检索
+  KNOWLEDGE_DOCUMENT_STATUS_READY = 4;
+  KNOWLEDGE_DOCUMENT_STATUS_FAILED = 5;
+}
+
+message KnowledgeDocument {
+  string document_id = 1;
+  string base_id = 2;
+  string name = 3;
+  int64 size = 4;
+  KnowledgeDocumentStatus status = 5;
+  string error = 6;           // 失败的原因
+  string embedding_error = 7;  // 向量没有算完的原因，此时只能用关键词检索
+  int32 chunk_count = 8;
+  int32 page_count = 9;  // 没有页码的格式为 0
+  google.protobuf.Timestamp created_at = 10;
+  google.protobuf.Timestamp updated_at = 11;
+}
+
+message KnowledgeChunk {
+  int32 position = 1;  // 在资料里的顺序，从 0 开始
+  string heading = 2;
+  int32 page = 3;
+  string text = 4;
+}
+
+message KnowledgeHit {
+  string base_id = 1;
+  string document_id = 2;
+  string document_name = 3;
+  KnowledgeChunk chunk = 4;
+  double keyword_score = 5;  // 没有被关键词命中时为 0
+  double similarity = 6;     // 没有被向量命中时为 0
+  bool by_keyword = 7;
+  bool by_vector = 8;
+}
+
+message ListKnowledgeBasesRequest {
+  string owner_id = 1;
+}
+
+message ListKnowledgeBasesResponse {
+  repeated KnowledgeBase bases = 1;
+}
+
+message CreateKnowledgeBaseRequest {
+  string owner_id = 1;
+  string name = 2;
+  string description = 3;
+}
+
+message CreateKnowledgeBaseResponse {
+  KnowledgeBase base = 1;
+}
+
+message UpdateKnowledgeBaseRequest {
+  string owner_id = 1;
+  string base_id = 2;
+  optional string name = 3;
+  optional string description = 4;
+}
+
+message UpdateKnowledgeBaseResponse {
+  KnowledgeBase base = 1;
+}
+
+message DeleteKnowledgeBaseRequest {
+  string owner_id = 1;
+  string base_id = 2;
+}
+
+message DeleteKnowledgeBaseResponse {}
+
+message ListKnowledgeDocumentsRequest {
+  string owner_id = 1;
+  string base_id = 2;
+}
+
+message ListKnowledgeDocumentsResponse {
+  repeated KnowledgeDocument documents = 1;
+}
+
+message UploadKnowledgeDocumentHeader {
+  string owner_id = 1;
+  string base_id = 2;
+  string name = 3;
+}
+
+message UploadKnowledgeDocumentRequest {
+  oneof item {
+    UploadKnowledgeDocumentHeader header = 1;  // 最先发送
+    bytes chunk = 2;
+    string sha256 = 3;  // 最后发送
+  }
+}
+
+message UploadKnowledgeDocumentResponse {
+  KnowledgeDocument document = 1;
+  bool existed = 2;  // 知识库里已经有内容相同的资料，返回的是原来那份
+}
+
+message DeleteKnowledgeDocumentRequest {
+  string owner_id = 1;
+  string base_id = 2;
+  string document_id = 3;
+}
+
+message DeleteKnowledgeDocumentResponse {}
+
+message RetryKnowledgeDocumentRequest {
+  string owner_id = 1;
+  string base_id = 2;
+  string document_id = 3;
+}
+
+message RetryKnowledgeDocumentResponse {
+  KnowledgeDocument document = 1;
+}
+
+message ListKnowledgeChunksRequest {
+  string owner_id = 1;
+  string base_id = 2;
+  string document_id = 3;
+  int32 start = 4;
+  int32 limit = 5;
+}
+
+message ListKnowledgeChunksResponse {
+  KnowledgeDocument document = 1;
+  repeated KnowledgeChunk chunks = 2;
+}
+
+message DownloadKnowledgeDocumentRequest {
+  string owner_id = 1;
+  string base_id = 2;
+  string document_id = 3;
+}
+
+message DownloadKnowledgeDocumentResponse {
+  oneof item {
+    KnowledgeDocument document = 1;  // 最先发送
+    bytes chunk = 2;
+    string sha256 = 3;  // 最后发送
+  }
+}
+
+message SearchKnowledgeRequest {
+  string owner_id = 1;
+  repeated string base_ids = 2;
+  string query = 3;
+}
+
+message SearchKnowledgeResponse {
+  repeated KnowledgeHit hits = 1;
+  string notice = 2;  // 例如向量服务不可用，这次只用了关键词
+}

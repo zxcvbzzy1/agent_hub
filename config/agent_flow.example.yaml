@@ -36,6 +36,11 @@ memory:
   model: ""                   # 提取记忆的模型，留空时使用 llm.default
   base_url: ""
   api_key: ""
+knowledge:
+  embedding:                  # 向量服务，OpenAI 兼容的 /embeddings 接口。留空时知识库只用关键词检索
+    base_url: ""              # 例如 https://dashscope.aliyuncs.com/compatible-mode/v1，或本机 Ollama 的 http://127.0.0.1:11434/v1
+    model: ""                 # 例如 text-embedding-v4；更换后启动时会重新计算全部向量
+    api_key: ""
 training:
   record: true                # 保存每次模型调用的完整过程，用来导出训练数据；关闭后新的任务不能导出
 langfuse:

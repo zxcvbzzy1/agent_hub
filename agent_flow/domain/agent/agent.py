@@ -11,6 +11,7 @@ from domain.agent.delegation import DelegationScope
 from domain.agent.images import ImageReference
 from domain.agent.prompts import executor_prompt, planner_role
 from domain.context.context import ContextEngine
+from domain.knowledge.models import KnowledgeSource
 from domain.memory.long.document import MemoryDocumentSnapshot
 
 
@@ -30,6 +31,8 @@ class RunScope:
     memory_enabled: bool = False
     owner_id: str = ""
     workspace_id: str = ""
+    # 这次可以查的知识库，为空时不提供查资料的工具。
+    knowledge: tuple[KnowledgeSource, ...] = ()
 
     def __post_init__(self):
         if not self.run_id or not self.work_path:

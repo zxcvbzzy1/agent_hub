@@ -23,6 +23,7 @@ from domain.agent.delegation import DelegationScope
 from domain.agent.images import ImageReference
 from domain.agent.plan.orchestrator import PlanOrchestrator
 from domain.execution import INTERNAL_REASONS, ExecutionRevoked, current_run_id, ensure_execution_active
+from domain.knowledge.models import KnowledgeSource
 
 log = logging.getLogger(__name__)
 STEP_CONTEXT_ID = "default_step"
@@ -38,6 +39,10 @@ class RunInputs(Protocol):
         ...
 
 
+class RunKnowledge(Protocol):
+    def sources(self, owner_id: str, scope: dict[str, Any] | None) -> tuple[KnowledgeSource, ...]: ...
+
+
 @dataclass(frozen=True)
 class RunLimits:
     max_parallel_agents: int = 3
@@ -49,13 +54,13 @@ class RunExecutor:
     def __init__(self, *, states: RunStates, events: RunEvents, control: ExecutionControl,
                  agents: AgentDefinitions, assembler: AgentAssembler, executor: AgentExecutionService,
                  runner: AgentRunner, model: AgentTextModel, images: ImageRuntime, inputs: RunInputs,
-                 memory: RunMemoryCoordinator, questions: SystemQuestions, observer: Observer,
+                 memory: RunMemoryCoordinator, questions: SystemQuestions, observer: Observer, knowledge: RunKnowledge,
                  limits: RunLimits, build_step_context: Callable[[str], Any]):
         self._states, self._events, self._control = states, events, control
         self._agents, self._assembler, self._executor = agents, assembler, executor
         self._runner, self._model, self._images = runner, model, images
         self._inputs, self._memory, self._questions = inputs, memory, questions
-        self._observer, self._limits = observer, limits
+        self._observer, self._limits, self._knowledge = observer, limits, knowledge
         self._build_step_context = build_step_context
 
     async def run(self, record: dict[str, Any]) -> None:
@@ -84,8 +89,10 @@ class RunExecutor:
         await ensure_execution_active()
         with self._observer.run(record) as span:
             memory = await self._memory.prepare(record)
+            # 旧的运行记录里没有 knowledge_scope。
+            knowledge = await asyncio.to_thread(self._knowledge.sources, record["owner_id"], record.get("knowledge_scope"))
             scope = RunScope(record["run_id"], record["workspace_path"], tuple(record["pinned_context"]), memory,
-                             self._memory.enabled(record), record["owner_id"], record["workspace_id"])
+                             self._memory.enabled(record), record["owner_id"], record["workspace_id"], knowledge)
             prompt, images = await asyncio.to_thread(self._inputs.prepare, record)
             async with self._images.scope():
                 mode = self._run_plan if record["mode"] == "plan" else self._run_lead

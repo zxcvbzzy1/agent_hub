@@ -10,8 +10,8 @@ from domain.agent.agent import Agent
 from domain.tool import Tool, ToolContext, ToolError
 
 # 组装智能体时由系统决定是否提供，不能写进方案。
-MANAGED_TOOLS = frozenset({"ask_user", "delegate_agent", "load_images", "manage_memory", "create_agent",
-                           "create_conversation"})
+MANAGED_TOOLS = frozenset({"ask_user", "delegate_agent", "load_images", "manage_memory", "search_knowledge",
+                           "read_knowledge", "create_agent", "create_conversation"})
 _CONVERSATION = {
     "title": {"type": "string", "description": "会话标题"},
     "member_agent_ids": {"type": "array", "items": {"type": "string"},

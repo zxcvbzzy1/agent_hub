@@ -23,6 +23,7 @@ from application.memory.management import MemoryManagementService
 from application.memory.service import LongTermMemoryService
 from application.metrics.service import ModelPerformanceService
 from application.ports.agents import Observer
+from application.ports.knowledge import Embedder
 from application.runs.answers import QuestionAnswerService
 from application.runs.executor import RunExecutor, RunLimits
 from application.runs.service import RunService
@@ -39,6 +40,7 @@ from application.tooling.creation import create_agent_tool, create_conversation_
 from application.tooling.deploy import deploy_tool
 from application.tooling.diff_editor import diff_editor_tool
 from application.tooling.invoker import ToolInvoker
+from application.tooling.knowledge import read_knowledge_tool, search_knowledge_tool
 from application.tooling.registry import ToolRegistry
 from application.training.recorder import TrainingRecorder
 from application.training.service import TrainingExportService
@@ -46,6 +48,7 @@ from application.workspaces.edits import FileEditService
 from application.workspaces.inputs import InputFileService
 from application.workspaces.service import WorkspaceService
 from bootstrap.agent_runner import TOOL_CALL_MODE, ToolCallMode, build_agent_runner
+from bootstrap.knowledge import build_embedder, build_knowledge
 from bootstrap.long_memory import build_long_memory
 from bootstrap.models import build_models
 from bootstrap.observability import build_observer
@@ -85,8 +88,8 @@ BUILTIN_SKILLS = Path(__file__).resolve().parents[1] / "skills"
 
 class Container:
     def __init__(self, settings: Settings, *, models: ModelDirectory | None = None, observer: Observer | None = None,
-                 mode: ToolCallMode = TOOL_CALL_MODE):
-        """models 和 observer 只在测试时传入。"""
+                 embedder: Embedder | None = None, mode: ToolCallMode = TOOL_CALL_MODE):
+        """models、observer 和 embedder 只在测试时传入。"""
         self.settings = settings
         self.store = DocumentStore(settings.mongo.url, settings.mongo.database)
         self.runtime = RedisRuntime(self.store, url=settings.redis.url, prefix=settings.redis.key_prefix,
@@ -102,6 +105,8 @@ class Container:
         self._build_catalog()
         self._build_workspaces()
         self._build_memory()
+        self.knowledge = build_knowledge(embedder or build_embedder(settings.knowledge.embedding), self.store,
+                                         self._data / "knowledge")
         self._build_execution()
 
     def _build_catalog(self) -> None:
@@ -153,7 +158,8 @@ class Container:
             executor=RunExecutor(
                 states=states, events=self.events, control=self.runtime, agents=self.agents, assembler=assembler,
                 executor=executor, runner=runner, model=text, images=images, inputs=self.inputs, memory=coordinator,
-                questions=questions, observer=observer, build_step_context=self.contexts.build_engine,
+                questions=questions, observer=observer, knowledge=self.knowledge.service,
+                build_step_context=self.contexts.build_engine,
                 limits=RunLimits(limits.max_parallel_agents, limits.max_delegations, limits.max_replan_rounds)))
 
     def _register_tools(self, executor: AgentExecutionService, delegation: DelegationService) -> None:
@@ -161,7 +167,8 @@ class Container:
                 bash_tool(), file_tool(), recall_skill_tool(self.retriever), diff_editor_tool(self.edits),
                 deploy_tool(self.deployments), inline_artifact_tool(), load_images_tool(executor),
                 ask_user_tool(self.confirmations), manage_memory_tool(MemoryCommandService(self.memory, self.runs)),
-                delegate_agent_tool(delegation)):
+                delegate_agent_tool(delegation), search_knowledge_tool(self.knowledge.retriever),
+                read_knowledge_tool(self.knowledge.retriever)):
             self.registry.add(binding)
         # 可以分配给新智能体的工具从已经登记的工具里选，所以最后登记。
         self.registry.add(create_agent_tool(self.confirmations, [tool.name for tool in self.registry.tools()]))
@@ -173,8 +180,8 @@ class Container:
         return Services(
             runs=self.run_service, confirmations=self.confirmations, agents=self.agents, contexts=self.contexts,
             answers=QuestionAnswerService(self.runs, self.inputs, self.confirmations),
-            skills=self.skills, memory=self.memory_management, performance=self.performance, training=self.training,
-            workspaces=self.workspaces,
+            skills=self.skills, knowledge=self.knowledge.service, retriever=self.knowledge.retriever,
+            memory=self.memory_management, performance=self.performance, training=self.training, workspaces=self.workspaces,
             edits=self.edits, inputs=self.inputs, deployments=self.deployments)
 
     async def start(self) -> None:
@@ -185,10 +192,13 @@ class Container:
         await self.deployments.start()
         await self.memory.processing.start()
         await self.memory.documents.start()
+        await asyncio.to_thread(self.knowledge.service.resume_deletions)
+        await self.knowledge.processor.start()
 
     async def close(self) -> None:
         """先停止运行中的任务，再关闭它们依赖的连接。某一步出错不影响后面的步骤。"""
         for name, step in (("runs", self.runtime.close), ("deployments", self.deployments.close),
+                           ("knowledge", self.knowledge.processor.close),
                            ("memory documents", self.memory.documents.close),
                            ("memory processing", self.memory.processing.close), ("text model", self.models.text.close),
                            ("vision model", self.models.vision.close), ("model calls", self.model_calls.close)):
@@ -196,5 +206,6 @@ class Container:
                 await step()
             except Exception:
                 log.exception("Could not close %s", name)
+        self.knowledge.retriever.close()
         await asyncio.to_thread(self.observer.close)
         await asyncio.to_thread(self.store.close)
