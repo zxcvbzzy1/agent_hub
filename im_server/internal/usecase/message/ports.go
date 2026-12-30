@@ -4,11 +4,11 @@ import (
 	"context"
 	"time"
 
-	"agenthub/internal/domain/agent"
-	"agenthub/internal/domain/clock"
-	"agenthub/internal/domain/conversation"
-	"agenthub/internal/domain/event"
-	"agenthub/internal/domain/message"
+	"agenthub/internal/legacy/domain/agent"
+	"agenthub/internal/legacy/domain/conversation"
+	"agenthub/internal/legacy/domain/message"
+	"agenthub/internal/shared/clock"
+	"agenthub/internal/shared/event"
 )
 
 // Repository 保存消息。查不到时返回 NotFound。

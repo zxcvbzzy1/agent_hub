@@ -9,12 +9,12 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"agenthub/internal/domain/conversation"
-	"agenthub/internal/domain/event"
-	"agenthub/internal/domain/fault"
-	"agenthub/internal/domain/file"
-	"agenthub/internal/domain/message"
-	"agenthub/internal/domain/run"
+	"agenthub/internal/legacy/domain/conversation"
+	"agenthub/internal/legacy/domain/file"
+	"agenthub/internal/legacy/domain/message"
+	"agenthub/internal/legacy/domain/run"
+	"agenthub/internal/shared/event"
+	"agenthub/internal/shared/fault"
 )
 
 // 需要一次性的 MongoDB，没有设置地址时跳过。每个用例使用自己的库，结束后删除。

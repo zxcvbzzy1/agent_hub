@@ -5,7 +5,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"agenthub/internal/domain/agent"
+	"agenthub/internal/legacy/domain/agent"
 )
 
 func (h handler) listAgents(c *gin.Context) {

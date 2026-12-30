@@ -10,8 +10,8 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"agenthub/internal/domain/artifact"
-	"agenthub/internal/domain/file"
+	"agenthub/internal/legacy/domain/artifact"
+	"agenthub/internal/legacy/domain/file"
 )
 
 const (

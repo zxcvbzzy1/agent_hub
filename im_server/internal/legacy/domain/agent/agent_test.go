@@ -5,7 +5,7 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
-	"agenthub/internal/domain/run"
+	"agenthub/internal/legacy/domain/run"
 )
 
 var visible = []Agent{

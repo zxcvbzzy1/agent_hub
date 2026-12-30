@@ -8,9 +8,9 @@ import (
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
 
-	"agenthub/internal/domain/artifact"
-	"agenthub/internal/domain/clock"
-	"agenthub/internal/domain/file"
+	"agenthub/internal/legacy/domain/artifact"
+	"agenthub/internal/legacy/domain/file"
+	"agenthub/internal/shared/clock"
 )
 
 type fileDoc struct {

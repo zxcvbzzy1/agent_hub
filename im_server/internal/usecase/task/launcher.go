@@ -5,11 +5,11 @@ import (
 	"fmt"
 	"strings"
 
-	"agenthub/internal/domain/conversation"
-	"agenthub/internal/domain/fault"
-	"agenthub/internal/domain/file"
-	"agenthub/internal/domain/message"
-	"agenthub/internal/domain/run"
+	"agenthub/internal/legacy/domain/conversation"
+	"agenthub/internal/legacy/domain/file"
+	"agenthub/internal/legacy/domain/message"
+	"agenthub/internal/legacy/domain/run"
+	"agenthub/internal/shared/fault"
 )
 
 const (

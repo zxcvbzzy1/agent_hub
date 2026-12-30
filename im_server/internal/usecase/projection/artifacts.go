@@ -3,8 +3,8 @@ package projection
 import (
 	"strings"
 
-	"agenthub/internal/domain/message"
-	"agenthub/internal/domain/run"
+	"agenthub/internal/legacy/domain/message"
+	"agenthub/internal/legacy/domain/run"
 )
 
 const artifactPrefix = "artifacts."

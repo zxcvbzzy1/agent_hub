@@ -11,11 +11,11 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"agenthub/internal/domain/clock"
-	"agenthub/internal/domain/event"
-	"agenthub/internal/domain/fault"
-	"agenthub/internal/domain/message"
-	"agenthub/internal/domain/run"
+	"agenthub/internal/legacy/domain/message"
+	"agenthub/internal/legacy/domain/run"
+	"agenthub/internal/shared/clock"
+	"agenthub/internal/shared/event"
+	"agenthub/internal/shared/fault"
 )
 
 // world 用内存实现全部依赖，记录写入的内容。

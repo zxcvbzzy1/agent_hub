@@ -19,10 +19,10 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"agenthub/internal/domain/event"
-	"agenthub/internal/domain/fault"
-	"agenthub/internal/domain/file"
-	"agenthub/internal/domain/run"
+	"agenthub/internal/legacy/domain/file"
+	"agenthub/internal/legacy/domain/run"
+	"agenthub/internal/shared/event"
+	"agenthub/internal/shared/fault"
 )
 
 type stubEvents struct {

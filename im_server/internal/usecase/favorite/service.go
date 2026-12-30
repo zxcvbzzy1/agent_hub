@@ -6,11 +6,11 @@ import (
 	"fmt"
 	"time"
 
-	"agenthub/internal/domain/clock"
-	"agenthub/internal/domain/conversation"
-	"agenthub/internal/domain/event"
-	"agenthub/internal/domain/favorite"
-	"agenthub/internal/domain/message"
+	"agenthub/internal/legacy/domain/conversation"
+	"agenthub/internal/legacy/domain/favorite"
+	"agenthub/internal/legacy/domain/message"
+	"agenthub/internal/shared/clock"
+	"agenthub/internal/shared/event"
 )
 
 // Repository 保存收藏。查不到时返回 NotFound。

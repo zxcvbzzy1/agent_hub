@@ -8,9 +8,9 @@ import (
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 
-	"agenthub/internal/domain/clock"
-	"agenthub/internal/domain/fault"
-	"agenthub/internal/domain/message"
+	"agenthub/internal/legacy/domain/message"
+	"agenthub/internal/shared/clock"
+	"agenthub/internal/shared/fault"
 )
 
 type partDoc struct {

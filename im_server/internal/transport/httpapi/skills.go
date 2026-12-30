@@ -5,7 +5,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"agenthub/internal/domain/skill"
+	"agenthub/internal/legacy/domain/skill"
 )
 
 type skillRequest struct {

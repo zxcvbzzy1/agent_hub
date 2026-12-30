@@ -6,7 +6,7 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"agenthub/internal/domain/clock"
+	"agenthub/internal/shared/clock"
 )
 
 // MaxSize 是单个附件的大小上限。

@@ -8,9 +8,9 @@ import (
 
 	"go.mongodb.org/mongo-driver/v2/bson"
 
-	"agenthub/internal/domain/clock"
-	"agenthub/internal/domain/event"
-	"agenthub/internal/domain/fault"
+	"agenthub/internal/shared/clock"
+	"agenthub/internal/shared/event"
+	"agenthub/internal/shared/fault"
 )
 
 // eventDoc 保存编码后的事件，读取历史时不需要重新解析。

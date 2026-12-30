@@ -6,9 +6,9 @@ import (
 	"log/slog"
 	"time"
 
-	"agenthub/internal/domain/clock"
-	"agenthub/internal/domain/event"
-	"agenthub/internal/domain/file"
+	"agenthub/internal/legacy/domain/file"
+	"agenthub/internal/shared/clock"
+	"agenthub/internal/shared/event"
 )
 
 // Repository 保存文件记录。查不到时返回 NotFound。

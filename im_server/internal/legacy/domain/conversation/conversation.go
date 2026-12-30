@@ -4,10 +4,10 @@ package conversation
 import (
 	"strings"
 
-	"agenthub/internal/domain/clock"
-	"agenthub/internal/domain/fault"
-	"agenthub/internal/domain/message"
-	"agenthub/internal/domain/run"
+	"agenthub/internal/legacy/domain/message"
+	"agenthub/internal/legacy/domain/run"
+	"agenthub/internal/shared/clock"
+	"agenthub/internal/shared/fault"
 )
 
 // DefaultTitle 是没有填写标题时使用的名称。

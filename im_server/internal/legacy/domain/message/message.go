@@ -4,8 +4,8 @@ package message
 import (
 	"strings"
 
-	"agenthub/internal/domain/clock"
-	"agenthub/internal/domain/fault"
+	"agenthub/internal/shared/clock"
+	"agenthub/internal/shared/fault"
 )
 
 // MaxAttachments 是一条消息最多携带的附件数量。

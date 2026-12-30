@@ -14,7 +14,7 @@ import (
 
 	"github.com/google/uuid"
 
-	"agenthub/internal/domain/fault"
+	"agenthub/internal/shared/fault"
 )
 
 const (

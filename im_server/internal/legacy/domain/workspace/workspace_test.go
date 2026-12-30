@@ -5,7 +5,7 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
-	"agenthub/internal/domain/fault"
+	"agenthub/internal/shared/fault"
 )
 
 func TestValidateImport(t *testing.T) {

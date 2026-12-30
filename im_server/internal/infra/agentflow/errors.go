@@ -7,7 +7,7 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
-	"agenthub/internal/domain/fault"
+	"agenthub/internal/shared/fault"
 )
 
 const unavailable = "智能体服务暂时不可用，请稍后重试"

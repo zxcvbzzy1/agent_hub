@@ -5,8 +5,8 @@ import (
 
 	"go.mongodb.org/mongo-driver/v2/bson"
 
-	"agenthub/internal/domain/clock"
-	"agenthub/internal/domain/favorite"
+	"agenthub/internal/legacy/domain/favorite"
+	"agenthub/internal/shared/clock"
 )
 
 type favoriteDoc struct {

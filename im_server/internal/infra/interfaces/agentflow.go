@@ -1,0 +1,288 @@
+package interfaces
+
+import (
+	"context"
+	"io"
+	"iter"
+
+	"agenthub/internal/shared/clock"
+)
+
+// RunEvent 是运行过程中的一条事件。
+type RunEvent struct {
+	ID          string
+	RunID       string
+	Name        string
+	AgentID     string
+	ExecutionID string
+	Payload     map[string]any
+	CreatedAt   clock.Seconds
+}
+
+// StreamKind 是运行事件流里一项的类型。
+type StreamKind int
+
+// Reset 表示之前收到的内容作废；Ready 表示历史已经发完；Checkpoint 只更新游标。
+const (
+	StreamEvent StreamKind = iota
+	StreamReset
+	StreamReady
+	StreamCheckpoint
+)
+
+// StreamItem 是运行事件流里的一项。
+type StreamItem struct {
+	Kind   StreamKind
+	Cursor string
+	Event  RunEvent
+}
+
+// RunSnapshot 是 agent_flow 里保存的运行结果。
+type RunSnapshot struct {
+	Status          string
+	Final           string
+	Error           string
+	ErrorCode       string
+	CancelRequested bool
+	Plan            map[string]any
+	Health          map[string]any
+	StartedAt       clock.Seconds
+	FinishedAt      clock.Seconds
+}
+
+// HistoryItem 是发给智能体的一条历史消息。
+type HistoryItem struct {
+	Role    string
+	Content string
+}
+
+// InputFile 是发给智能体的文件，内容要先上传。
+type InputFile struct {
+	FileID string
+	SHA256 string
+}
+
+// StartRequest 是启动一次运行所需的全部内容。
+type StartRequest struct {
+	Run           RunRecord
+	Prompt        string
+	UserQuestion  string
+	History       []HistoryItem
+	PinnedContext []string
+	Files         []InputFile
+}
+
+// RunGateway 控制 agent_flow 里的运行。
+type RunGateway interface {
+	// StartRun 启动运行，相同的编号只执行一次。
+	StartRun(ctx context.Context, request StartRequest) error
+	GetRun(ctx context.Context, runID string) (RunSnapshot, error)
+	CancelRun(ctx context.Context, runID string) error
+	DeleteRun(ctx context.Context, runID string) error
+	// WatchRun 先返回历史，再返回实时事件，运行结束后停止。
+	WatchRun(ctx context.Context, runID, cursor, agentID string) iter.Seq2[StreamItem, error]
+	ListRunEvents(ctx context.Context, runID string) ([]RunEvent, error)
+	GetContextUsage(ctx context.Context, runID string) ([]map[string]any, error)
+}
+
+// QuestionReply 是用户对一个问题的回答。
+type QuestionReply struct {
+	QuestionID string
+	Selected   []string
+	Text       string
+}
+
+// ConfirmationGateway 处理运行中的审批和提问。
+type ConfirmationGateway interface {
+	ListConfirmations(ctx context.Context, runID string) ([]map[string]any, error)
+	ResolveConfirmation(ctx context.Context, runID, confirmationID string, approved bool, reason string) (map[string]any, error)
+	AnswerQuestion(ctx context.Context, runID, questionID string, answers []QuestionReply, files []InputFile) (map[string]any, error)
+}
+
+// InputFileGateway 管理 agent_flow 里的附件副本。
+type InputFileGateway interface {
+	// Upload 上传 agent_flow 还没有的附件。
+	Upload(ctx context.Context, ownerID string, files []FileRecord) error
+	DeleteInputFile(ctx context.Context, ownerID, fileID string) error
+}
+
+// AgentRecord 是用户可以看到的智能体。
+type AgentRecord struct {
+	ID         string
+	Name       string
+	Type       string
+	ContextID  string
+	RolePrompt string
+	Metadata   map[string]any
+	OwnerID    string
+	Builtin    bool
+	ToolNames  []string
+	ToolFields []string
+	CreatedAt  clock.Seconds
+	UpdatedAt  clock.Seconds
+}
+
+// ToolSelection 是智能体可以使用的工具。
+type ToolSelection struct {
+	Names  []string
+	Fields []string
+}
+
+// AgentDraft 是新建智能体的内容。
+type AgentDraft struct {
+	Name       string
+	Type       string
+	RolePrompt string
+	Metadata   map[string]any
+	Tools      *ToolSelection
+}
+
+// AgentChanges 是对智能体的修改，nil 表示不变。
+type AgentChanges struct {
+	Name       *string
+	RolePrompt *string
+	Metadata   map[string]any
+	Tools      *ToolSelection
+}
+
+// BuilderTurn 是创建助手对话里的一条内容。
+type BuilderTurn struct {
+	Role    string
+	Content string
+}
+
+// BuilderReply 是创建助手的回复和当前草稿。
+type BuilderReply struct {
+	Reply string
+	Draft map[string]any
+	Ready bool
+}
+
+// AgentCatalog 查询和修改智能体。
+type AgentCatalog interface {
+	ListAgents(ctx context.Context, userID string) ([]AgentRecord, error)
+	GetAgent(ctx context.Context, userID, agentID string) (AgentRecord, error)
+	CreateAgent(ctx context.Context, userID string, draft AgentDraft) (AgentRecord, error)
+	UpdateAgent(ctx context.Context, userID, agentID string, changes AgentChanges) (AgentRecord, error)
+	DeleteAgent(ctx context.Context, userID, agentID string) error
+	ListContexts(ctx context.Context, userID string) ([]map[string]any, error)
+	BuildAgent(ctx context.Context, turns []BuilderTurn, draft map[string]any) (BuilderReply, error)
+}
+
+// ToolRecord 是工具目录里的一项。
+type ToolRecord struct {
+	Name        string
+	Description string
+	Field       string
+	InputSchema map[string]any
+}
+
+// ToolCatalog 查询工具，并按智能体保存工具设置。
+type ToolCatalog interface {
+	ListTools(ctx context.Context) ([]ToolRecord, error)
+	GetToolConfig(ctx context.Context, userID, agentID string) (map[string]any, error)
+	UpdateToolConfig(ctx context.Context, userID, agentID string, config map[string]any) (map[string]any, error)
+}
+
+// SkillRecord 是一个技能。技能对所有人可见，只有创建者可以修改。
+type SkillRecord struct {
+	ID          string
+	Name        string
+	Description string
+	Content     string
+	Tags        []string
+	OwnerID     string
+	Builtin     bool
+}
+
+// SkillCatalog 管理技能。
+type SkillCatalog interface {
+	ListSkills(ctx context.Context) ([]SkillRecord, error)
+	GetSkill(ctx context.Context, id string) (SkillRecord, error)
+	CreateSkill(ctx context.Context, userID string, skill SkillRecord) (SkillRecord, error)
+	UpdateSkill(ctx context.Context, userID string, skill SkillRecord) (SkillRecord, error)
+	CopySkill(ctx context.Context, userID, id string) (SkillRecord, error)
+	DeleteSkill(ctx context.Context, userID, id string) error
+}
+
+// WorkspaceRef 指向 agent_flow 里的一个工作目录。
+type WorkspaceRef struct {
+	ID      string
+	OwnerID string
+}
+
+// WorkspaceGateway 管理工作目录和里面的文件，文件都在 agent_flow 所在的机器上。
+type WorkspaceGateway interface {
+	// CreateWorkspace 的 path 为空时由系统分配目录，否则登记已有目录。
+	CreateWorkspace(ctx context.Context, ownerID, path string) (string, error)
+	DeleteWorkspace(ctx context.Context, ownerID, workspaceID string) error
+	// WriteFile 写入文件，同名文件会被替换。
+	WriteFile(ctx context.Context, ref WorkspaceRef, path string, content io.Reader) error
+	ApplyEdit(ctx context.Context, ref WorkspaceRef, editID string) (map[string]any, error)
+	SaveText(ctx context.Context, ref WorkspaceRef, path, content, baseSHA string) (map[string]any, error)
+	FileHistory(ctx context.Context, ref WorkspaceRef, path string) (map[string]any, error)
+	RevertFile(ctx context.Context, ref WorkspaceRef, path string, version int) (map[string]any, error)
+}
+
+// DeploymentRecord 是智能体部署的网页或服务。
+type DeploymentRecord struct {
+	ID        string
+	RunID     string
+	AgentID   string
+	Kind      string
+	Title     string
+	URL       string
+	Port      int
+	Status    string
+	Command   string
+	Entry     string
+	Error     string
+	CreatedAt clock.Seconds
+	LastSeen  clock.Seconds
+}
+
+// DeploymentGateway 管理自己的部署。
+type DeploymentGateway interface {
+	ListDeployments(ctx context.Context, ownerID string) ([]DeploymentRecord, error)
+	StopDeployment(ctx context.Context, ownerID, id string) (DeploymentRecord, error)
+	RestartDeployment(ctx context.Context, ownerID, id string) (DeploymentRecord, error)
+	KeepAliveDeployment(ctx context.Context, ownerID, id string) error
+	// DownloadDeployment 下载部署的文件，返回 ZIP。
+	DownloadDeployment(ctx context.Context, ownerID, id string) (io.ReadCloser, error)
+}
+
+// MemoryFilter 是记忆列表的筛选条件。
+type MemoryFilter struct {
+	Query          string
+	Status         string
+	ConversationID string
+	Page           int
+	PageSize       int
+}
+
+// MemoryStore 查询、试查和删除记忆。结果由 agent_flow 定义，原样返回。
+type MemoryStore interface {
+	ListMemories(ctx context.Context, userID string, filter MemoryFilter) (map[string]any, error)
+	GetMemory(ctx context.Context, userID, blockID string) (map[string]any, error)
+	DeleteMemory(ctx context.Context, userID, blockID string) (map[string]any, error)
+	GetMemorySource(ctx context.Context, userID, sourceID string) (map[string]any, error)
+	GetMemoryDocument(ctx context.Context, userID string) (map[string]any, error)
+	ListMemoryConversations(ctx context.Context, userID string) ([]string, error)
+	TestRecall(ctx context.Context, userID, query string, settings map[string]any) (map[string]any, error)
+}
+
+// MemoryBatches 查看和处理记忆的整理批次。
+type MemoryBatches interface {
+	ListMemoryBatches(ctx context.Context, userID string, page, pageSize int) (map[string]any, error)
+	GetMemoryBatch(ctx context.Context, userID, batchID string) (map[string]any, error)
+	RetryMemoryBatch(ctx context.Context, userID, batchID string) (map[string]any, error)
+	DeleteMemoryBatch(ctx context.Context, userID, batchID string) (map[string]any, error)
+}
+
+// MemorySettings 读取和保存记忆的设置。
+type MemorySettings interface {
+	GetRetrievalSettings(ctx context.Context, userID string) (map[string]any, error)
+	UpdateRetrievalSettings(ctx context.Context, userID string, settings map[string]any) (map[string]any, error)
+	GetProcessingSettings(ctx context.Context, userID string) (map[string]any, error)
+	UpdateProcessingSettings(ctx context.Context, userID string, settings map[string]any) (map[string]any, error)
+}

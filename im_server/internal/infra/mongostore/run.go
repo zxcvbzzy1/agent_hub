@@ -5,8 +5,8 @@ import (
 
 	"go.mongodb.org/mongo-driver/v2/bson"
 
-	"agenthub/internal/domain/clock"
-	"agenthub/internal/domain/run"
+	"agenthub/internal/legacy/domain/run"
+	"agenthub/internal/shared/clock"
 )
 
 type cardDoc struct {

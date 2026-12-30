@@ -7,7 +7,7 @@ import (
 	"iter"
 
 	pb "agenthub/gen/agentflow/v1"
-	"agenthub/internal/domain/run"
+	"agenthub/internal/legacy/domain/run"
 )
 
 var statuses = map[pb.RunStatus]run.Status{

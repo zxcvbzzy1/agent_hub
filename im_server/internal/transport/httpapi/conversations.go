@@ -5,9 +5,9 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"agenthub/internal/domain/conversation"
-	"agenthub/internal/domain/message"
-	"agenthub/internal/domain/run"
+	"agenthub/internal/legacy/domain/conversation"
+	"agenthub/internal/legacy/domain/message"
+	"agenthub/internal/legacy/domain/run"
 )
 
 type conversationRequest struct {

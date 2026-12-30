@@ -5,7 +5,7 @@ import (
 	"io"
 	"strings"
 
-	"agenthub/internal/domain/fault"
+	"agenthub/internal/shared/fault"
 )
 
 // Limits 是目录导入的上限。

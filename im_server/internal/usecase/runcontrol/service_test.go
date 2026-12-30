@@ -7,7 +7,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"agenthub/internal/domain/run"
+	"agenthub/internal/legacy/domain/run"
 	"agenthub/internal/usecase/runcontrol"
 )
 

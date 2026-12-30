@@ -4,8 +4,8 @@ package favorite
 import (
 	"strings"
 
-	"agenthub/internal/domain/clock"
-	"agenthub/internal/domain/fault"
+	"agenthub/internal/shared/clock"
+	"agenthub/internal/shared/fault"
 )
 
 // Favorite 是会话里的一条收藏。

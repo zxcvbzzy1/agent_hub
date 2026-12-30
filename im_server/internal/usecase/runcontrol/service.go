@@ -7,8 +7,8 @@ import (
 	"iter"
 	"time"
 
-	"agenthub/internal/domain/fault"
-	"agenthub/internal/domain/run"
+	"agenthub/internal/legacy/domain/run"
+	"agenthub/internal/shared/fault"
 )
 
 // launchPoll 是等待任务启动时的查询间隔。

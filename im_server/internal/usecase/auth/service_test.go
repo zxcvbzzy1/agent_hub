@@ -11,7 +11,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"agenthub/internal/domain/identity"
+	"agenthub/internal/legacy/domain/identity"
 )
 
 type fakeUsers struct {

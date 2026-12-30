@@ -5,7 +5,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"agenthub/internal/domain/memory"
+	"agenthub/internal/legacy/domain/memory"
 )
 
 const maxPage = 1_000_000

@@ -6,9 +6,9 @@ import (
 	"fmt"
 	"log/slog"
 
-	"agenthub/internal/domain/conversation"
-	"agenthub/internal/domain/fault"
-	"agenthub/internal/domain/run"
+	"agenthub/internal/legacy/domain/conversation"
+	"agenthub/internal/legacy/domain/run"
+	"agenthub/internal/shared/fault"
 )
 
 const batch = 20

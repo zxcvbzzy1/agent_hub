@@ -13,8 +13,8 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"agenthub/internal/domain/fault"
-	"agenthub/internal/domain/workspace"
+	"agenthub/internal/legacy/domain/workspace"
+	"agenthub/internal/shared/fault"
 )
 
 const (

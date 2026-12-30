@@ -6,12 +6,12 @@ import (
 	"fmt"
 	"io"
 
-	"agenthub/internal/domain/clock"
-	"agenthub/internal/domain/event"
-	"agenthub/internal/domain/fault"
-	"agenthub/internal/domain/file"
-	"agenthub/internal/domain/ident"
-	"agenthub/internal/domain/message"
+	"agenthub/internal/legacy/domain/file"
+	"agenthub/internal/legacy/domain/message"
+	"agenthub/internal/shared/clock"
+	"agenthub/internal/shared/event"
+	"agenthub/internal/shared/fault"
+	"agenthub/internal/shared/ident"
 )
 
 const sweepBatch = 100

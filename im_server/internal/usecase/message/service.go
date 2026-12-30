@@ -6,11 +6,11 @@ import (
 	"fmt"
 	"slices"
 
-	"agenthub/internal/domain/clock"
-	"agenthub/internal/domain/event"
-	"agenthub/internal/domain/fault"
-	"agenthub/internal/domain/ident"
-	"agenthub/internal/domain/message"
+	"agenthub/internal/legacy/domain/message"
+	"agenthub/internal/shared/clock"
+	"agenthub/internal/shared/event"
+	"agenthub/internal/shared/fault"
+	"agenthub/internal/shared/ident"
 )
 
 // MaxWindow 是一页最多返回的消息数。

@@ -3,7 +3,7 @@ package auth
 import (
 	"context"
 
-	"agenthub/internal/domain/identity"
+	"agenthub/internal/legacy/domain/identity"
 )
 
 // UserRepository 保存用户。用户名或邮箱重复时，Create 返回 ErrUsernameTaken 或 ErrEmailTaken；

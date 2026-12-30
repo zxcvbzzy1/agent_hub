@@ -15,9 +15,9 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"agenthub/internal/domain/event"
-	"agenthub/internal/domain/identity"
-	"agenthub/internal/domain/run"
+	"agenthub/internal/legacy/domain/identity"
+	"agenthub/internal/legacy/domain/run"
+	"agenthub/internal/shared/event"
 )
 
 const heartbeat = 15 * time.Second

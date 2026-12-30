@@ -5,7 +5,7 @@ import (
 	"math"
 
 	pb "agenthub/gen/agentflow/v1"
-	"agenthub/internal/domain/memory"
+	"agenthub/internal/legacy/domain/memory"
 )
 
 // ListMemories 返回一页记忆。

@@ -5,8 +5,8 @@ import (
 	"context"
 	"fmt"
 
-	"agenthub/internal/domain/conversation"
-	"agenthub/internal/domain/memory"
+	"agenthub/internal/legacy/domain/conversation"
+	"agenthub/internal/legacy/domain/memory"
 )
 
 // Browser 查询和删除记忆。

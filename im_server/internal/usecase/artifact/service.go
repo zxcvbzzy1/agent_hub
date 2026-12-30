@@ -11,10 +11,10 @@ import (
 	"path"
 	"time"
 
-	"agenthub/internal/domain/artifact"
-	"agenthub/internal/domain/clock"
-	"agenthub/internal/domain/fault"
-	"agenthub/internal/domain/file"
+	"agenthub/internal/legacy/domain/artifact"
+	"agenthub/internal/legacy/domain/file"
+	"agenthub/internal/shared/clock"
+	"agenthub/internal/shared/fault"
 )
 
 const (

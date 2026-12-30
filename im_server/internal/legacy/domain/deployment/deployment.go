@@ -1,7 +1,7 @@
 // Package deployment 定义智能体部署的网页和服务。
 package deployment
 
-import "agenthub/internal/domain/clock"
+import "agenthub/internal/shared/clock"
 
 // Deployment 是一个部署。
 type Deployment struct {

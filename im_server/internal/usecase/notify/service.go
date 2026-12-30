@@ -9,9 +9,9 @@ import (
 	"iter"
 	"time"
 
-	"agenthub/internal/domain/clock"
-	"agenthub/internal/domain/event"
-	"agenthub/internal/domain/fault"
+	"agenthub/internal/shared/clock"
+	"agenthub/internal/shared/event"
+	"agenthub/internal/shared/fault"
 )
 
 const (

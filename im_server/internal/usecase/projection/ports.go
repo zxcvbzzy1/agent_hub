@@ -6,10 +6,10 @@ import (
 	"log/slog"
 	"time"
 
-	"agenthub/internal/domain/clock"
-	"agenthub/internal/domain/event"
-	"agenthub/internal/domain/message"
-	"agenthub/internal/domain/run"
+	"agenthub/internal/legacy/domain/message"
+	"agenthub/internal/legacy/domain/run"
+	"agenthub/internal/shared/clock"
+	"agenthub/internal/shared/event"
 )
 
 // RunRepository 保存任务的进度。

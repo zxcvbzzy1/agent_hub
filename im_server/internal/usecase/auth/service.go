@@ -9,7 +9,7 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"agenthub/internal/domain/identity"
+	"agenthub/internal/legacy/domain/identity"
 )
 
 const (

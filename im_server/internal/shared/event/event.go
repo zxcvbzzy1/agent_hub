@@ -4,7 +4,7 @@ package event
 import (
 	"encoding/json"
 
-	"agenthub/internal/domain/clock"
+	"agenthub/internal/shared/clock"
 )
 
 // 会话事件流里的事件名称。运行产生的事件沿用 agent_flow 的名称。
@@ -34,6 +34,8 @@ type Event struct {
 	ExecutionID    string         `json:"execution_id"`
 	Payload        map[string]any `json:"payload"`
 	CreatedAt      clock.Seconds  `json:"created_at"`
+	// Transient 表示只推送不保存，用于可以重新查询的状态。
+	Transient bool `json:"-"`
 }
 
 // Record 是已经编码的事件，保存和推送时不再解析内容。

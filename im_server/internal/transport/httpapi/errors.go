@@ -8,8 +8,8 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"agenthub/internal/domain/fault"
-	"agenthub/internal/domain/identity"
+	"agenthub/internal/legacy/domain/identity"
+	"agenthub/internal/shared/fault"
 )
 
 // abort 返回与旧接口相同的错误格式。

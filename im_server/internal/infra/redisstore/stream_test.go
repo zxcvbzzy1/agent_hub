@@ -12,7 +12,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"agenthub/internal/domain/event"
+	"agenthub/internal/shared/event"
 )
 
 // 需要一次性的 Redis，没有设置地址时跳过。只使用本次测试的前缀。

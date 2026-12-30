@@ -5,7 +5,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"agenthub/internal/domain/identity"
+	"agenthub/internal/legacy/domain/identity"
 )
 
 type registerRequest struct {

@@ -18,9 +18,9 @@ import (
 	"google.golang.org/grpc/status"
 
 	pb "agenthub/gen/agentflow/v1"
-	"agenthub/internal/domain/fault"
-	"agenthub/internal/domain/file"
-	"agenthub/internal/domain/run"
+	"agenthub/internal/legacy/domain/file"
+	"agenthub/internal/legacy/domain/run"
+	"agenthub/internal/shared/fault"
 )
 
 type fakeRuns struct {

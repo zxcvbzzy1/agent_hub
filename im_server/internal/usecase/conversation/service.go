@@ -7,12 +7,12 @@ import (
 	"slices"
 	"strings"
 
-	"agenthub/internal/domain/clock"
-	"agenthub/internal/domain/conversation"
-	"agenthub/internal/domain/event"
-	"agenthub/internal/domain/fault"
-	"agenthub/internal/domain/message"
-	"agenthub/internal/domain/run"
+	"agenthub/internal/legacy/domain/conversation"
+	"agenthub/internal/legacy/domain/message"
+	"agenthub/internal/legacy/domain/run"
+	"agenthub/internal/shared/clock"
+	"agenthub/internal/shared/event"
+	"agenthub/internal/shared/fault"
 )
 
 // Service 实现会话用例。

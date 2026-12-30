@@ -3,7 +3,7 @@ package httpapi
 import (
 	"github.com/gin-gonic/gin"
 
-	"agenthub/internal/domain/favorite"
+	"agenthub/internal/legacy/domain/favorite"
 )
 
 func (h handler) listFavorites(c *gin.Context) {

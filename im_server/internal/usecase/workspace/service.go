@@ -6,10 +6,10 @@ import (
 	"fmt"
 	"io"
 
-	"agenthub/internal/domain/conversation"
-	"agenthub/internal/domain/event"
-	"agenthub/internal/domain/run"
-	"agenthub/internal/domain/workspace"
+	"agenthub/internal/legacy/domain/conversation"
+	"agenthub/internal/legacy/domain/run"
+	"agenthub/internal/legacy/domain/workspace"
+	"agenthub/internal/shared/event"
 )
 
 // Conversations 读取自己的会话，并更新工作目录。

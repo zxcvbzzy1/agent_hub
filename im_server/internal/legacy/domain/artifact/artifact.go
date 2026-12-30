@@ -6,8 +6,8 @@ import (
 	"fmt"
 	"strings"
 
-	"agenthub/internal/domain/clock"
-	"agenthub/internal/domain/file"
+	"agenthub/internal/legacy/domain/file"
+	"agenthub/internal/shared/clock"
 )
 
 // MaxUpload 是上传产物的大小上限。

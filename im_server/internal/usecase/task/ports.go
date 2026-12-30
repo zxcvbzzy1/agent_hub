@@ -4,13 +4,13 @@ import (
 	"context"
 	"time"
 
-	"agenthub/internal/domain/agent"
-	"agenthub/internal/domain/conversation"
-	"agenthub/internal/domain/event"
-	"agenthub/internal/domain/favorite"
-	"agenthub/internal/domain/file"
-	"agenthub/internal/domain/message"
-	"agenthub/internal/domain/run"
+	"agenthub/internal/legacy/domain/agent"
+	"agenthub/internal/legacy/domain/conversation"
+	"agenthub/internal/legacy/domain/favorite"
+	"agenthub/internal/legacy/domain/file"
+	"agenthub/internal/legacy/domain/message"
+	"agenthub/internal/legacy/domain/run"
+	"agenthub/internal/shared/event"
 )
 
 // RunRepository 保存任务。查不到时返回 NotFound。

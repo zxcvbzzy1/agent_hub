@@ -5,13 +5,13 @@ import (
 	"context"
 	"fmt"
 
-	"agenthub/internal/domain/agent"
-	"agenthub/internal/domain/clock"
-	"agenthub/internal/domain/conversation"
-	"agenthub/internal/domain/event"
-	"agenthub/internal/domain/fault"
-	"agenthub/internal/domain/message"
-	"agenthub/internal/domain/run"
+	"agenthub/internal/legacy/domain/agent"
+	"agenthub/internal/legacy/domain/conversation"
+	"agenthub/internal/legacy/domain/message"
+	"agenthub/internal/legacy/domain/run"
+	"agenthub/internal/shared/clock"
+	"agenthub/internal/shared/event"
+	"agenthub/internal/shared/fault"
 )
 
 const (

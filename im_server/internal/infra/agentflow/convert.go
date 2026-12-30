@@ -6,8 +6,8 @@ import (
 	"google.golang.org/protobuf/types/known/structpb"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
-	"agenthub/internal/domain/clock"
-	"agenthub/internal/domain/fault"
+	"agenthub/internal/shared/clock"
+	"agenthub/internal/shared/fault"
 )
 
 func seconds(value *timestamppb.Timestamp) clock.Seconds {

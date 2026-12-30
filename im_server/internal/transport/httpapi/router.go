@@ -10,7 +10,7 @@ import (
 	"github.com/gin-gonic/gin"
 	sloggin "github.com/samber/slog-gin"
 
-	"agenthub/internal/domain/file"
+	"agenthub/internal/legacy/domain/file"
 )
 
 const maxJSONBody = 4 << 20

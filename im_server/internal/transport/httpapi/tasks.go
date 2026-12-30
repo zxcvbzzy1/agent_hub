@@ -5,8 +5,8 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"agenthub/internal/domain/message"
-	"agenthub/internal/domain/run"
+	"agenthub/internal/legacy/domain/message"
+	"agenthub/internal/legacy/domain/run"
 )
 
 // taskRequest 可以直接带上消息内容，也可以用 message_id 指定已经发送的消息。

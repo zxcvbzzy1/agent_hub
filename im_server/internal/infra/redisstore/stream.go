@@ -12,7 +12,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/redis/go-redis/v9"
 
-	"agenthub/internal/domain/event"
+	"agenthub/internal/shared/event"
 )
 
 const (

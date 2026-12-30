@@ -10,7 +10,7 @@ import (
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 
-	"agenthub/internal/domain/identity"
+	"agenthub/internal/legacy/domain/identity"
 )
 
 type userDoc struct {

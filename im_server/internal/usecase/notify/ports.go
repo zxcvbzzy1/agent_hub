@@ -7,8 +7,8 @@ import (
 	"log/slog"
 	"time"
 
-	"agenthub/internal/domain/clock"
-	"agenthub/internal/domain/event"
+	"agenthub/internal/shared/clock"
+	"agenthub/internal/shared/event"
 )
 
 // Store 保存事件，是历史事件的来源。

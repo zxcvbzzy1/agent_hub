@@ -4,8 +4,8 @@ package agent
 import (
 	"slices"
 
-	"agenthub/internal/domain/clock"
-	"agenthub/internal/domain/run"
+	"agenthub/internal/legacy/domain/run"
+	"agenthub/internal/shared/clock"
 )
 
 // 内置智能体的编号，与 agent_flow 一致。

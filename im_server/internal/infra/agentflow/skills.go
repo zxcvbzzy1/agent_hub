@@ -4,7 +4,7 @@ import (
 	"context"
 
 	pb "agenthub/gen/agentflow/v1"
-	"agenthub/internal/domain/skill"
+	"agenthub/internal/legacy/domain/skill"
 )
 
 func toSkill(item *pb.Skill) skill.Skill {

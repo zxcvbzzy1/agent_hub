@@ -10,7 +10,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"agenthub/internal/domain/fault"
+	"agenthub/internal/shared/fault"
 )
 
 func TestBlobsSaveOpenDelete(t *testing.T) {

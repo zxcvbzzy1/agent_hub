@@ -13,8 +13,8 @@ import (
 	"google.golang.org/grpc"
 
 	pb "agenthub/gen/agentflow/v1"
-	"agenthub/internal/domain/fault"
-	"agenthub/internal/domain/file"
+	"agenthub/internal/legacy/domain/file"
+	"agenthub/internal/shared/fault"
 )
 
 const (

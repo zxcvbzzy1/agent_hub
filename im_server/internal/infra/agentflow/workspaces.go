@@ -5,8 +5,8 @@ import (
 	"io"
 
 	pb "agenthub/gen/agentflow/v1"
-	"agenthub/internal/domain/deployment"
-	"agenthub/internal/domain/workspace"
+	"agenthub/internal/legacy/domain/deployment"
+	"agenthub/internal/legacy/domain/workspace"
 )
 
 func toRef(ref workspace.Ref) *pb.WorkspaceRef {

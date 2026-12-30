@@ -4,7 +4,7 @@ import (
 	"context"
 
 	pb "agenthub/gen/agentflow/v1"
-	"agenthub/internal/domain/agent"
+	"agenthub/internal/legacy/domain/agent"
 )
 
 func toAgent(item *pb.Agent) agent.Agent {

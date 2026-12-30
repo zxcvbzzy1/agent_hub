@@ -4,10 +4,10 @@ import (
 	"context"
 	"time"
 
-	"agenthub/internal/domain/event"
-	"agenthub/internal/domain/file"
-	"agenthub/internal/domain/message"
-	"agenthub/internal/domain/run"
+	"agenthub/internal/legacy/domain/file"
+	"agenthub/internal/legacy/domain/message"
+	"agenthub/internal/legacy/domain/run"
+	"agenthub/internal/shared/event"
 )
 
 // Messages 保存提问卡片和用户的回答。
