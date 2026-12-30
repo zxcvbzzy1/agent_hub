@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import { Modal, message } from 'ant-design-vue'
 import { EllipsisOutlined } from '@ant-design/icons-vue'
+import { exportTarget } from '@/composables/useTrainingExport'
 import { useChatStore } from '@/stores/chat'
 import { useConversationStore } from '@/stores/conversations'
 import { formatTime, plainText } from '@/utils/messages'
@@ -13,6 +14,7 @@ const conversationId = computed(() => props.item.conversation_id)
 const preview = computed(() => plainText(props.item.last_message) || '暂无内容')
 
 function update(changes) { conversations.update(conversationId.value, changes).catch(() => {}) }
+function openExport() { exportTarget.value = { conversationId: conversationId.value, title: `对话：${props.item.title}` } }
 function confirmRemove() {
   Modal.confirm({
     title: `删除对话「${props.item.title}」？`,
@@ -42,6 +44,7 @@ function confirmRemove() {
           <a-menu>
             <a-menu-item v-if="!item.archived" @click="update({ pinned: !item.pinned })">{{ item.pinned ? '取消置顶' : '置顶' }}</a-menu-item>
             <a-menu-item @click="update({ archived: !item.archived })">{{ item.archived ? '取消归档' : '归档' }}</a-menu-item>
+            <a-menu-item @click="openExport">导出训练数据</a-menu-item>
             <a-menu-item danger @click="confirmRemove">删除</a-menu-item>
           </a-menu>
         </template>

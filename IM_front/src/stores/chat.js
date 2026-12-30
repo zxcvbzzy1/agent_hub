@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia'
 import { markRaw } from 'vue'
 import { API_BASE_URL } from '@/api/http'
-import { conversationApi, favoriteApi, runApi } from '@/api/im'
+import { conversationApi, favoriteApi, messageApi, runApi } from '@/api/im'
 import { useConversationStore } from '@/stores/conversations'
 import { handleChatEvent } from '@/stores/chatEvents'
 import { EventStream } from '@/utils/eventStream'
@@ -100,6 +100,14 @@ export const useChatStore = defineStore('chat', {
       const others = this.messages.filter(item => item.message_id !== message.message_id)
       this.messages = [...others, message].sort(byTime)
       useConversationStore().touch(message)
+    },
+    setMetadata(messageId, metadata) {
+      this.messages = this.messages.map(item => item.message_id === messageId ? { ...item, metadata } : item)
+    },
+    /** 再点一次相同的评价表示取消。 */
+    async rate(message, rating) {
+      const { item } = await messageApi.rate(message.message_id, message.metadata.rating === rating ? '' : rating)
+      this.setMetadata(item.message_id, item.metadata)
     },
     applyRun(run) {
       const before = pendingConfirmations(this.runs[run.run_id]).join()

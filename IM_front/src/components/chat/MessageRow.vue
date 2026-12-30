@@ -2,7 +2,8 @@
 import { computed } from 'vue'
 import { message as toast } from 'ant-design-vue'
 import {
-  BranchesOutlined, CopyOutlined, DownloadOutlined, EditOutlined, ExpandAltOutlined, MessageOutlined,
+  BranchesOutlined, CopyOutlined, DislikeFilled, DislikeOutlined, DownloadOutlined, EditOutlined, ExpandAltOutlined,
+  LikeFilled, LikeOutlined, MessageOutlined,
   ReloadOutlined, StarFilled, StarOutlined,
 } from '@ant-design/icons-vue'
 import HumanQuestionCard from '@/components/HumanQuestionCard.vue'
@@ -42,6 +43,9 @@ const artifacts = computed(() => props.message.content_parts.filter(part => part
 const editable = computed(() => artifacts.value
   .map(part => editableFile(partArtifact(part), artifactRunId(part, props.message))).find(Boolean))
 const favorite = computed(() => chat.favorites.some(item => item.source_message_id === props.message.message_id))
+
+const rating = computed(() => props.message.metadata?.source === 'agent_reply' ? props.message.metadata.rating || '' : null)
+const rate = value => chat.rate(props.message, value).catch(() => {})
 
 async function attempt(work, done) {
   try { toast.success(done(await work())) } catch { /* 请求层已经提示错误。 */ }
@@ -83,11 +87,22 @@ function download() { downloadArtifacts(artifacts.value.map(partArtifact)).catch
         :submit="payload => chat.answerQuestion(message.run_id, question.confirmation_id, payload)" />
       <MessageParts v-else :message="message" @selection-edit="$emit('selection-edit', $event)"
         @expand="$emit('expand', $event)" @file-deleted="chat.markFileDeleted" />
+      <div v-if="rating !== null" class="message-rating">
+        <a-button type="text" size="small" title="好评" aria-label="好评" :aria-pressed="rating === 'good'" @click="rate('good')">
+          <template #icon><LikeFilled v-if="rating === 'good'" /><LikeOutlined v-else /></template>
+        </a-button>
+        <a-button type="text" size="small" title="差评" aria-label="差评" :aria-pressed="rating === 'bad'" @click="rate('bad')">
+          <template #icon><DislikeFilled v-if="rating === 'bad'" /><DislikeOutlined v-else /></template>
+        </a-button>
+      </div>
     </div>
   </article>
 </template>
 
 <style scoped>
 .human-question-bubble { width: fit-content; max-width: 100%; }
+.message-rating { display: flex; gap: 2px; margin: 6px 0 -4px -6px; }
+.message-rating .ant-btn { color: var(--muted); }
+.message-rating .ant-btn[aria-pressed='true'] { color: var(--accent); }
 .message-actions .is-favorited { color: var(--warning); }
 </style>

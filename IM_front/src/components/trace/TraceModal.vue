@@ -1,7 +1,8 @@
 <script setup>
 import { computed } from 'vue'
-import { StopOutlined } from '@ant-design/icons-vue'
+import { ExportOutlined, StopOutlined } from '@ant-design/icons-vue'
 import RunAvatars from '@/components/chat/RunAvatars.vue'
+import { exportTarget } from '@/composables/useTrainingExport'
 import { useAgentStore } from '@/stores/agents'
 import { useChatStore } from '@/stores/chat'
 import { formatDateTime } from '@/utils/messages'
@@ -16,6 +17,7 @@ const agents = useAgentStore()
 const chat = useChatStore()
 const run = computed(() => chat.runs[target.value?.runId] || null)
 const elapsed = computed(() => runElapsed(run.value))
+function openExport() { exportTarget.value = { runId: run.value.run_id, title: `任务：${run.value.prompt || '未命名'}` } }
 </script>
 
 <template>
@@ -27,6 +29,7 @@ const elapsed = computed(() => runElapsed(run.value))
           <div><strong>{{ runTitle(run, agents.name) }}</strong><a-tag :color="statusColor(run.status)">{{ runStatusLabel(run.status) }}</a-tag></div>
           <span>{{ formatDateTime(run.created_at) }} 开始{{ elapsed ? ` · 用时 ${duration(elapsed)}` : '' }}</span>
         </div>
+        <a-button v-if="!isActive(run)" aria-label="导出训练数据" @click="openExport"><template #icon><ExportOutlined /></template>导出训练数据</a-button>
         <a-button v-if="isActive(run) && !run.cancel_requested" danger aria-label="停止任务" @click="$emit('cancel', run)"><template #icon><StopOutlined /></template>停止任务</a-button>
       </div>
     </template>

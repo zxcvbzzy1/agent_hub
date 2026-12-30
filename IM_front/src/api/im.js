@@ -52,6 +52,17 @@ export const favoriteApi = {
   remove: favoriteId => http.delete(`${root}/favorites/${id(favoriteId)}`),
 }
 
+export const messageApi = {
+  // rating: good、bad，或者空表示取消
+  rate: (messageId, rating) => http.put(`${root}/messages/${id(messageId)}/rating`, { rating }),
+}
+
+// payload: { format, scope: { run_ids, conversation_id, since, until }, include_failed, include_reasoning }
+export const trainingApi = {
+  preview: payload => http.post(`${root}/training-exports/preview`, payload, { timeout: 60000 }),
+  download: payload => http.post(`${root}/training-exports`, payload, { responseType: 'blob', timeout: 0 }),
+}
+
 export const artifactApi = {
   list: () => http.get(`${root}/artifacts`),
   // payload: { filename, content_base64, content_type }

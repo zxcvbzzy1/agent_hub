@@ -15,6 +15,7 @@ import MessageRow from '@/components/chat/MessageRow.vue'
 import RunPanel from '@/components/chat/RunPanel.vue'
 import SettingsDrawer from '@/components/chat/SettingsDrawer.vue'
 import TraceModal from '@/components/trace/TraceModal.vue'
+import TrainingExportModal from '@/components/training/TrainingExportModal.vue'
 import { useChatFiles } from '@/composables/useChatFiles'
 import { useChatPage } from '@/composables/useChatPage'
 import { useComposer } from '@/composables/useComposer'
@@ -119,6 +120,7 @@ onUnmounted(() => {
     <TraceModal v-model:target="traceTarget" @cancel="header.confirmCancel($event)" />
     <AgentFormModal v-model:open="agentForm.open" :agent="agentForm.agent" />
     <MessagePreview v-model:message="preview.message" :title="preview.title" @selection-edit="refer('selection', $event)" @file-deleted="chat.markFileDeleted" />
+    <TrainingExportModal />
     <FileEditModal v-model:target="editTarget" />
     <ApprovalModal />
   </main>

@@ -1,7 +1,7 @@
 // 事件名称与 EVENTS.md 一致。浏览器只能收到这里登记过的名称。
 export const conversationEventNames = [
   'conversation.created', 'conversation.updated',
-  'message.created', 'message.regenerated', 'message.action',
+  'message.created', 'message.updated', 'message.regenerated', 'message.action',
   'favorite.created', 'favorite.updated', 'favorite.deleted', 'file.deleted',
   'run.created', 'task.updated',
 ]

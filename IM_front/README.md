@@ -36,6 +36,7 @@ npm run build     # 生产构建，输出到 dist/
 | `composables/` | 组件共用的逻辑，例如输入草稿、会话设置、任务轨迹 |
 | `components/chat/` | 聊天页的各个部分：侧栏、消息、任务面板、智能体卡片、输入区和弹窗 |
 | `components/trace/` | 轨迹弹窗：可以选中时间段的时间线，以及这段时间里的事件 |
+| `components/training/` | 导出训练数据的弹窗，从轨迹弹窗和对话菜单打开 |
 | `components/agents/` | 智能体的表单、工具选择和对话式创建 |
 | `components/artifact/` | 产物卡片的各种内容 |
 | `utils/` | 不依赖界面的函数，单元测试放在同一目录 |
