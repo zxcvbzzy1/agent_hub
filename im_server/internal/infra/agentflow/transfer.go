@@ -131,9 +131,15 @@ func send[Req, Res any](ctx context.Context, content io.Reader, s sender[Req, Re
 	return nil
 }
 
+// chunk 是分块下载的一条响应，最后一条是摘要。
+type chunk interface {
+	GetChunk() []byte
+	GetSha256() string
+}
+
 // download 把分块的响应变成一个 Reader，结束时检查摘要。
 type download struct {
-	stream  grpc.ServerStreamingClient[pb.DownloadDeploymentResponse]
+	receive func() (chunk, error)
 	cancel  context.CancelFunc
 	idle    *time.Timer
 	sum     hash.Hash
@@ -141,9 +147,16 @@ type download struct {
 	done    bool
 }
 
-// newDownload 先读第一块，让部署不存在这类错误在打开时就返回。
-func newDownload(stream grpc.ServerStreamingClient[pb.DownloadDeploymentResponse], cancel context.CancelFunc) (io.ReadCloser, error) {
-	d := &download{stream: stream, cancel: cancel, idle: time.AfterFunc(idleTimeout, cancel), sum: sha256.New()}
+// newDownload 先读第一块，让部署不存在这类错误在打开时就返回。firstTimeout 是等待第一块的时间。
+func newDownload[Res any, Ptr interface {
+	*Res
+	chunk
+}](stream grpc.ServerStreamingClient[Res], cancel context.CancelFunc, firstTimeout time.Duration) (io.ReadCloser, error) {
+	d := &download{cancel: cancel, idle: time.AfterFunc(firstTimeout, cancel), sum: sha256.New(),
+		receive: func() (chunk, error) {
+			response, err := stream.Recv()
+			return Ptr(response), err //nolint:wrapcheck // 由 next 转换
+		}}
 	if err := d.next(); err != nil {
 		_ = d.Close()
 		return nil, err
@@ -152,7 +165,7 @@ func newDownload(stream grpc.ServerStreamingClient[pb.DownloadDeploymentResponse
 }
 
 func (d *download) next() error {
-	response, err := d.stream.Recv()
+	response, err := d.receive()
 	if errors.Is(err, io.EOF) {
 		return fault.New(fault.KindUnavailable, "下载中断，请重试")
 	}

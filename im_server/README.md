@@ -40,8 +40,8 @@ cmd → api、worker → flow → domain → infra/interfaces ← infra 的各�
 | 目录 | 内容 |
 | --- | --- |
 | `identity` | 注册、登录和令牌 |
-| `chat` | 会话、消息、收藏 |
-| `task` | 启动、取消和跟踪任务，智能体卡片 |
+| `chat` | 会话、消息、对回复的评价、收藏 |
+| `task` | 启动、取消和跟踪任务，智能体卡片，导出训练数据 |
 | `asset` | 附件、上传的产物和打包下载 |
 | `agent` | 智能体、技能、部署、工作目录、记忆和模型性能，数据都在 `agent_flow` |
 | `notification` | 事件的保存、推送和补发 |

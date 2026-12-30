@@ -61,6 +61,7 @@
 | --- | --- | --- |
 | `conversation.created`、`conversation.updated` | 会话新建，或标题、成员、工作目录等变化 | `conversation` |
 | `message.created` | 用户消息、智能体回复或提问已经保存 | `message` |
+| `message.updated` | 用户评价了智能体的回复 | `message_id`、`metadata`，评价在 `metadata.rating` |
 | `message.regenerated` | 开始重新生成，旧的回复已经删除 | `message_id`、`previous_run_id` |
 | `message.action` | 对消息做了操作，例如复制、引用、展开 | `message_id`、`action` |
 | `favorite.created`、`favorite.updated`、`favorite.deleted` | 收藏变化 | `favorite_id`、`favorite` |

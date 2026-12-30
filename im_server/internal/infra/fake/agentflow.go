@@ -7,6 +7,7 @@ import (
 	"iter"
 	"maps"
 	"slices"
+	"strings"
 
 	"agenthub/internal/infra/interfaces"
 	"agenthub/internal/shared/fault"
@@ -33,11 +34,14 @@ type AgentFlow struct {
 	Uploaded   []string
 	Workspaces map[string]bool
 	Written    map[string]string
+	Ratings    map[string]string
+	Exports    []interfaces.TrainingQuery
 }
 
 // NewAgentFlow 创建只有内置智能体的 agent_flow。
 func NewAgentFlow() *AgentFlow {
 	return &AgentFlow{Questions: map[string]map[string]any{}, Workspaces: map[string]bool{}, Written: map[string]string{},
+		Ratings: map[string]string{},
 		Agents: []interfaces.AgentRecord{{ID: "default_executor", Type: "executor"}, {ID: "default_planner", Type: "planner"},
 			{ID: "helper", Type: "executor"}}}
 }
@@ -77,6 +81,24 @@ func (f *AgentFlow) DeleteRun(_ context.Context, id string) error {
 	}
 	f.Deleted = append(f.Deleted, id)
 	return fault.NotFound("运行不存在")
+}
+
+// RateRun 实现 interfaces.RunGateway。
+func (f *AgentFlow) RateRun(_ context.Context, id, _, rating string) error {
+	f.Ratings[id] = rating
+	return nil
+}
+
+// PreviewTrainingExport 实现 interfaces.TrainingExports。
+func (f *AgentFlow) PreviewTrainingExport(_ context.Context, _ string, query interfaces.TrainingQuery) (map[string]any, error) {
+	f.Exports = append(f.Exports, query)
+	return map[string]any{"rows": len(query.RunIDs)}, nil
+}
+
+// ExportTrainingData 实现 interfaces.TrainingExports。
+func (f *AgentFlow) ExportTrainingData(_ context.Context, _ string, query interfaces.TrainingQuery) (io.ReadCloser, error) {
+	f.Exports = append(f.Exports, query)
+	return io.NopCloser(strings.NewReader("zip")), nil
 }
 
 // WatchRun 实现 interfaces.RunGateway。

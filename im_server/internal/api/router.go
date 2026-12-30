@@ -115,6 +115,7 @@ func (h handler) chatRoutes(r *gin.RouterGroup) {
 func (h handler) contentRoutes(r *gin.RouterGroup) {
 	r.POST("/messages/:id/actions", h.recordAction)
 	r.POST("/messages/:id/favorite", h.favoriteMessage)
+	r.PUT("/messages/:id/rating", h.rateMessage)
 	r.GET("/favorites", h.listFavorites)
 	r.POST("/favorites", h.createFavorite)
 	r.PATCH("/favorites/:id", h.updateFavorite)
@@ -125,6 +126,9 @@ func (h handler) contentRoutes(r *gin.RouterGroup) {
 	r.DELETE("/files/:id", h.deleteFile)
 	r.GET("/artifacts", h.listArtifacts)
 	r.GET("/artifacts/:id", h.getArtifact)
+
+	r.POST("/training-exports/preview", h.previewTrainingExport)
+	r.POST("/training-exports", h.exportTrainingData)
 
 	r.GET("/deployments", h.listDeployments)
 	r.DELETE("/deployments/:id", h.stopDeployment)

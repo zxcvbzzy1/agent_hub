@@ -118,5 +118,5 @@ func (c *Client) DownloadDeployment(ctx context.Context, ownerID, id string) (io
 		cancel()
 		return nil, translate(err)
 	}
-	return newDownload(stream, cancel)
+	return newDownload(stream, cancel, idleTimeout)
 }

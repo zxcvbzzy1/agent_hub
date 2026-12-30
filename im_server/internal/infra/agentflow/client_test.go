@@ -9,6 +9,7 @@ import (
 	"net"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -28,6 +29,7 @@ type fakeRuns struct {
 	attempts int
 	err      error
 	request  *pb.StartRunRequest
+	rating   *pb.RateRunRequest
 }
 
 func (f *fakeRuns) GetRun(ctx context.Context, _ *pb.GetRunRequest) (*pb.GetRunResponse, error) {
@@ -48,6 +50,11 @@ func (f *fakeRuns) GetRun(ctx context.Context, _ *pb.GetRunRequest) (*pb.GetRunR
 func (f *fakeRuns) StartRun(_ context.Context, request *pb.StartRunRequest) (*pb.StartRunResponse, error) {
 	f.request = request
 	return &pb.StartRunResponse{}, nil
+}
+
+func (f *fakeRuns) RateRun(_ context.Context, request *pb.RateRunRequest) (*pb.RateRunResponse, error) {
+	f.rating = request
+	return &pb.RateRunResponse{}, nil
 }
 
 func (f *fakeRuns) WatchRun(_ *pb.WatchRunRequest, stream grpc.ServerStreamingServer[pb.WatchRunResponse]) error {
@@ -122,6 +129,27 @@ func (fakeMetrics) GetModelPerformance(_ context.Context, request *pb.GetModelPe
 	return &pb.GetModelPerformanceResponse{Item: item}, err
 }
 
+type fakeTraining struct {
+	pb.UnimplementedTrainingServiceServer
+}
+
+// PreviewTrainingExport 把收到的参数原样返回。
+func (fakeTraining) PreviewTrainingExport(_ context.Context, request *pb.PreviewTrainingExportRequest) (*pb.PreviewTrainingExportResponse, error) {
+	query := request.GetQuery()
+	item, err := structpb.NewStruct(map[string]any{"owner": query.GetOwnerId(), "format": query.GetFormat(), "runs": len(query.GetRunIds()),
+		"since": query.GetSince().AsTime().Unix(), "until": query.GetUntil() != nil, "failed": query.GetIncludeFailed(),
+		"reasoning": query.GetIncludeReasoning()})
+	return &pb.PreviewTrainingExportResponse{Item: item}, err
+}
+
+// ExportTrainingData 发送的摘要和内容不一致。
+func (fakeTraining) ExportTrainingData(_ *pb.ExportTrainingDataRequest, stream grpc.ServerStreamingServer[pb.ExportTrainingDataResponse]) error {
+	if err := stream.Send(&pb.ExportTrainingDataResponse{Item: &pb.ExportTrainingDataResponse_Chunk{Chunk: []byte("zip")}}); err != nil {
+		return err
+	}
+	return stream.Send(&pb.ExportTrainingDataResponse{Item: &pb.ExportTrainingDataResponse_Sha256{Sha256: "不一致"}})
+}
+
 func connect(t *testing.T, runs *fakeRuns, workspaces *fakeWorkspaces) *Client {
 	t.Helper()
 	listener, err := (&net.ListenConfig{}).Listen(t.Context(), "tcp", "127.0.0.1:0")
@@ -130,6 +158,7 @@ func connect(t *testing.T, runs *fakeRuns, workspaces *fakeWorkspaces) *Client {
 	pb.RegisterRunServiceServer(server, runs)
 	pb.RegisterWorkspaceServiceServer(server, workspaces)
 	pb.RegisterMetricsServiceServer(server, fakeMetrics{})
+	pb.RegisterTrainingServiceServer(server, fakeTraining{})
 	go func() { _ = server.Serve(listener) }()
 	t.Cleanup(server.Stop)
 	client, err := Dial(Options{Address: listener.Addr().String(), Token: "secret"})
@@ -222,6 +251,32 @@ func TestDownload(t *testing.T) {
 	workspaces.broken = true
 	_, err = client.DownloadDeployment(t.Context(), "u", "d")
 	assert.True(t, fault.Is(err, fault.KindNotFound))
+}
+
+func TestTrainingExport(t *testing.T) {
+	client := connect(t, &fakeRuns{}, &fakeWorkspaces{})
+	query := interfaces.TrainingQuery{Format: "openai_sft", RunIDs: []string{"r"}, Since: time.Unix(100, 0), IncludeFailed: true}
+	item, err := client.PreviewTrainingExport(t.Context(), "u", query)
+	require.NoError(t, err)
+	assert.Equal(t, map[string]any{"owner": "u", "format": "openai_sft", "runs": 1.0, "since": 100.0, "until": false,
+		"failed": true, "reasoning": false}, item)
+
+	content, err := client.ExportTrainingData(t.Context(), "u", query)
+	require.NoError(t, err)
+	_, err = io.ReadAll(content)
+	assert.ErrorContains(t, err, "不完整")
+	require.NoError(t, content.Close())
+}
+
+func TestRateRun(t *testing.T) {
+	runs := &fakeRuns{}
+	client := connect(t, runs, &fakeWorkspaces{})
+	for rating, want := range map[string]pb.RunRating{"good": pb.RunRating_RUN_RATING_GOOD, "bad": pb.RunRating_RUN_RATING_BAD,
+		"": pb.RunRating_RUN_RATING_UNSPECIFIED} {
+		require.NoError(t, client.RateRun(t.Context(), "r", "u", rating))
+		assert.Equal(t, want, runs.rating.GetRating())
+	}
+	assert.Equal(t, "u", runs.rating.GetOwnerId())
 }
 
 func TestRemoteAddressNeedsTLS(t *testing.T) {

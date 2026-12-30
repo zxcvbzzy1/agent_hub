@@ -37,6 +37,7 @@ type Flows interface {
 	MessageFlows
 	TaskFlows
 	EditFlows
+	TrainingFlows
 	MemoryFlows
 }
 
@@ -55,6 +56,7 @@ type MessageFlows interface {
 	PostMessage(ctx context.Context, userID string, draft chat.MessageDraft) (chat.MessageView, error)
 	ListMessages(ctx context.Context, userID, conversationID, beforeID string, limit int) (flow.MessagePage, error)
 	RecordAction(ctx context.Context, userID, messageID, kind string, payload map[string]any) (chat.ActionView, error)
+	RateMessage(ctx context.Context, userID, messageID, rating string) (chat.MessageView, error)
 	CreateFavorite(ctx context.Context, userID, conversationID, title, content string) (chat.FavoriteView, error)
 	FavoriteMessage(ctx context.Context, userID, messageID, title string) (chat.FavoriteView, error)
 	UpdateFavorite(ctx context.Context, userID, id string, changes chat.FavoriteChanges) (chat.FavoriteView, error)
@@ -76,6 +78,12 @@ type EditFlows interface {
 	SaveText(ctx context.Context, userID, runID, path, content, baseSHA string) (map[string]any, error)
 	FileHistory(ctx context.Context, userID, runID, path string) (map[string]any, error)
 	RevertFile(ctx context.Context, userID, runID, path string, version int) (map[string]any, error)
+}
+
+// TrainingFlows 导出训练数据。conversationID 不为空时导出整个会话。
+type TrainingFlows interface {
+	PreviewTrainingExport(ctx context.Context, userID, conversationID string, query task.TrainingQuery) (map[string]any, error)
+	ExportTrainingData(ctx context.Context, userID, conversationID string, query task.TrainingQuery) (io.ReadCloser, error)
 }
 
 // MemoryFlows 查询带有会话名称的记忆。

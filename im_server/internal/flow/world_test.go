@@ -38,7 +38,7 @@ func newApp(t *testing.T) *app {
 	services := flow.Services{
 		Conversations: chat.NewConversationService(chats), Messages: chat.NewMessageService(chats),
 		Favorites: chat.NewFavoriteService(chats),
-		Tasks: task.NewService(task.Deps{Runs: w.Runs, Gateway: w.Flow, Confirmations: w.Flow, IDs: w.IDs, Registry: registry,
+		Tasks: task.NewService(task.Deps{Runs: w.Runs, Gateway: w.Flow, Confirmations: w.Flow, Training: w.Flow, IDs: w.IDs, Registry: registry,
 			Now: w.Clock.Now, Logger: w.Logger, LaunchWindow: time.Minute}),
 		Files: asset.NewFileService(asset.FileDeps{Files: w.Files, Links: w.Links, Blobs: w.Blobs, Remote: w.Flow, IDs: w.IDs,
 			Now: w.Clock.Now, Logger: w.Logger}),

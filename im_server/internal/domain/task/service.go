@@ -25,6 +25,7 @@ type Deps struct {
 	Runs          interfaces.RunRepository
 	Gateway       interfaces.RunGateway
 	Confirmations interfaces.ConfirmationGateway
+	Training      interfaces.TrainingExports
 	IDs           interfaces.IDGenerator
 	Registry      *kernel.Registry
 	Now           func() time.Time
