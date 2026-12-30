@@ -19,4 +19,4 @@ auth:
 storage:
   root: ../data/blobs
 plugins:
-  disabled: []                # 要关闭的插件：content、artifact、mode、question、favorite，默认全部启用
+  disabled: []                # 要关闭的插件：content、artifact、mode、question、creation、favorite，默认全部启用

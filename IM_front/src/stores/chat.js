@@ -2,16 +2,19 @@ import { defineStore } from 'pinia'
 import { markRaw } from 'vue'
 import { API_BASE_URL } from '@/api/http'
 import { conversationApi, favoriteApi, messageApi, runApi } from '@/api/im'
+import { useAgentStore } from '@/stores/agents'
 import { useConversationStore } from '@/stores/conversations'
 import { handleChatEvent } from '@/stores/chatEvents'
 import { EventStream } from '@/utils/eventStream'
 import { redirectToLogin, sessionToken } from '@/utils/session'
 import { latestRun, mergeRun, pendingConfirmations } from '@/utils/runs'
 
+// 内置助手，新会话默认由它接收消息
+export const ASSISTANT_ID = 'agenthub_assistant'
 const PAGE_SIZE = 30
 const byTime = (a, b) => a.created_at - b.created_at || a.message_id.localeCompare(b.message_id)
 
-const newDraft = (leadAgentId = '') => ({
+const newDraft = (leadAgentId = ASSISTANT_ID) => ({
   lead_agent_id: leadAgentId, member_agent_ids: [], mode: 'react', memory_write_enabled: false,
   workspace: { path: '' },
 })
@@ -37,7 +40,8 @@ export const useChatStore = defineStore('chat', {
     settings() { return this.conversation || this.draft },
     scopeKey() { return this.conversation ? `conversation:${this.conversation.conversation_id}` : `draft:${this.draftKey}` },
     run(state) { return latestRun(state.runs, this.conversation?.conversation_id) },
-    approval: state => state.confirmations.find(item => item.kind !== 'question') || null,
+    // 提问和创建方案在消息里用卡片处理
+    approval: state => state.confirmations.find(item => item.kind !== 'question' && item.kind !== 'creation') || null,
   },
   actions: {
     reset() {
@@ -45,7 +49,7 @@ export const useChatStore = defineStore('chat', {
       this.revision++
       Object.assign(this, emptyView())
     },
-    openDraft(leadAgentId = '') {
+    openDraft(leadAgentId = ASSISTANT_ID) {
       this.reset()
       useConversationStore().currentId = ''
       this.draft = newDraft(leadAgentId)
@@ -57,6 +61,12 @@ export const useChatStore = defineStore('chat', {
       this.connect(conversationId)
       await this.load(conversationId)
       this.opened++
+    },
+    /** 打开不一定在列表里的会话，例如刚刚由智能体创建的。 */
+    async reveal(conversationId) {
+      const conversations = useConversationStore()
+      if (!conversations.items.some(item => item.conversation_id === conversationId)) await conversations.fetch()
+      await this.open(conversationId)
     },
     async load(conversationId) {
       const revision = this.revision
@@ -200,6 +210,23 @@ export const useChatStore = defineStore('chat', {
       this.messages = this.messages.map(entry => entry.metadata?.question?.confirmation_id === confirmationId
         ? { ...entry, metadata: { ...entry.metadata, question: item } } : entry)
       this.mergeMessage(message)
+    },
+    /** 按用户确认的内容创建。只成功一部分时抛出错误，已经创建的内容仍然显示在列表里。 */
+    async confirmCreation(creation, payload) {
+      try {
+        const { item } = await runApi.create(creation.run_id, creation.confirmation_id, payload)
+        this.mergeCreation(item)
+      } finally {
+        await Promise.all([useAgentStore().fetch(), useConversationStore().fetch()]).catch(() => {})
+      }
+    },
+    async rejectCreation(creation) {
+      await runApi.resolve(creation.run_id, creation.confirmation_id, { approved: false, reason: '用户选择不创建' })
+      this.mergeCreation({ ...creation, status: 'rejected', reason: '你选择了不创建' })
+    },
+    mergeCreation(creation) {
+      this.messages = this.messages.map(entry => entry.metadata?.creation?.confirmation_id === creation.confirmation_id
+        ? { ...entry, metadata: { ...entry.metadata, creation } } : entry)
     },
     async loadFavorites() {
       const revision = this.revision

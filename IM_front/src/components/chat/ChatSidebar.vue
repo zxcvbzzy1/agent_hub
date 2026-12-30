@@ -2,22 +2,25 @@
 import { computed, ref, watch } from 'vue'
 import { Modal, message } from 'ant-design-vue'
 import {
-  DeleteOutlined, EditOutlined, InboxOutlined, MenuFoldOutlined, MessageOutlined, PlusOutlined, PushpinOutlined,
+  DeleteOutlined, EditOutlined, InboxOutlined, MessageOutlined, PushpinOutlined,
   RightOutlined, SearchOutlined, UserAddOutlined,
 } from '@ant-design/icons-vue'
 import { useAgentStore } from '@/stores/agents'
 import { useAuthStore } from '@/stores/auth'
-import { useChatStore } from '@/stores/chat'
+import { ASSISTANT_ID, useChatStore } from '@/stores/chat'
 import { useConversationStore } from '@/stores/conversations'
+import { useLayoutStore } from '@/stores/layout'
 import { plainText } from '@/utils/messages'
+import SubSidebar from '@/components/layout/SubSidebar.vue'
 import UserAvatar from '@/components/UserAvatar.vue'
 import ConversationItem from './ConversationItem.vue'
 
-defineEmits(['collapse', 'create-agent', 'edit-agent'])
+defineEmits(['create-agent', 'edit-agent'])
 const agents = useAgentStore()
 const auth = useAuthStore()
 const chat = useChatStore()
 const conversations = useConversationStore()
+const layout = useLayoutStore()
 
 function useSection(name) {
   const key = `im:sidebar:${name}-open`
@@ -40,9 +43,15 @@ const sections = computed(() => {
     { key: 'archived', title: '已归档', icon: InboxOutlined, items: archived.filter(matches), open: archivedOpen.value },
   ].filter(section => section.items.length)
 })
+// 内置助手能处理所有事情，放在最前面。
+const agentList = computed(() => [...agents.items].sort((a, b) => (b.agent_id === ASSISTANT_ID) - (a.agent_id === ASSISTANT_ID)))
 const draftAgentId = computed(() => chat.conversation ? '' : chat.draft.lead_agent_id)
 const editable = agent => !agent.builtin && agent.owner_user_id === auth.user?.user_id
 
+function startWith(agent) {
+  layout.setDrawer(false)
+  chat.openDraft(agent.agent_id)
+}
 function confirmRemove(agent) {
   Modal.confirm({
     title: `删除智能体「${agent.name}」？`,
@@ -51,7 +60,7 @@ function confirmRemove(agent) {
     async onOk() {
       await agents.remove(agent.agent_id)
       await conversations.fetch()
-      if (chat.draft.lead_agent_id === agent.agent_id) chat.draft.lead_agent_id = ''
+      if (chat.draft.lead_agent_id === agent.agent_id) chat.draft.lead_agent_id = ASSISTANT_ID
       message.success('智能体已删除')
     },
   })
@@ -59,30 +68,20 @@ function confirmRemove(agent) {
 </script>
 
 <template>
-  <aside class="im-sidebar">
-    <div class="sidebar-head">
-      <div><h2>会话</h2><span>{{ agents.items.length }} 个智能体 · {{ conversations.items.length }} 个对话</span></div>
-      <div class="sidebar-create-actions">
-        <a-tooltip title="新对话">
-          <a-button type="primary" shape="circle" aria-label="新对话" @click="chat.openDraft()"><template #icon><PlusOutlined /></template></a-button>
-        </a-tooltip>
-        <a-tooltip title="创建智能体">
-          <a-button shape="circle" aria-label="创建智能体" @click="$emit('create-agent')"><template #icon><UserAddOutlined /></template></a-button>
-        </a-tooltip>
-        <a-tooltip title="收起侧栏">
-          <a-button class="sidebar-toggle" shape="circle" aria-label="收起侧栏" @click="$emit('collapse')"><template #icon><MenuFoldOutlined /></template></a-button>
-        </a-tooltip>
-      </div>
-    </div>
-
-    <div class="sidebar-scroll">
+  <SubSidebar title="会话" :note="`${agents.items.length} 个智能体 · ${conversations.items.length} 个对话`">
+    <template #actions>
+      <a-tooltip title="手动创建智能体">
+        <a-button shape="circle" aria-label="手动创建智能体" @click="$emit('create-agent')"><template #icon><UserAddOutlined /></template></a-button>
+      </a-tooltip>
+    </template>
+    <div class="sidebar-sections">
       <section class="nav-section">
         <button class="section-title section-title-toggle" :aria-expanded="agentsOpen" @click="agentsOpen = !agentsOpen">
           <span>智能体</span><RightOutlined class="feed-group-chevron" :class="{ open: agentsOpen }" />
         </button>
         <template v-if="agentsOpen">
-          <button v-for="agent in agents.items" :key="agent.agent_id" class="nav-card" :class="{ active: draftAgentId === agent.agent_id }"
-            :title="`以「${agent.name}」为入口新建对话`" @click="chat.openDraft(agent.agent_id)">
+          <button v-for="agent in agentList" :key="agent.agent_id" class="nav-card" :class="{ active: draftAgentId === agent.agent_id }"
+            :title="`和「${agent.name}」新建会话`" @click="startWith(agent)">
             <UserAvatar :src="agent.metadata?.avatar_url" :name="agent.name" />
             <div>
               <strong>{{ agent.name }}</strong>
@@ -121,10 +120,11 @@ function confirmRemove(agent) {
         </template>
       </section>
     </div>
-  </aside>
+  </SubSidebar>
 </template>
 
 <style scoped>
+.sidebar-sections { display: grid; gap: 12px; }
 .agent-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 2px; }
 .agent-tag { padding: 0 6px; border-radius: 4px; background: var(--accent-soft); color: var(--muted); font-size: 11px; line-height: 1.5; white-space: nowrap; }
 </style>

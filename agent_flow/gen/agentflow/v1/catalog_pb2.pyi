@@ -85,20 +85,22 @@ class GetAgentResponse(_message.Message):
     def __init__(self, agent: _Optional[_Union[Agent, _Mapping]] = ...) -> None: ...
 
 class CreateAgentRequest(_message.Message):
-    __slots__ = ("user_id", "name", "agent_type", "role_prompt", "metadata", "tools")
+    __slots__ = ("user_id", "name", "agent_type", "role_prompt", "metadata", "tools", "agent_id")
     USER_ID_FIELD_NUMBER: _ClassVar[int]
     NAME_FIELD_NUMBER: _ClassVar[int]
     AGENT_TYPE_FIELD_NUMBER: _ClassVar[int]
     ROLE_PROMPT_FIELD_NUMBER: _ClassVar[int]
     METADATA_FIELD_NUMBER: _ClassVar[int]
     TOOLS_FIELD_NUMBER: _ClassVar[int]
+    AGENT_ID_FIELD_NUMBER: _ClassVar[int]
     user_id: str
     name: str
     agent_type: str
     role_prompt: str
     metadata: _struct_pb2.Struct
     tools: ToolSelection
-    def __init__(self, user_id: _Optional[str] = ..., name: _Optional[str] = ..., agent_type: _Optional[str] = ..., role_prompt: _Optional[str] = ..., metadata: _Optional[_Union[_struct_pb2.Struct, _Mapping]] = ..., tools: _Optional[_Union[ToolSelection, _Mapping]] = ...) -> None: ...
+    agent_id: str
+    def __init__(self, user_id: _Optional[str] = ..., name: _Optional[str] = ..., agent_type: _Optional[str] = ..., role_prompt: _Optional[str] = ..., metadata: _Optional[_Union[_struct_pb2.Struct, _Mapping]] = ..., tools: _Optional[_Union[ToolSelection, _Mapping]] = ..., agent_id: _Optional[str] = ...) -> None: ...
 
 class CreateAgentResponse(_message.Message):
     __slots__ = ("agent",)
@@ -255,29 +257,3 @@ class UpdateToolConfigResponse(_message.Message):
     CONFIG_FIELD_NUMBER: _ClassVar[int]
     config: _struct_pb2.Struct
     def __init__(self, config: _Optional[_Union[_struct_pb2.Struct, _Mapping]] = ...) -> None: ...
-
-class BuilderMessage(_message.Message):
-    __slots__ = ("role", "content")
-    ROLE_FIELD_NUMBER: _ClassVar[int]
-    CONTENT_FIELD_NUMBER: _ClassVar[int]
-    role: str
-    content: str
-    def __init__(self, role: _Optional[str] = ..., content: _Optional[str] = ...) -> None: ...
-
-class BuildAgentRequest(_message.Message):
-    __slots__ = ("messages", "draft")
-    MESSAGES_FIELD_NUMBER: _ClassVar[int]
-    DRAFT_FIELD_NUMBER: _ClassVar[int]
-    messages: _containers.RepeatedCompositeFieldContainer[BuilderMessage]
-    draft: _struct_pb2.Struct
-    def __init__(self, messages: _Optional[_Iterable[_Union[BuilderMessage, _Mapping]]] = ..., draft: _Optional[_Union[_struct_pb2.Struct, _Mapping]] = ...) -> None: ...
-
-class BuildAgentResponse(_message.Message):
-    __slots__ = ("reply", "draft", "ready")
-    REPLY_FIELD_NUMBER: _ClassVar[int]
-    DRAFT_FIELD_NUMBER: _ClassVar[int]
-    READY_FIELD_NUMBER: _ClassVar[int]
-    reply: str
-    draft: _struct_pb2.Struct
-    ready: bool
-    def __init__(self, reply: _Optional[str] = ..., draft: _Optional[_Union[_struct_pb2.Struct, _Mapping]] = ..., ready: _Optional[bool] = ...) -> None: ...

@@ -51,5 +51,5 @@ export function useAgentForm() {
     agents.uploadAvatar(file).then(url => { form.avatar_url = url }).catch(() => {}).finally(() => { uploading.value = false })
     return false
   }
-  return { form, saving, uploading, reset, fill, submit, uploadAvatar }
+  return { form, saving, uploading, reset, submit, uploadAvatar }
 }

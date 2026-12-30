@@ -13,6 +13,7 @@ import (
 const (
 	DefaultLeadID    = "default_executor"
 	DefaultPlannerID = "default_planner"
+	AssistantID      = "agenthub_assistant"
 	TypeExecutor     = "executor"
 	TypePlanner      = "planner"
 )
@@ -82,7 +83,10 @@ func selectLineup(mode Mode, lead string, members, mentions []string, visible []
 	pool := existing(members, types)
 	if len(members) == 0 {
 		for _, item := range visible {
-			pool = append(pool, item.ID)
+			// 内置助手用来处理新会话，需要它参与时由用户点名或加入成员。
+			if item.ID != AssistantID {
+				pool = append(pool, item.ID)
+			}
 		}
 	}
 	chosen, joins := mode.Lead(lead, types[lead])

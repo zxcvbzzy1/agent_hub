@@ -64,12 +64,13 @@ type MessageFlows interface {
 	DeleteFile(ctx context.Context, userID, id string) (asset.FileView, error)
 }
 
-// TaskFlows 启动任务，并提交对提问的回答。
+// TaskFlows 启动任务，提交对提问的回答，并按方案创建智能体和会话。
 type TaskFlows interface {
 	StartTask(ctx context.Context, userID string, start flow.Start) (flow.Started, error)
 	Regenerate(ctx context.Context, userID, conversationID, messageID, mode string) (task.RunView, error)
 	ListTasks(ctx context.Context, userID, conversationID string) ([]*task.Run, error)
 	AnswerQuestion(ctx context.Context, userID, runID, questionID string, answers []task.Answer, fileIDs []string) (flow.Answered, error)
+	ConfirmCreation(ctx context.Context, userID, runID, itemID string, plan task.Plan) (*task.Creation, error)
 }
 
 // EditFlows 处理任务产生的文件修改。
@@ -142,7 +143,6 @@ type AgentService interface {
 	Create(ctx context.Context, userID string, draft agent.Draft) (agent.Agent, error)
 	Update(ctx context.Context, userID, id string, changes agent.Changes) (agent.Agent, error)
 	ListContexts(ctx context.Context, userID string) ([]map[string]any, error)
-	Build(ctx context.Context, turns []agent.BuilderTurn, draft map[string]any) (agent.BuilderReply, error)
 	ListTools(ctx context.Context) ([]agent.Tool, error)
 	ToolConfig(ctx context.Context, userID, agentID string) (map[string]any, error)
 	UpdateToolConfig(ctx context.Context, userID, agentID string, config map[string]any) (map[string]any, error)

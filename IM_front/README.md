@@ -32,18 +32,30 @@ npm run build     # 生产构建，输出到 dist/
 | 目录 | 内容 |
 | --- | --- |
 | `api/` | 每类接口一个文件。登录令牌和错误提示在 `http.js` 统一处理 |
-| `stores/` | 登录、智能体、会话列表和当前会话的状态 |
+| `stores/` | 登录、智能体、会话列表、当前会话和边栏的状态 |
 | `composables/` | 组件共用的逻辑，例如输入草稿、会话设置、任务轨迹 |
-| `components/chat/` | 聊天页的各个部分：侧栏、消息、任务面板、智能体卡片、输入区和弹窗 |
+| `components/layout/` | 两级边栏：一级导航、账号菜单，以及各页面放二级内容的 `SubSidebar` |
+| `components/chat/` | 会话页的各个部分：二级边栏、新会话页、消息、创建方案、任务面板、输入区和弹窗 |
 | `components/trace/` | 轨迹弹窗：可以选中时间段的时间线，以及这段时间里的事件 |
 | `components/training/` | 导出训练数据的弹窗，从轨迹弹窗和对话菜单打开 |
-| `components/agents/` | 智能体的表单、工具选择和对话式创建 |
+| `components/agents/` | 智能体的表单和工具选择 |
 | `components/artifact/` | 产物卡片的各种内容 |
 | `utils/` | 不依赖界面的函数，单元测试放在同一目录 |
 | `views/` | 每个路由一个页面，只负责把组件和状态接起来 |
 | `assets/` | 按页面区域拆分的样式，`main.css` 决定加载顺序 |
 
 每个文件不超过 800 行，每个函数不超过 80 行。
+
+## 边栏
+
+- 一级边栏在 `components/layout/MainSidebar.vue`，左下角是账号。新增一级页面时，在这里加入口，在 `router/index.js` 加路由。
+- 页面需要二级边栏时，在模板里放 `<SubSidebar title="…" note="…">`，默认插槽是列表，`actions` 插槽是标题右侧的按钮，同时在路由上写 `meta: { sub: true }`。
+- 页面标题左侧放 `<SubSidebarToggle />`，二级边栏收起后可以从这里展开。
+- 宽度不超过 760px 时，两级边栏一起放进抽屉。在二级边栏里选好内容后，调用 `useLayoutStore().setDrawer(false)` 收起。
+
+## 通过对话创建智能体和会话
+
+新会话默认交给内置的 AgentHub 助手。它提出的方案是一条 `metadata.source` 为 `creation` 的消息，由 `CreationCard.vue` 显示。用户可以先修改，确认后调用 `POST /api/im/runs/:id/confirmations/:confirmation_id/create`，由 `im_server` 创建。
 
 ## 实时更新
 

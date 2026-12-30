@@ -16,6 +16,7 @@ from domain.memory.long.providers import MemoryDocumentProvider
 DELEGATE_TOOL = "delegate_agent"
 LOAD_IMAGES_TOOL = "load_images"
 MEMORY_TOOL = "manage_memory"
+CREATION_TOOLS = ("create_agent", "create_conversation")
 MAX_REQUIRED_REMINDERS = 2
 TEMPORARY_KINDS = {"react": "llm", "vlm": "vlm"}
 
@@ -31,8 +32,8 @@ class AgentAssembler:
         self._contexts, self._compactor = contexts, compactor
 
     def build(self, definition: AgentDefinition, run: RunScope, *, history: Sequence[dict[str, Any]] = (),
-              parent: Agent | None = None) -> Agent:
-        """用户创建的智能体。被别人请来时传入 parent，它不能再请别人。"""
+              parent: Agent | None = None, lead: bool = False) -> Agent:
+        """用户创建的智能体。被别人请来时传入 parent，它不能再请别人。lead 表示由它直接带队完成任务。"""
         agent = Agent(definition, self._contexts.build_for(definition, run.owner_id), run,
                       parent_agent_id=parent.id if parent else "")
         agent.states["pinned_context"] = list(run.pinned_context)
@@ -44,7 +45,7 @@ class AgentAssembler:
         for message in history:
             role = "用户" if message.get("role") == "user" else message.get("name") or "Agent"
             agent.memory.store("agent_history", "dialogue", f"### 历史消息\n{role}：{message.get('content', '')}")
-        self._finish(agent)
+        self._finish(agent, creation=lead and definition.agent_id != DEFAULT_EXECUTOR_ID)
         return agent
 
     def build_temporary(self, kind: str, parent: Agent) -> Agent:
@@ -59,8 +60,10 @@ class AgentAssembler:
         self._finish(agent)
         return agent
 
-    def _finish(self, agent: Agent) -> None:
-        agent.restrict_tools(set(agent.tool_names()) - {DELEGATE_TOOL, LOAD_IMAGES_TOOL})
+    def _finish(self, agent: Agent, *, creation: bool = False) -> None:
+        """创建工具只留给带队的智能体。默认执行者的工具范围包含所有分类，所以要单独排除。"""
+        excluded = {DELEGATE_TOOL, LOAD_IMAGES_TOOL} | (set() if creation else set(CREATION_TOOLS))
+        agent.restrict_tools(set(agent.tool_names()) - excluded)
         if agent.visual:
             agent.grant_tools(LOAD_IMAGES_TOOL)
         self._compactor.bind(agent)

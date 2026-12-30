@@ -25,11 +25,14 @@ const (
 	StatusFinished = "finished"
 )
 
-// 系统写入的消息的来源。
+// 系统写入或代发的消息的来源。
 const (
 	SourceReply    = "agent_reply"
 	SourceQuestion = "human_question"
 	SourceAnswer   = "human_answer"
+	SourceCreation = "creation"
+	// SourceAssistant 是用户确认创建会话后，以用户的名义发出的第一条消息。
+	SourceAssistant = "assistant"
 )
 
 // Message 是会话里的一条消息。
@@ -39,6 +42,7 @@ type Message struct {
 }
 
 // MessageDraft 是用户提交的消息。ClientID 由前端生成，重复提交时返回已有的消息。
+// Source 是系统以用户的名义发送时的来源，用户自己发送的为空。
 type MessageDraft struct {
 	ConversationID string
 	Parts          []Part
@@ -46,6 +50,7 @@ type MessageDraft struct {
 	ReplyTo        string
 	QuoteOf        string
 	ClientID       string
+	Source         string
 }
 
 // SystemDraft 是系统写入的消息，例如智能体的回复。ID 由来源推导，重复写入时使用已有的消息。
@@ -68,6 +73,9 @@ func newMessage(id, senderID string, draft MessageDraft, types contents, now clo
 		Mentions: draft.Mentions, ReplyTo: draft.ReplyTo, QuoteOf: draft.QuoteOf, Status: StatusSent,
 		ClientID: draft.ClientID, Metadata: map[string]any{}, CreatedAt: now, UpdatedAt: now,
 	}}
+	if draft.Source != "" {
+		m.data.Metadata["source"] = draft.Source
+	}
 	return m, m.checkContent()
 }
 
@@ -124,7 +132,7 @@ func (m *Message) Mentions() []string { return slices.Clone(m.data.Mentions) }
 // Metadata 返回附加信息，不要直接修改。
 func (m *Message) Metadata() map[string]any { return m.data.Metadata }
 
-// Source 返回系统写入的消息来源，用户消息为空。
+// Source 返回系统写入或代发的消息来源，用户自己发送的为空。
 func (m *Message) Source() string {
 	source, _ := m.data.Metadata["source"].(string)
 	return source

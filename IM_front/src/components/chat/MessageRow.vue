@@ -14,6 +14,7 @@ import { useAuthStore } from '@/stores/auth'
 import { useChatStore } from '@/stores/chat'
 import { downloadArtifacts, editableFile } from '@/utils/artifacts'
 import { artifactRunId, formatTime, partArtifact, plainText, quoteSummary, regenerateTarget, statusTag } from '@/utils/messages'
+import CreationCard from './CreationCard.vue'
 import MessageParts from './MessageParts.vue'
 
 const props = defineProps({ message: { type: Object, required: true } })
@@ -31,6 +32,9 @@ const mine = computed(() => props.message.sender_type === 'user')
 const name = computed(() => senderName(props.message))
 const avatar = computed(() => mine.value ? auth.user?.avatar_url : agents.avatar(props.message.sender_id))
 const question = computed(() => props.message.metadata?.source === 'human_question' ? props.message.metadata.question : null)
+const creation = computed(() => props.message.metadata?.source === 'creation' ? props.message.metadata.creation : null)
+// 助手创建会话时以用户的名义发出的第一条消息
+const delegated = computed(() => mine.value && props.message.metadata?.source === 'assistant')
 const status = computed(() => mine.value ? statusTag(props.message.status) : null)
 const related = computed(() => {
   // 回复总是针对上一条用户消息，不用再显示一次引用。
@@ -59,7 +63,7 @@ function download() { downloadArtifacts(artifacts.value.map(partArtifact)).catch
 <template>
   <article class="message-row" :class="{ mine }">
     <UserAvatar class="message-avatar" :src="avatar" :name="mine ? auth.user?.display_name : name" />
-    <div class="message-bubble" :class="{ 'human-question-bubble': question }">
+    <div class="message-bubble" :class="{ 'human-question-bubble': question, 'creation-bubble': creation }">
       <div v-if="related" class="message-quote-ref">
         <span class="quote-ref-tag">{{ message.reply_to ? '回复' : '引用' }}</span>
         <strong>{{ senderName(related) }}</strong>
@@ -68,6 +72,7 @@ function download() { downloadArtifacts(artifacts.value.map(partArtifact)).catch
       <div class="message-meta">
         <strong>{{ name }}</strong>
         <span>{{ formatTime(message.created_at) }}</span>
+        <a-tag v-if="delegated" title="由 AgentHub 助手创建会话时发出，内容经过你确认">助手代发</a-tag>
         <a-tag v-if="status" :color="status.color">{{ status.label }}</a-tag>
         <div class="message-actions">
           <a-button type="text" size="small" title="复制" aria-label="复制" @click="copy(plainText(message))"><template #icon><CopyOutlined /></template></a-button>
@@ -85,6 +90,7 @@ function download() { downloadArtifacts(artifacts.value.map(partArtifact)).catch
       </div>
       <HumanQuestionCard v-if="question" :question="question" can-answer
         :submit="payload => chat.answerQuestion(message.run_id, question.confirmation_id, payload)" />
+      <CreationCard v-else-if="creation" :creation="creation" />
       <MessageParts v-else :message="message" @selection-edit="$emit('selection-edit', $event)"
         @expand="$emit('expand', $event)" @file-deleted="chat.markFileDeleted" />
       <div v-if="rating !== null" class="message-rating">
@@ -104,5 +110,7 @@ function download() { downloadArtifacts(artifacts.value.map(partArtifact)).catch
 .message-rating { display: flex; gap: 2px; margin: 6px 0 -4px -6px; }
 .message-rating .ant-btn { color: var(--muted); }
 .message-rating .ant-btn[aria-pressed='true'] { color: var(--accent); }
+/* 创建方案自己就是卡片，外面不再加边框。 */
+.creation-bubble { width: 640px; padding: 0; background: none; border: 0; }
 .message-actions .is-favorited { color: var(--warning); }
 </style>

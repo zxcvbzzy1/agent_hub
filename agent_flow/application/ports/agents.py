@@ -70,14 +70,6 @@ class ModelCalls(Protocol):
     async def publish(self, agent: Agent, name: str, payload: dict[str, Any]) -> None: ...
 
 
-class TextModel(ModelLimits, Protocol):
-    """普通文本补全，用于摘要、总结和创建助手，不带工具。"""
-
-    async def chat(self, messages: list[dict[str, Any]], *, max_tokens: int | None = None) -> str: ...
-
-    def ready(self) -> bool: ...
-
-
 class AgentTextModel(Protocol):
     """替某个智能体做一次不带工具的补全，过程写成运行事件。"""
 

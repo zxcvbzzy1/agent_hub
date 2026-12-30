@@ -8,7 +8,6 @@ from grpc_health.v1 import health_pb2, health_pb2_grpc
 from grpc_health.v1.health import aio as health_aio
 
 from application.catalog.agents import AgentCatalogService
-from application.catalog.builder import AgentBuilderService
 from application.catalog.skills import SkillService
 from application.contexts.service import ContextService
 from application.events import HumanConfirmationService
@@ -57,7 +56,6 @@ class Services:
     answers: QuestionAnswerService
     agents: AgentCatalogService
     contexts: ContextService
-    builder: AgentBuilderService
     skills: SkillService
     memory: MemoryManagementService
     performance: ModelPerformanceService
@@ -90,7 +88,7 @@ class RpcServer:
         server = self._server
         run_pb2_grpc.add_RunServiceServicer_to_server(RunServicer(item.runs, item.confirmations, item.answers), server)
         catalog_pb2_grpc.add_CatalogServiceServicer_to_server(
-            CatalogServicer(item.agents, item.contexts, item.builder, item.runs), server)
+            CatalogServicer(item.agents, item.contexts, item.runs), server)
         memory_pb2_grpc.add_MemoryServiceServicer_to_server(MemoryServicer(item.memory), server)
         metrics_pb2_grpc.add_MetricsServiceServicer_to_server(MetricsServicer(item.performance), server)
         skill_pb2_grpc.add_SkillServiceServicer_to_server(SkillServicer(item.skills), server)

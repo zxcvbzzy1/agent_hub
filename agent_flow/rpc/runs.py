@@ -11,7 +11,7 @@ from application.runs.answers import QuestionAnswerService
 from application.runs.request import RunRequest
 from application.runs.service import RunService
 from gen.agentflow.v1 import run_pb2, run_pb2_grpc
-from rpc.convert import MODE_NAMES, event_message, run_message, struct
+from rpc.convert import MODE_NAMES, event_message, plain, run_message, struct
 
 Context = grpc.aio.ServicerContext
 
@@ -88,7 +88,8 @@ class RunServicer(run_pb2_grpc.RunServiceServicer):
     async def ResolveConfirmation(self, request: run_pb2.ResolveConfirmationRequest,
                                   context: Context) -> run_pb2.ResolveConfirmationResponse:
         return run_pb2.ResolveConfirmationResponse(item=struct(await self._confirmations.resolve(
-            request.run_id, request.confirmation_id, approved=request.approved, reason=request.reason)))
+            request.run_id, request.confirmation_id, approved=request.approved, reason=request.reason,
+            result=plain(request.result) if request.HasField("result") else None)))
 
     async def AnswerQuestion(self, request: run_pb2.AnswerQuestionRequest,
                              context: Context) -> run_pb2.AnswerQuestionResponse:

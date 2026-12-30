@@ -73,13 +73,15 @@ type ConversationRecord struct {
 	Workspace      DirectoryRecord
 	MemoryWrite    bool
 	AvatarURL      string
-	Pinned         bool
-	PinnedAt       clock.Seconds
-	Archived       bool
-	ArchivedAt     clock.Seconds
-	Deleting       bool
-	CreatedAt      clock.Seconds
-	UpdatedAt      clock.Seconds
+	// OriginID 是通过对话创建这个会话的来源会话，用户自己新建的为空。
+	OriginID   string
+	Pinned     bool
+	PinnedAt   clock.Seconds
+	Archived   bool
+	ArchivedAt clock.Seconds
+	Deleting   bool
+	CreatedAt  clock.Seconds
+	UpdatedAt  clock.Seconds
 }
 
 // ConversationRepository 保存会话。已经标记删除的会话，只有 GetDeleting 和 ListDeleting 能读到。

@@ -48,12 +48,21 @@ BASH = Tool(
 )
 
 
+def _parse(command: str) -> list[Any] | None:
+    """返回命令的语法树；bashlex 不支持 case 等语法，解析失败时返回 None。"""
+    if not command.strip():
+        return []  # bashlex 遇到空命令会抛出内部错误。
+    try:
+        return [node for node in bashlex.parse(command) if node is not None]
+    except (bashlex.errors.ParsingError, NotImplementedError):
+        return None
+
+
 def high_risk_command(command: str) -> str | None:
     """返回命令里的高危指令；没有时返回 None。"""
-    try:
-        nodes = bashlex.parse(command)
-    except (bashlex.errors.ParsingError, NotImplementedError):
-        # 不支持 heredoc 等语法，解析失败时只检查第一个词。
+    nodes = _parse(command)
+    if nodes is None:
+        # 解析失败时只检查第一个词。
         words = command.split()
         first = os.path.basename(words[0]).lower() if words else ""
         return first if first in HIGH_RISK_COMMANDS else None
@@ -80,11 +89,7 @@ def _find_high_risk_command(node) -> str | None:
             ]
             for index, word in enumerate(words):
                 if word == "-c" and index + 1 < len(words):
-                    try:
-                        nested_ast_parts = bashlex.parse(words[index + 1])
-                    except bashlex.errors.ParsingError:
-                        continue
-                    for ast_part in nested_ast_parts:
+                    for ast_part in _parse(words[index + 1]) or []:
                         nested_command = _find_high_risk_command(ast_part)
                         if nested_command:
                             return nested_command
@@ -111,11 +116,28 @@ def _is_env_assignment(token: str) -> bool:
     return bool(separator and name) and name.replace("_", "").isalnum() and not name[0].isdigit()
 
 
+def _parsable(command: str) -> bool:
+    """命令和 bash -c 里的命令是不是都能解析。"""
+    nodes = _parse(command)
+    return nodes is not None and all(map(_nested_parsable, nodes))
+
+
+def _nested_parsable(node) -> bool:
+    words = [part.word for part in getattr(node, "parts", []) if part.kind == "word"] if node.kind == "command" else []
+    if words and os.path.basename(words[0]).lower() in SHELL_COMMANDS:
+        scripts = [words[index + 1] for index, word in enumerate(words[:-1]) if word == "-c"]
+        if not all(map(_parsable, scripts)):
+            return False
+    return all(_nested_parsable(child) for child in _iter_child_nodes(node))
+
+
 def review_command(agent: Agent, arguments: dict[str, Any]) -> ReviewDecision:
-    name = high_risk_command(str(arguments.get("command") or ""))
+    command = str(arguments.get("command") or "")
+    name, settings = high_risk_command(command), agent.definition.tool_settings.get("bash") or {}
     if name is None:
+        if settings.get("unparsed", "allow") == "ask" and not _parsable(command):
+            return ReviewDecision("ask", "命令的写法无法检查，不能确认里面有没有高危指令")
         return ReviewDecision("allow")
-    settings = agent.definition.tool_settings.get("bash") or {}
     if settings.get("danger_policy", "reject") != "confirm":
         return ReviewDecision("reject", f"命令包含高危指令 `{name}`，按当前策略直接拒绝执行")
     automatic = settings.get("auto_confirm", "ask")

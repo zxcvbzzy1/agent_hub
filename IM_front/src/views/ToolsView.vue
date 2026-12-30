@@ -1,9 +1,14 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
 import { ApiOutlined, ThunderboltOutlined, ToolOutlined } from '@ant-design/icons-vue'
+import SubSidebar from '@/components/layout/SubSidebar.vue'
+import SubSidebarToggle from '@/components/layout/SubSidebarToggle.vue'
 import { useAgentStore } from '@/stores/agents'
+import { useLayoutStore } from '@/stores/layout'
+import { toolLabel } from '@/utils/toolNames'
 
 const agents = useAgentStore()
+const layout = useLayoutStore()
 const loading = ref(true)
 const active = ref('')
 const tools = computed(() => agents.tools)
@@ -13,6 +18,10 @@ const parameters = computed(() => Object.entries(detail.value?.input_schema?.pro
   key, type: typeName(value), description: value.enum ? `可选值：${value.enum.join('、')}` : value.description || '',
 })))
 
+function select(name) {
+  active.value = name
+  layout.setDrawer(false)
+}
 function typeName(value) {
   if (Array.isArray(value.type)) return value.type.join(' | ')
   return value.type || (value.anyOf || []).map(item => item.type).filter(Boolean).join(' | ')
@@ -22,16 +31,8 @@ onMounted(() => agents.fetchTools().catch(() => {}).finally(() => { loading.valu
 
 <template>
   <div class="tools-workspace">
-    <!-- ── left: tool list ── -->
-    <aside class="tools-sidebar">
-      <div class="tools-sidebar-head">
-        <div>
-          <h2>工具目录</h2>
-        </div>
-        <span class="tools-count">{{ tools.length }} 个工具</span>
-      </div>
-
-      <div class="tools-list-scroll">
+    <SubSidebar title="工具" :note="`${tools.length} 个工具`">
+      <div class="tools-list">
         <template v-if="loading && tools.length === 0">
           <div v-for="n in 5" :key="n" class="tool-card tool-card--skeleton">
             <a-skeleton active :paragraph="{ rows: 1 }" />
@@ -48,27 +49,28 @@ onMounted(() => agents.fetchTools().catch(() => {}).finally(() => { loading.valu
           :class="{ 'tool-card--active': active === tool.name }"
           role="button"
           tabindex="0"
-          @click="active = tool.name"
-          @keydown.enter="active = tool.name"
+          @click="select(tool.name)"
+          @keydown.enter="select(tool.name)"
         >
           <div class="tool-card-top">
-            <strong class="tool-card-name">{{ tool.name }}</strong>
-            <a-tag v-if="tool.field" class="tool-field-tag">{{ tool.field }}</a-tag>
+            <strong class="tool-card-name">{{ toolLabel(tool.name) }}</strong>
+            <code class="tool-card-code">{{ tool.name }}</code>
           </div>
           <span v-if="tool.description" class="tool-card-desc muted">{{ tool.description }}</span>
         </div>
       </div>
-    </aside>
+    </SubSidebar>
 
-    <!-- ── right: read-only detail + config ── -->
     <main class="tools-detail">
       <div v-if="!detail" class="tools-placeholder">
+        <SubSidebarToggle class="placeholder-toggle" />
         <ApiOutlined class="tools-placeholder-icon" />
-        <p>从左侧选择一个工具查看说明和参数。</p>
+        <p>从二级边栏选择一个工具查看说明和参数。</p>
       </div>
 
       <template v-else>
         <div class="tools-detail-head">
+          <SubSidebarToggle />
           <div class="tools-detail-title">
             <div class="tools-title-icon"><ToolOutlined /></div>
             <div class="tools-title-copy">
@@ -118,47 +120,11 @@ onMounted(() => agents.fetchTools().catch(() => {}).finally(() => { loading.valu
 
 <style scoped>
 .tools-workspace {
-  display: grid;
-  grid-template-columns: 300px minmax(0, 1fr);
-  height: calc(100vh - var(--topbar-height));
+  position: relative;
+  height: 100%;
   overflow: hidden;
 }
-.tools-sidebar {
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-  background: var(--panel-soft);
-  border-right: 1px solid var(--line);
-}
-.tools-sidebar-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex: 0 0 auto;
-  padding: 14px 16px;
-  border-bottom: 1px solid var(--line);
-}
-.tools-sidebar-head h2 {
-  margin: 0;
-  font-size: 18px;
-  font-weight: 600;
-  color: var(--text);
-}
-.tools-count {
-  color: var(--muted);
-  font-size: 12px;
-}
-.tools-list-scroll {
-  flex: 1 1 auto;
-  min-height: 0;
-  overflow-y: auto;
-  padding: 12px;
-  display: grid;
-  align-content: start;
-  gap: 2px;
-  scrollbar-width: none;
-}
-.tools-list-scroll::-webkit-scrollbar { display: none; }
+.tools-list { display: grid; gap: 2px; }
 .tool-card {
   position: relative;
   display: grid;
@@ -190,7 +156,7 @@ onMounted(() => agents.fetchTools().catch(() => {}).finally(() => { loading.valu
   white-space: nowrap;
   text-overflow: ellipsis;
 }
-.tool-field-tag { margin: 0; flex: 0 0 auto; }
+.tool-card-code { flex: 0 1 auto; overflow: hidden; color: var(--muted); font-size: 11px; text-overflow: ellipsis; }
 .tool-card-desc {
   display: block;
   font-size: 12px;
@@ -210,7 +176,7 @@ onMounted(() => agents.fetchTools().catch(() => {}).finally(() => { loading.valu
 .tools-empty-icon { font-size: 36px; color: var(--line-strong); }
 
 .tools-detail {
-  min-height: 0;
+  height: 100%;
   overflow-y: auto;
   padding: 20px 24px 28px;
 }
@@ -238,7 +204,7 @@ onMounted(() => agents.fetchTools().catch(() => {}).finally(() => { loading.valu
   border: 1px solid var(--line);
   border-radius: var(--radius-md);
 }
-.tools-detail-title { display: flex; align-items: center; gap: 13px; min-width: 0; }
+.tools-detail-title { display: flex; flex: 1; align-items: center; gap: 13px; min-width: 0; }
 .tools-title-icon {
   display: grid;
   flex: 0 0 auto;
@@ -316,14 +282,4 @@ onMounted(() => agents.fetchTools().catch(() => {}).finally(() => { loading.valu
 .schema-type { color: var(--muted); font-family: 'JetBrains Mono', monospace; font-size: 12px; }
 .schema-desc { color: var(--muted); }
 .muted { color: var(--muted); }
-
-@media (max-width: 760px) {
-  .tools-workspace {
-    grid-template-columns: 1fr;
-    height: auto;
-    min-height: calc(100vh - 110px);
-    overflow: visible;
-  }
-  .tools-sidebar { height: min(360px, 46vh); }
-}
 </style>

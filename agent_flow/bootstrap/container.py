@@ -6,7 +6,6 @@ import logging
 from pathlib import Path
 
 from application.catalog.agents import AgentCatalogService
-from application.catalog.builder import AgentBuilderService
 from application.catalog.skills import SkillService
 from application.contexts.factory import ContextEngineFactory
 from application.contexts.service import ContextService
@@ -36,6 +35,7 @@ from application.tooling.agent_tools import (
     recall_skill_tool,
 )
 from application.tooling.artifacts import inline_artifact_tool
+from application.tooling.creation import create_agent_tool, create_conversation_tool
 from application.tooling.deploy import deploy_tool
 from application.tooling.diff_editor import diff_editor_tool
 from application.tooling.invoker import ToolInvoker
@@ -163,6 +163,9 @@ class Container:
                 ask_user_tool(self.confirmations), manage_memory_tool(MemoryCommandService(self.memory, self.runs)),
                 delegate_agent_tool(delegation)):
             self.registry.add(binding)
+        # 可以分配给新智能体的工具从已经登记的工具里选，所以最后登记。
+        self.registry.add(create_agent_tool(self.confirmations, [tool.name for tool in self.registry.tools()]))
+        self.registry.add(create_conversation_tool(self.confirmations))
 
     # ── 启动和停止 ───────────────────────────────────────────────
 
@@ -170,8 +173,8 @@ class Container:
         return Services(
             runs=self.run_service, confirmations=self.confirmations, agents=self.agents, contexts=self.contexts,
             answers=QuestionAnswerService(self.runs, self.inputs, self.confirmations),
-            builder=AgentBuilderService(self.models.text, self.registry), skills=self.skills,
-            memory=self.memory_management, performance=self.performance, training=self.training, workspaces=self.workspaces,
+            skills=self.skills, memory=self.memory_management, performance=self.performance, training=self.training,
+            workspaces=self.workspaces,
             edits=self.edits, inputs=self.inputs, deployments=self.deployments)
 
     async def start(self) -> None:

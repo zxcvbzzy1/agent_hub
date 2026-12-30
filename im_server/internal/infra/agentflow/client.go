@@ -30,7 +30,6 @@ const (
 
 // longMethods 需要调用模型、停止进程或返回大量内容。
 var longMethods = map[string]bool{
-	pb.CatalogService_BuildAgent_FullMethodName:             true,
 	pb.MemoryService_TestRecall_FullMethodName:              true,
 	pb.MemoryService_DeleteMemory_FullMethodName:            true,
 	pb.MemoryService_DeleteMemoryBatch_FullMethodName:       true,

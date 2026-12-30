@@ -62,6 +62,7 @@ cmd → api、worker → flow → domain → infra/interfaces ← infra 的各�
 | `artifact` | 产物的展示和打包 | 回复里没有产物，打包时都存成文字文件 |
 | `mode` | plan 执行方式 | 只剩 react |
 | `question` | 智能体的提问和回答 | 不能回答提问 |
+| `creation` | 确认智能体提出的创建方案 | 不能通过对话创建智能体和会话 |
 | `favorite` | 把启用的收藏发给智能体 | 收藏仍可管理，但不会发给智能体 |
 
 在 `config/im_server.yaml` 的 `plugins.disabled` 里填写名称可以关闭插件，默认全部启用。

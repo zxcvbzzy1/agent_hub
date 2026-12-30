@@ -1,6 +1,7 @@
 <script setup>
 import { computed } from 'vue'
 import { BookOutlined, CopyOutlined, DeleteOutlined, FileTextOutlined, PlusOutlined, SaveOutlined, TagsOutlined } from '@ant-design/icons-vue'
+import SubSidebarToggle from '@/components/layout/SubSidebarToggle.vue'
 
 // form 由父组件持有。内置技能只能查看和复制。
 const form = defineModel('form', { type: Object, required: true })
@@ -17,6 +18,7 @@ const summary = computed(() => {
 <template>
   <main class="skills-editor">
     <div class="skills-editor-head">
+      <SubSidebarToggle />
       <div class="skills-editor-title">
         <div class="skills-title-icon"><PlusOutlined v-if="creating" /><BookOutlined v-else /></div>
         <div class="skills-title-copy">
@@ -73,7 +75,7 @@ const summary = computed(() => {
 .skills-editor {
   display: flex;
   flex-direction: column;
-  min-height: 0;
+  height: 100%;
   overflow: hidden;
   padding: 20px 24px 24px;
 }
@@ -94,6 +96,7 @@ const summary = computed(() => {
 
 .skills-editor-title {
   display: flex;
+  flex: 1;
   align-items: center;
   gap: 13px;
   min-width: 0;
@@ -283,12 +286,12 @@ const summary = computed(() => {
 
 @media (max-width: 760px) {
   .skills-editor {
-    min-height: 500px;
-    padding: 18px;
+    padding: 14px;
+    overflow: auto;
   }
 
   .skills-editor-head {
-    align-items: flex-start;
+    align-items: stretch;
     flex-direction: column;
   }
 

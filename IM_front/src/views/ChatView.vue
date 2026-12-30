@@ -1,17 +1,19 @@
 <script setup>
 import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
-import { MenuUnfoldOutlined } from '@ant-design/icons-vue'
 import { deploymentApi } from '@/api/im'
 import ChatTimeline from '@/components/ChatTimeline.vue'
 import AgentFormModal from '@/components/agents/AgentFormModal.vue'
 import ContextDrawer from '@/components/context/ContextDrawer.vue'
+import AssistantPermissions from '@/components/chat/AssistantPermissions.vue'
 import ApprovalModal from '@/components/chat/ApprovalModal.vue'
 import ChatComposer from '@/components/chat/ChatComposer.vue'
 import ChatHeader from '@/components/chat/ChatHeader.vue'
 import ChatSidebar from '@/components/chat/ChatSidebar.vue'
 import FileEditModal from '@/components/chat/FileEditModal.vue'
+import LeadSelect from '@/components/chat/LeadSelect.vue'
 import MessagePreview from '@/components/chat/MessagePreview.vue'
 import MessageRow from '@/components/chat/MessageRow.vue'
+import NewChat from '@/components/chat/NewChat.vue'
 import RunPanel from '@/components/chat/RunPanel.vue'
 import SettingsDrawer from '@/components/chat/SettingsDrawer.vue'
 import TraceModal from '@/components/trace/TraceModal.vue'
@@ -49,11 +51,10 @@ const header = ref(null)
 const dock = ref(null)
 const headerHeight = useElementHeight(header)
 const dockHeight = useElementHeight(dock)
-const collapsed = ref(false)
-watch(collapsed, value => window.dispatchEvent(new CustomEvent('im-sidebar-collapse', { detail: { collapsed: value } })))
 watch(() => chat.opened, () => timeline.value?.scrollToBottom())
 
 const settingsOpen = ref(false)
+const permissionsOpen = ref(false)
 const traceTarget = ref(null)
 const editTarget = ref(null)
 const context = reactive({ open: false, agentId: '' })
@@ -86,34 +87,32 @@ onMounted(() => {
 onUnmounted(() => {
   conversations.stopPolling()
   chat.closeStream()
-  window.dispatchEvent(new CustomEvent('im-sidebar-collapse', { detail: { collapsed: false } }))
 })
 </script>
 
 <template>
-  <main class="im-workspace" :class="{ 'sidebar-collapsed': collapsed }">
-    <ChatSidebar @collapse="collapsed = true" @create-agent="openAgentForm()" @edit-agent="openAgentForm" />
-    <section class="chat-main">
-      <a-alert v-if="chat.streamStatus === 'failed'" type="error" show-icon message="实时连接已断开">
-        <template #action><a-button size="small" @click="chat.reconnect()">重新连接</a-button></template>
-      </a-alert>
-      <div v-if="collapsed" class="chat-sticky-tools">
-        <a-button class="sidebar-expand" shape="circle" title="展开侧栏" aria-label="展开侧栏" @click="collapsed = false"><template #icon><MenuUnfoldOutlined /></template></a-button>
-      </div>
-      <ChatHeader ref="header" :hidden="collapsed" @settings="settingsOpen = true" />
-      <div class="chat-body">
-        <ChatTimeline ref="timeline" :items="items" :scope-key="chat.scopeKey" :has-more="chat.hasMore" :loading-older="chat.loadingOlder"
-          :load-older="chat.loadOlder" :top-padding="collapsed ? 32 : headerHeight + 40" :bottom-padding="dockHeight + 24">
-          <template #empty><a-empty :description="chat.conversation ? '暂无消息' : '发送第一条消息，开始新的对话'" /></template>
-          <template #default="{ entry }">
-            <MessageRow v-if="entry.kind === 'message'" :message="entry.message" @reply="refer('reply', $event)" @quote="refer('quote', $event)"
-              @selection-edit="refer('selection', $event)" @preview="previewMessage" @edit-file="editTarget = $event" @expand="previewArtifact(entry.message, $event)" />
-            <RunPanel v-else :run="entry.run" @open="openTrace($event)" @cancel="header.confirmCancel($event)" />
-          </template>
-        </ChatTimeline>
-        <ChatComposer ref="dock" :composer="composer" :files="files" :settings="settings" :usage="usage" @select-agent="openTrace" @sent="timeline?.scrollToBottom()" @inspect-context="inspectContext" />
-      </div>
-    </section>
+  <main class="chat-main">
+    <ChatSidebar @create-agent="openAgentForm()" @edit-agent="openAgentForm" />
+    <ChatHeader ref="header" @settings="settingsOpen = true" @permissions="permissionsOpen = true" />
+    <div class="chat-body">
+      <ChatTimeline v-if="chat.conversation" ref="timeline" :items="items" :scope-key="chat.scopeKey" :has-more="chat.hasMore" :loading-older="chat.loadingOlder"
+        :load-older="chat.loadOlder" :top-padding="headerHeight + 40" :bottom-padding="dockHeight + 24">
+        <template #empty><a-empty description="暂无消息" /></template>
+        <template #default="{ entry }">
+          <MessageRow v-if="entry.kind === 'message'" :message="entry.message" @reply="refer('reply', $event)" @quote="refer('quote', $event)"
+            @selection-edit="refer('selection', $event)" @preview="previewMessage" @edit-file="editTarget = $event" @expand="previewArtifact(entry.message, $event)" />
+          <RunPanel v-else :run="entry.run" @open="openTrace($event)" @cancel="header.confirmCancel($event)" />
+        </template>
+      </ChatTimeline>
+      <component :is="chat.conversation ? 'div' : NewChat" class="composer-place">
+        <ChatComposer ref="dock" :composer="composer" :files="files" :settings="settings" :usage="usage" @select-agent="openTrace" @sent="timeline?.scrollToBottom()" @inspect-context="inspectContext">
+          <template v-if="!chat.conversation" #target><LeadSelect :settings="settings" /></template>
+        </ChatComposer>
+      </component>
+    </div>
+    <a-alert v-if="chat.streamStatus === 'failed'" class="stream-alert" type="error" show-icon message="实时连接已断开">
+      <template #action><a-button size="small" @click="chat.reconnect()">重新连接</a-button></template>
+    </a-alert>
 
     <SettingsDrawer v-model:open="settingsOpen" :settings="settings" @edit-agent="openAgentForm" />
     <ContextDrawer v-model:open="context.open" v-model:agent-id="context.agentId" :usage="usage.items.value" @edit-agent="openAgentForm" />
@@ -123,5 +122,6 @@ onUnmounted(() => {
     <TrainingExportModal />
     <FileEditModal v-model:target="editTarget" />
     <ApprovalModal />
+    <AssistantPermissions v-model:open="permissionsOpen" />
   </main>
 </template>

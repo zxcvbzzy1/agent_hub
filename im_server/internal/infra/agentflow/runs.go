@@ -160,10 +160,14 @@ func (c *Client) ListConfirmations(ctx context.Context, runID string) ([]map[str
 	return objects(response.GetItems()), nil
 }
 
-// ResolveConfirmation 允许或拒绝一次工具调用。
-func (c *Client) ResolveConfirmation(ctx context.Context, runID, confirmationID string, approved bool, reason string) (map[string]any, error) {
-	response, err := c.runs.ResolveConfirmation(ctx, &pb.ResolveConfirmationRequest{
-		RunId: runID, ConfirmationId: confirmationID, Approved: approved, Reason: reason})
+// ResolveConfirmation 允许或拒绝一次工具调用，或者提交创建的结果。
+func (c *Client) ResolveConfirmation(ctx context.Context, runID, confirmationID string, decision interfaces.Decision) (map[string]any, error) {
+	result, err := toStruct(decision.Result)
+	if err != nil {
+		return nil, err
+	}
+	response, err := c.runs.ResolveConfirmation(ctx, &pb.ResolveConfirmationRequest{RunId: runID, ConfirmationId: confirmationID,
+		Approved: decision.Approved, Reason: decision.Reason, Result: result})
 	if err != nil {
 		return nil, err
 	}

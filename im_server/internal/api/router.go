@@ -106,6 +106,7 @@ func (h handler) chatRoutes(r *gin.RouterGroup) {
 	r.GET("/runs/:id/confirmations", h.listConfirmations)
 	r.POST("/runs/:id/confirmations/:confirmation_id", h.resolveConfirmation)
 	r.POST("/runs/:id/confirmations/:confirmation_id/answer", h.answerQuestion)
+	r.POST("/runs/:id/confirmations/:confirmation_id/create", h.confirmCreation)
 	r.POST("/runs/:id/edits/:edit_id/apply", h.applyEdit)
 	r.PUT("/runs/:id/files", h.saveText)
 	r.GET("/runs/:id/files/history", h.fileHistory)
@@ -140,7 +141,6 @@ func (h handler) contentRoutes(r *gin.RouterGroup) {
 func (h handler) catalogRoutes(r *gin.RouterGroup) {
 	r.GET("/agents", h.listAgents)
 	r.POST("/agents", h.createAgent)
-	r.POST("/agents/builder/chat", h.buildAgent)
 	r.GET("/agents/:id", h.getAgent)
 	r.PATCH("/agents/:id", h.updateAgent)
 	r.DELETE("/agents/:id", h.deleteAgent)

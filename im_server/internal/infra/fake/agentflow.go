@@ -26,9 +26,13 @@ type AgentFlow struct {
 	Result    interfaces.RunSnapshot
 	StartErr  error
 	DeleteErr error
+	// CreateErr 和 ResolveErr 让创建智能体和处理审批失败。
+	CreateErr  error
+	ResolveErr error
 	Questions map[string]map[string]any
 
 	Started    []interfaces.StartRequest
+	Decisions  []interfaces.Decision
 	Cancelled  []string
 	Deleted    []string
 	Uploaded   []string
@@ -49,6 +53,22 @@ func NewAgentFlow() *AgentFlow {
 // ListAgents 实现 interfaces.AgentCatalog。
 func (f *AgentFlow) ListAgents(context.Context, string) ([]interfaces.AgentRecord, error) {
 	return f.Agents, nil
+}
+
+// CreateAgent 实现 interfaces.AgentCatalog。编号相同时返回已有的智能体。
+func (f *AgentFlow) CreateAgent(_ context.Context, userID string, draft interfaces.AgentDraft) (interfaces.AgentRecord, error) {
+	if f.CreateErr != nil {
+		return interfaces.AgentRecord{}, f.CreateErr
+	}
+	for _, one := range f.Agents {
+		if one.ID == draft.ID {
+			return one, nil
+		}
+	}
+	created := interfaces.AgentRecord{ID: draft.ID, Name: draft.Name, Type: draft.Type, RolePrompt: draft.RolePrompt,
+		Metadata: draft.Metadata, OwnerID: userID, ToolNames: draft.Tools.Names}
+	f.Agents = append(f.Agents, created)
+	return created, nil
 }
 
 // DeleteAgent 实现 interfaces.AgentCatalog。
@@ -143,8 +163,14 @@ func (f *AgentFlow) ListConfirmations(context.Context, string) ([]map[string]any
 }
 
 // ResolveConfirmation 实现 interfaces.ConfirmationGateway。
-func (f *AgentFlow) ResolveConfirmation(_ context.Context, _, id string, _ bool, _ string) (map[string]any, error) {
-	return f.Questions[id], nil
+func (f *AgentFlow) ResolveConfirmation(_ context.Context, _, id string, decision interfaces.Decision) (map[string]any, error) {
+	if f.ResolveErr != nil {
+		return nil, f.ResolveErr
+	}
+	f.Decisions = append(f.Decisions, decision)
+	item := f.Questions[id]
+	delete(f.Questions, id)
+	return item, nil
 }
 
 // AnswerQuestion 实现 interfaces.ConfirmationGateway。只有第一次回答有效。

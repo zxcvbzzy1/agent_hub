@@ -6,7 +6,8 @@ from typing import Any
 from application.ports.agents import ToolBinding
 from application.ports.files import Deployments
 from application.tooling.artifacts import publish_artifact
-from domain.tool import Tool, ToolContext, ToolError
+from domain.agent.agent import Agent
+from domain.tool import ReviewDecision, Tool, ToolContext, ToolError
 
 DEPLOY = Tool(
     name="deploy",
@@ -59,6 +60,12 @@ DEPLOY = Tool(
 )
 
 
+def review_deploy(agent: Agent, arguments: dict[str, Any]) -> ReviewDecision:
+    if (agent.definition.tool_settings.get("deploy") or {}).get("review", "allow") == "ask":
+        return ReviewDecision("ask", "部署后的地址没有登录校验，知道地址的人都能打开")
+    return ReviewDecision("allow")
+
+
 def deploy_tool(deployments: Deployments) -> ToolBinding:
     async def handle(context: ToolContext, arguments: dict[str, Any]) -> str:
         run = context.agent.run
@@ -74,4 +81,4 @@ def deploy_tool(deployments: Deployments) -> ToolBinding:
             raise ToolError(f"部署失败: {item['error'] or '未知错误'}")
         return (f"部署成功: {item['url']} (deployment_id={item['deployment_id']}, kind={item['kind']})。"
                 "可在卡片上一键关闭。")
-    return ToolBinding(DEPLOY, handle)
+    return ToolBinding(DEPLOY, handle, review_deploy)

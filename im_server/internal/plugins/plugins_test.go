@@ -78,7 +78,7 @@ func TestDisabledPluginsProvideNothing(t *testing.T) {
 		bundle(t, service, asset.Inline{Type: "document", Title: "说明", Content: "正文", Format: "md"}))
 
 	registry := kernel.NewRegistry()
-	require.NoError(t, registry.Load(plugins.Builtin(plugins.Deps{}), []string{"content", "artifact", "mode", "question", "favorite"}))
+	require.NoError(t, registry.Load(plugins.Builtin(plugins.Deps{}), []string{"content", "artifact", "mode", "question", "creation", "favorite"}))
 	assert.Empty(t, kernel.All(registry, chat.ContentTypes))
 	assert.Empty(t, kernel.All(registry, task.Modes))
 	assert.Empty(t, kernel.All(registry, task.Interactions))

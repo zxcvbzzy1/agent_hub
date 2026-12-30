@@ -74,18 +74,6 @@ func (h handler) listContexts(c *gin.Context) {
 	respondItems(h, c, values, err)
 }
 
-func (h handler) buildAgent(c *gin.Context) {
-	var req struct {
-		Messages []agent.BuilderTurn `json:"messages" binding:"required,min=1"`
-		Draft    map[string]any      `json:"draft"`
-	}
-	if !bindJSON(c, &req) {
-		return
-	}
-	reply, err := h.deps.Agents.Build(c.Request.Context(), req.Messages, req.Draft)
-	h.item(c, reply, err)
-}
-
 func (h handler) listTools(c *gin.Context) {
 	values, err := h.deps.Agents.ListTools(c.Request.Context())
 	respondItems(h, c, values, err)

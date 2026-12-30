@@ -5,8 +5,11 @@ import { FileTextOutlined } from '@ant-design/icons-vue'
 import { copySkill, createSkill, deleteSkill, getSkill, listSkills, updateSkill } from '@/api/skills'
 import SkillEditor from '@/components/skills/SkillEditor.vue'
 import SkillSidebar from '@/components/skills/SkillSidebar.vue'
+import SubSidebarToggle from '@/components/layout/SubSidebarToggle.vue'
+import { useLayoutStore } from '@/stores/layout'
 
 const emptyForm = () => ({ id: '', name: '', description: '', tags: [], content: '', builtin: false })
+const layout = useLayoutStore()
 const skills = ref([])
 const form = reactive(emptyForm())
 const creating = ref(false)
@@ -26,6 +29,7 @@ function show(item) {
 }
 async function select(skill) {
   const current = ++request
+  layout.setDrawer(false)
   show(skill)
   loading.value = true
   try {
@@ -35,6 +39,7 @@ async function select(skill) {
 }
 function create() {
   request++
+  layout.setDrawer(false)
   loading.value = false
   Object.assign(form, emptyForm())
   creating.value = true
@@ -73,22 +78,22 @@ onMounted(loadList)
     <SkillSidebar :skills="skills" :active-id="form.id" :creating="creating" :loading="listLoading" @select="select" @create="create" />
     <SkillEditor v-if="selected" :form="form" :creating="creating" :loading="loading" :busy="busy" @save="save" @copy="copy" @remove="remove" />
     <div v-else class="skills-placeholder">
+      <SubSidebarToggle class="placeholder-toggle" />
       <FileTextOutlined class="skills-placeholder-icon" />
-      <p>从左侧选择一个技能查看或编辑，或者新建一个</p>
+      <p>从二级边栏选择一个技能查看或编辑，或者新建一个</p>
     </div>
   </div>
 </template>
 
 <style scoped>
 .skills-workspace {
-  display: grid;
-  grid-template-columns: 300px minmax(0, 1fr);
-  height: calc(100vh - var(--topbar-height));
+  position: relative;
+  height: 100%;
   overflow: hidden;
 }
 
 .skills-placeholder {
-  flex: 1;
+  height: 100%;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -107,14 +112,5 @@ onMounted(loadList)
   margin: 0;
   font-size: 14px;
   max-width: 280px;
-}
-
-@media (max-width: 760px) {
-  .skills-workspace {
-    grid-template-columns: 1fr;
-    height: auto;
-    min-height: calc(100vh - 110px);
-    overflow: visible;
-  }
 }
 </style>

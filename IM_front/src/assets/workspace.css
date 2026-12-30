@@ -1,77 +1,5 @@
-/* 聊天页的侧栏、标题栏和消息区 */
+/* 会话页的二级边栏、标题栏和消息区 */
 
-.im-workspace {
-  display: grid;
-  grid-template-columns: 300px minmax(0, 1fr);
-  height: calc(100vh - var(--topbar-height));
-  overflow: hidden;
-  transition: grid-template-columns 0.28s ease;
-}
-
-.app-layout.im-header-collapsed .im-workspace {
-  height: 100vh;
-}
-
-.im-workspace.sidebar-collapsed {
-  grid-template-columns: 0 minmax(0, 1fr);
-}
-
-.im-workspace.sidebar-collapsed .im-sidebar {
-  overflow: hidden;
-  visibility: hidden;
-  opacity: 0;
-  pointer-events: none;
-}
-
-.im-sidebar {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  min-height: 0;
-  height: 100%;
-  overflow: hidden;
-  background: var(--panel-soft);
-  border-right: 1px solid var(--line);
-  transition:
-    opacity 0.22s ease,
-    visibility 0.22s ease;
-}
-
-.sidebar-head {
-  display: flex;
-  flex: 0 0 auto;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  min-height: 64px;
-  padding: 10px 16px 10px 20px;
-  border-bottom: 1px solid var(--line);
-}
-
-.sidebar-scroll {
-  display: grid;
-  flex: 1 1 auto;
-  align-content: start;
-  grid-auto-rows: max-content;
-  gap: 12px;
-  min-height: 0;
-  padding: 14px 12px;
-  overflow: auto;
-  scrollbar-width: none;
-}
-
-.sidebar-scroll::-webkit-scrollbar {
-  display: none;
-}
-
-.sidebar-create-actions {
-  display: flex;
-  flex: 0 0 auto;
-  gap: 6px;
-  align-items: center;
-}
-
-.sidebar-head h2,
 .chat-hero h1,
 .drawer-section h3 {
   margin: 0;
@@ -79,11 +7,6 @@
   font-weight: 600;
 }
 
-.sidebar-head h2 {
-  font-size: 16px;
-}
-
-.sidebar-head h2 + span,
 .section-title,
 .nav-card small,
 .feed-item small,
@@ -91,10 +14,6 @@
 .chat-hero p,
 .message-meta {
   color: var(--muted);
-}
-
-.sidebar-head h2 + span {
-  font-size: 12px;
 }
 
 .section-title {
@@ -224,20 +143,9 @@
   display: grid;
   grid-template-rows: minmax(0, 1fr);
   min-width: 0;
+  height: 100%;
   overflow: hidden;
   background: var(--bg);
-}
-
-.chat-sticky-tools {
-  position: absolute;
-  top: 16px;
-  left: 16px;
-  z-index: 14;
-  pointer-events: none;
-}
-
-.sidebar-expand {
-  pointer-events: auto;
 }
 
 .chat-hero {
@@ -250,7 +158,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  min-height: 64px;
+  min-height: var(--header-height);
   padding: 10px 24px;
   background: var(--panel);
   border-bottom: 1px solid var(--line);
@@ -287,6 +195,7 @@
 }
 
 .chat-body {
+  position: relative;
   display: flex;
   min-height: 0;
   min-width: 0;

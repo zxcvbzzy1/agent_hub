@@ -157,9 +157,6 @@ class ModelGateway:
                 if classify(chunk) == "body":
                     yield chunk.choices[0].delta.content
 
-    async def chat(self, messages: list[dict[str, Any]], *, max_tokens: int | None = None) -> str:
-        return "".join([part async for part in self.stream_chat(messages, max_tokens=max_tokens)])
-
     # ── 超时和重试 ───────────────────────────────────────────────
 
     async def attempts(self, open_stream: Callable[[], AsyncIterator[Any]], classify: Callable[[Any], Fragment], *,

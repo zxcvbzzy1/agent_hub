@@ -1,6 +1,6 @@
 # AgentHub
 
-AgentHub 是一个以聊天为入口的多智能体协作平台。用户在会话里发送任务，主智能体自己判断是直接完成，还是请其他智能体一起做。支持网页、文档、代码修改和部署等产物，执行过程可以随时查看、审批和取消。
+AgentHub 是一个以聊天为入口的多智能体协作平台。用户在会话里发送任务，新会话默认由内置的 AgentHub 助手接收，它可以按需要新建智能体和会话，创建前先由用户确认。主智能体（接收消息的智能体）自己判断是直接完成，还是请其他智能体一起做。支持网页、文档、代码修改和部署等产物，执行过程可以随时查看、审批和取消。
 
 项目由三部分组成：
 
@@ -152,8 +152,8 @@ agent_flow/
 | 登录 | `POST /auth/register`、`/auth/login`、`/auth/logout`，`GET /auth/me` |
 | 会话 | `/conversations` 增删改查，`/conversations/:id/events`（SSE）、`/messages`、`/tasks`、`/workspace` |
 | 任务 | `GET /tasks/active`、`GET /tasks/:id`、`POST /tasks/:id/cancel` |
-| 运行 | `/runs/:id/events?agent_id=`（JSON 或 SSE）、`/context-usage`、`/confirmations`、`/edits`、`/files` |
-| 智能体 | `/agents` 增删改查，`/agents/builder/chat`、`/agents/:id/tool-config`、`/agents/:id/context-layout`，`/contexts`、`/tools` |
+| 运行 | `/runs/:id/events?agent_id=`（JSON 或 SSE）、`/context-usage`、`/confirmations`（`/:confirmation_id/create` 确认创建方案）、`/edits`、`/files` |
+| 智能体 | `/agents` 增删改查，`/agents/:id/tool-config`、`/agents/:id/context-layout`，`/contexts`、`/tools` |
 | 文件和产物 | `/files`、`/artifacts`、`/deployments` |
 | 评价和训练数据 | `PUT /messages/:id/rating`，`POST /training-exports/preview`、`POST /training-exports`（下载 ZIP），见 [导出训练数据](agent_flow/README.md#导出训练数据) |
 | 其他 | `/favorites`、`/skills`、`/memory/*`、`/activity`，`/model-performance?range=`（`24h`、`7d`、`30d`） |

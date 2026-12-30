@@ -188,7 +188,7 @@ class RedisExecutionControl:
                 result.append(item)
         return result
 
-    async def resolve_confirmation(self, run_id, confirmation_id, approved, reason, *, answer=None):
+    async def resolve_confirmation(self, run_id, confirmation_id, approved, reason, *, answer=None, result=None):
         key = self.key(f"confirmation:{confirmation_id}")
         while True:
             async with self.redis.pipeline() as pipe:
@@ -215,6 +215,8 @@ class RedisExecutionControl:
                                 resolved_at=time.time())
                     if answer is not None:
                         item['answer'] = answer
+                    if result is not None:
+                        item['result'] = result
                     pipe.multi()
                     pipe.set(key, encode(item), ex=self.retention)
                     pipe.srem(self.key(f"confirmations:{run_id}"), confirmation_id)

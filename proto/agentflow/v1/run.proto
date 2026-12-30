@@ -198,6 +198,7 @@ message ResolveConfirmationRequest {
   string confirmation_id = 2;
   bool approved = 3;
   string reason = 4;
+  google.protobuf.Struct result = 5;  // 同意创建方案时必填：创建的智能体和会话
 }
 
 message ResolveConfirmationResponse {

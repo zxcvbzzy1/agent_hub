@@ -7,7 +7,7 @@ import "google/protobuf/timestamp.proto";
 
 option go_package = "agenthub/gen/agentflow/v1;agentflowv1";
 
-// 智能体、上下文、工具，以及用对话创建智能体的助手。
+// 智能体、上下文和工具。
 service CatalogService {
   rpc ListAgents(ListAgentsRequest) returns (ListAgentsResponse);
   rpc GetAgent(GetAgentRequest) returns (GetAgentResponse);
@@ -21,7 +21,6 @@ service CatalogService {
   rpc ListTools(ListToolsRequest) returns (ListToolsResponse);
   rpc GetToolConfig(GetToolConfigRequest) returns (GetToolConfigResponse);
   rpc UpdateToolConfig(UpdateToolConfigRequest) returns (UpdateToolConfigResponse);
-  rpc BuildAgent(BuildAgentRequest) returns (BuildAgentResponse);
 }
 
 message Agent {
@@ -76,6 +75,7 @@ message CreateAgentRequest {
   string role_prompt = 4;
   google.protobuf.Struct metadata = 5;
   ToolSelection tools = 6;
+  string agent_id = 7;  // 可以不填。指定后重复创建返回已有的智能体
 }
 
 message CreateAgentResponse {
@@ -177,20 +177,4 @@ message UpdateToolConfigRequest {
 
 message UpdateToolConfigResponse {
   google.protobuf.Struct config = 1;
-}
-
-message BuilderMessage {
-  string role = 1;
-  string content = 2;
-}
-
-message BuildAgentRequest {
-  repeated BuilderMessage messages = 1;
-  google.protobuf.Struct draft = 2;
-}
-
-message BuildAgentResponse {
-  string reply = 1;
-  google.protobuf.Struct draft = 2;
-  bool ready = 3;
 }

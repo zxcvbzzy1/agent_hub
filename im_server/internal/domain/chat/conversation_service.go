@@ -145,7 +145,11 @@ func (s *ConversationService) Draft(c *domain.Ctx, draft ConversationDraft) erro
 		}
 		source = found
 	}
-	conversation, err := newConversation(s.deps.IDs.NewID(), c.User.ID, draft, source, s.deps.DefaultMode, s.deps.now())
+	id := draft.ID
+	if id == "" {
+		id = s.deps.IDs.NewID()
+	}
+	conversation, err := newConversation(id, c.User.ID, draft, source, s.deps.DefaultMode, s.deps.now())
 	if err != nil {
 		return err
 	}

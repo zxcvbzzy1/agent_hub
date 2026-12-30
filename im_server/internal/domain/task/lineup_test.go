@@ -10,7 +10,7 @@ import (
 
 var visible = []domain.VisibleAgent{
 	{ID: DefaultLeadID, Type: TypeExecutor}, {ID: DefaultPlannerID, Type: TypePlanner},
-	{ID: "a", Type: TypeExecutor}, {ID: "b", Type: TypeExecutor}, {ID: "p", Type: TypePlanner},
+	{ID: AssistantID, Type: TypeExecutor}, {ID: "a", Type: TypeExecutor}, {ID: "b", Type: TypeExecutor}, {ID: "p", Type: TypePlanner},
 }
 
 // leadByPlanner 与插件里的计划模式一致。
@@ -46,6 +46,9 @@ func TestSelectLineup(t *testing.T) {
 			Lineup{"a", []string{"b", DefaultLeadID}, []string{"b"}}},
 		{"计划模式由规划者带队", plan, "a", []string{"b"}, nil, Lineup{DefaultPlannerID, []string{"a", "b"}, none}},
 		{"计划模式可以用自己的规划者", plan, "p", []string{"b"}, nil, Lineup{"p", []string{"b"}, none}},
+		{"内置助手带队时可以请全部执行者", react, AssistantID, nil, nil,
+			Lineup{AssistantID, []string{DefaultLeadID, "a", "b"}, none}},
+		{"加入成员后内置助手可以参与", react, "a", []string{AssistantID}, nil, Lineup{"a", []string{AssistantID}, none}},
 		{"普通模式不能由规划者带队", react, "p", []string{"b"}, nil, Lineup{DefaultLeadID, []string{"b"}, none}},
 	}
 	for _, c := range cases {
