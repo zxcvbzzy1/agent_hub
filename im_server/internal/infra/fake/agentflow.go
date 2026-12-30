@@ -29,7 +29,7 @@ type AgentFlow struct {
 	// CreateErr 和 ResolveErr 让创建智能体和处理审批失败。
 	CreateErr  error
 	ResolveErr error
-	Questions map[string]map[string]any
+	Questions  map[string]map[string]any
 
 	Started    []interfaces.StartRequest
 	Decisions  []interfaces.Decision
