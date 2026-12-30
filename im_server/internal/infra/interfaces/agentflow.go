@@ -83,6 +83,8 @@ type RunGateway interface {
 	WatchRun(ctx context.Context, runID, cursor, agentID string) iter.Seq2[StreamItem, error]
 	ListRunEvents(ctx context.Context, runID string) ([]RunEvent, error)
 	GetContextUsage(ctx context.Context, runID string) ([]map[string]any, error)
+	// GetContextSnapshot 返回智能体最近一次发给模型的内容，格式由 agent_flow 定义。
+	GetContextSnapshot(ctx context.Context, runID, agentID string) (map[string]any, error)
 }
 
 // QuestionReply 是用户对一个问题的回答。
@@ -167,6 +169,28 @@ type AgentCatalog interface {
 	DeleteAgent(ctx context.Context, userID, agentID string) error
 	ListContexts(ctx context.Context, userID string) ([]map[string]any, error)
 	BuildAgent(ctx context.Context, turns []BuilderTurn, draft map[string]any) (BuilderReply, error)
+}
+
+// ContextSource 是一个可以调整的上下文来源。
+type ContextSource struct {
+	ProviderID string
+	Enabled    bool
+	Required   bool
+	Stable     bool
+}
+
+// ContextLayout 是用户对一个智能体设置的来源顺序和开关。
+type ContextLayout struct {
+	Items      []ContextSource
+	Customized bool
+}
+
+// ContextLayouts 读取和修改上下文来源的顺序和开关，按用户和智能体保存。
+type ContextLayouts interface {
+	GetContextLayout(ctx context.Context, userID, agentID string) (ContextLayout, error)
+	// UpdateContextLayout 只使用 items 里的编号和开关。
+	UpdateContextLayout(ctx context.Context, userID, agentID string, items []ContextSource) (ContextLayout, error)
+	ResetContextLayout(ctx context.Context, userID, agentID string) (ContextLayout, error)
 }
 
 // ToolRecord 是工具目录里的一项。

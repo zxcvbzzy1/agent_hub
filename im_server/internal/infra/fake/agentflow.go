@@ -110,6 +110,11 @@ func (f *AgentFlow) GetContextUsage(context.Context, string) ([]map[string]any, 
 	return nil, nil
 }
 
+// GetContextSnapshot 实现 interfaces.RunGateway。
+func (f *AgentFlow) GetContextSnapshot(_ context.Context, runID, agentID string) (map[string]any, error) {
+	return map[string]any{"run_id": runID, "agent_id": agentID}, nil
+}
+
 // ListConfirmations 实现 interfaces.ConfirmationGateway。
 func (f *AgentFlow) ListConfirmations(context.Context, string) ([]map[string]any, error) {
 	return slices.Collect(maps.Values(f.Questions)), nil

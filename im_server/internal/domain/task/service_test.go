@@ -125,3 +125,14 @@ func TestModesComeFromPlugins(t *testing.T) {
 	require.NoError(t, service.CheckMode("react"))
 	assert.Equal(t, "mode 必须是 react", fault.MessageOf(service.CheckMode("plan")))
 }
+
+func TestContextSnapshotNeedsOwnership(t *testing.T) {
+	w := fake.New()
+	save(t, w, interfaces.RunRecord{})
+	service := newService(w)
+	item, err := service.ContextSnapshot(t.Context(), "user", "run", "a")
+	require.NoError(t, err)
+	assert.Equal(t, "a", item["agent_id"])
+	_, err = service.ContextSnapshot(t.Context(), "other", "run", "a")
+	assert.True(t, fault.Is(err, fault.KindNotFound))
+}

@@ -123,7 +123,7 @@
 | `context.usage.updated` | 是 | 最近一次模型调用的输入用量估算 |
 | `context.compaction.started`、`context.compaction.finished`、`context.compaction.failed` | 是 | 压缩较早的工具反馈 |
 
-最新的用量也可以通过 `GET /api/im/runs/:id/context-usage` 读取。
+最新的用量也可以通过 `GET /api/im/runs/:id/context-usage` 读取。事件里没有上下文原文，原文通过 `GET /api/im/runs/:id/context?agent_id=` 读取。
 
 ### 产物
 
