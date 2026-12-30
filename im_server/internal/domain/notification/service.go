@@ -27,6 +27,9 @@ const (
 // Frame 是推送给前端的一帧。
 type Frame = interfaces.EventFrame
 
+// FrameKind 是帧的类型。
+type FrameKind = interfaces.FrameKind
+
 // 帧的类型。
 const (
 	FrameEvent      = interfaces.FrameEvent

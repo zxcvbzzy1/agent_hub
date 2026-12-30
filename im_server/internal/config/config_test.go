@@ -28,6 +28,13 @@ func TestParseValid(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, 7*24*time.Hour, cfg.Auth.SessionTTL)
 	assert.Equal(t, "im_test", cfg.Mongo.Database)
+	assert.Empty(t, cfg.Plugins.Disabled, "插件默认全部启用")
+}
+
+func TestParseDisabledPlugins(t *testing.T) {
+	cfg, err := parse(strings.NewReader(valid + `plugins: {disabled: ["favorite"]}`))
+	require.NoError(t, err)
+	assert.Equal(t, []string{"favorite"}, cfg.Plugins.Disabled)
 }
 
 func TestLoadResolvesPathsFromTheConfigFile(t *testing.T) {

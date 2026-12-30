@@ -7,21 +7,26 @@ import (
 	"iter"
 
 	pb "agenthub/gen/agentflow/v1"
-	"agenthub/internal/legacy/domain/run"
+
+	"agenthub/internal/infra/interfaces"
+	"agenthub/internal/shared/fault"
 )
 
-var statuses = map[pb.RunStatus]run.Status{
-	pb.RunStatus_RUN_STATUS_PENDING: run.StatusPending, pb.RunStatus_RUN_STATUS_RUNNING: run.StatusRunning,
-	pb.RunStatus_RUN_STATUS_FINISHED: run.StatusFinished, pb.RunStatus_RUN_STATUS_FAILED: run.StatusFailed,
-	pb.RunStatus_RUN_STATUS_CANCELLED: run.StatusCancelled,
+var statuses = map[pb.RunStatus]string{
+	pb.RunStatus_RUN_STATUS_PENDING: interfaces.RunPending, pb.RunStatus_RUN_STATUS_RUNNING: interfaces.RunRunning,
+	pb.RunStatus_RUN_STATUS_FINISHED: interfaces.RunFinished, pb.RunStatus_RUN_STATUS_FAILED: interfaces.RunFailed,
+	pb.RunStatus_RUN_STATUS_CANCELLED: interfaces.RunCancelled,
 }
 
+// modes 是 agent_flow 支持的执行方式。增加执行方式的插件时，这里和协议也要加上。
+var modes = map[string]pb.RunMode{"react": pb.RunMode_RUN_MODE_REACT, "plan": pb.RunMode_RUN_MODE_PLAN}
+
 // StartRun 启动运行。相同的 run_id 只执行一次。
-func (c *Client) StartRun(ctx context.Context, request run.StartRequest) error {
+func (c *Client) StartRun(ctx context.Context, request interfaces.StartRequest) error {
 	task := request.Run
-	mode := pb.RunMode_RUN_MODE_REACT
-	if task.Mode == run.ModePlan {
-		mode = pb.RunMode_RUN_MODE_PLAN
+	mode, known := modes[task.Mode]
+	if !known {
+		return fault.Invalid("智能体服务不支持这种执行方式: " + task.Mode)
 	}
 	message := &pb.StartRunRequest{
 		RunId: task.ID, Mode: mode, Prompt: request.Prompt, UserQuestion: request.UserQuestion,
@@ -37,7 +42,7 @@ func (c *Client) StartRun(ctx context.Context, request run.StartRequest) error {
 	return err
 }
 
-func inputFiles(files []run.InputFile) []*pb.InputFile {
+func inputFiles(files []interfaces.InputFile) []*pb.InputFile {
 	items := make([]*pb.InputFile, 0, len(files))
 	for _, item := range files {
 		items = append(items, &pb.InputFile{FileId: item.FileID, Sha256: item.SHA256})
@@ -46,13 +51,13 @@ func inputFiles(files []run.InputFile) []*pb.InputFile {
 }
 
 // GetRun 返回运行的当前结果。
-func (c *Client) GetRun(ctx context.Context, runID string) (run.Snapshot, error) {
+func (c *Client) GetRun(ctx context.Context, runID string) (interfaces.RunSnapshot, error) {
 	response, err := c.runs.GetRun(ctx, &pb.GetRunRequest{RunId: runID})
 	if err != nil {
-		return run.Snapshot{}, err
+		return interfaces.RunSnapshot{}, err
 	}
 	item := response.GetRun()
-	return run.Snapshot{
+	return interfaces.RunSnapshot{
 		Status: statuses[item.GetStatus()], Final: item.GetFinal(), Error: item.GetError(), ErrorCode: item.GetErrorCode(),
 		CancelRequested: item.GetCancelRequested(), Plan: object(item.GetPlan()), Health: object(item.GetExecutionHealth()),
 		StartedAt: seconds(item.GetStartedAt()), FinishedAt: seconds(item.GetFinishedAt()),
@@ -72,13 +77,13 @@ func (c *Client) DeleteRun(ctx context.Context, runID string) error {
 }
 
 // WatchRun 先返回历史，再返回实时事件，运行结束后停止。
-func (c *Client) WatchRun(ctx context.Context, runID, cursor, agentID string) iter.Seq2[run.StreamItem, error] {
-	return func(yield func(run.StreamItem, error) bool) {
+func (c *Client) WatchRun(ctx context.Context, runID, cursor, agentID string) iter.Seq2[interfaces.StreamItem, error] {
+	return func(yield func(interfaces.StreamItem, error) bool) {
 		ctx, cancel := context.WithCancel(ctx)
 		defer cancel()
 		stream, err := c.runs.WatchRun(ctx, &pb.WatchRunRequest{RunId: runID, Cursor: cursor, AgentId: agentID})
 		if err != nil {
-			yield(run.StreamItem{}, translate(err))
+			yield(interfaces.StreamItem{}, translate(err))
 			return
 		}
 		for {
@@ -87,7 +92,7 @@ func (c *Client) WatchRun(ctx context.Context, runID, cursor, agentID string) it
 				return
 			}
 			if err != nil {
-				yield(run.StreamItem{}, translate(err))
+				yield(interfaces.StreamItem{}, translate(err))
 				return
 			}
 			if !yield(streamItem(runID, response), nil) {
@@ -97,31 +102,31 @@ func (c *Client) WatchRun(ctx context.Context, runID, cursor, agentID string) it
 	}
 }
 
-func streamItem(runID string, response *pb.WatchRunResponse) run.StreamItem {
-	item := run.StreamItem{Kind: run.StreamCheckpoint, Cursor: response.GetCursor()}
+func streamItem(runID string, response *pb.WatchRunResponse) interfaces.StreamItem {
+	item := interfaces.StreamItem{Kind: interfaces.StreamCheckpoint, Cursor: response.GetCursor()}
 	switch {
 	case response.GetEvent() != nil:
-		item.Kind, item.Event = run.StreamEvent, runEvent(runID, response.GetEvent())
+		item.Kind, item.Event = interfaces.StreamEvent, runEvent(runID, response.GetEvent())
 	case response.GetReset_() != nil:
-		item.Kind = run.StreamReset
+		item.Kind = interfaces.StreamReset
 	case response.GetReady() != nil:
-		item.Kind = run.StreamReady
+		item.Kind = interfaces.StreamReady
 	}
 	return item
 }
 
-func runEvent(runID string, item *pb.RunEvent) run.Event {
-	return run.Event{ID: item.GetEventId(), RunID: runID, Name: item.GetName(), AgentID: item.GetAgentId(),
+func runEvent(runID string, item *pb.RunEvent) interfaces.RunEvent {
+	return interfaces.RunEvent{ID: item.GetEventId(), RunID: runID, Name: item.GetName(), AgentID: item.GetAgentId(),
 		ExecutionID: item.GetExecutionId(), Payload: object(item.GetPayload()), CreatedAt: seconds(item.GetCreatedAt())}
 }
 
 // ListRunEvents 返回运行保存下来的全部事件。
-func (c *Client) ListRunEvents(ctx context.Context, runID string) ([]run.Event, error) {
+func (c *Client) ListRunEvents(ctx context.Context, runID string) ([]interfaces.RunEvent, error) {
 	response, err := c.runs.ListRunEvents(ctx, &pb.ListRunEventsRequest{RunId: runID})
 	if err != nil {
 		return nil, err
 	}
-	events := make([]run.Event, 0, len(response.GetEvents()))
+	events := make([]interfaces.RunEvent, 0, len(response.GetEvents()))
 	for _, item := range response.GetEvents() {
 		events = append(events, runEvent(runID, item))
 	}
@@ -157,7 +162,7 @@ func (c *Client) ResolveConfirmation(ctx context.Context, runID, confirmationID 
 }
 
 // AnswerQuestion 提交用户的回答。
-func (c *Client) AnswerQuestion(ctx context.Context, runID, questionID string, answers []run.Answer, files []run.InputFile) (map[string]any, error) {
+func (c *Client) AnswerQuestion(ctx context.Context, runID, questionID string, answers []interfaces.QuestionReply, files []interfaces.InputFile) (map[string]any, error) {
 	request := &pb.AnswerQuestionRequest{RunId: runID, ConfirmationId: questionID, Attachments: inputFiles(files)}
 	for _, item := range answers {
 		request.Answers = append(request.Answers, &pb.QuestionAnswer{

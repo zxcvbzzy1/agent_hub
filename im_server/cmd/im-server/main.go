@@ -11,7 +11,6 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"agenthub/internal/bootstrap"
 	"agenthub/internal/config"
 )
 
@@ -33,9 +32,9 @@ func run(path string, logger *slog.Logger) error {
 	gin.SetMode(gin.ReleaseMode)
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	app, err := bootstrap.New(ctx, cfg, logger)
+	app, err := newApp(ctx, cfg, logger)
 	if err != nil {
 		return err
 	}
-	return app.Run(ctx)
+	return app.run(ctx)
 }

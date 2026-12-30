@@ -18,3 +18,5 @@ auth:
   session_ttl: 168h
 storage:
   root: ../data/blobs
+plugins:
+  disabled: []                # 要关闭的插件：content、artifact、mode、question、favorite，默认全部启用

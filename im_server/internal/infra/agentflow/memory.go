@@ -5,11 +5,12 @@ import (
 	"math"
 
 	pb "agenthub/gen/agentflow/v1"
-	"agenthub/internal/legacy/domain/memory"
+
+	"agenthub/internal/infra/interfaces"
 )
 
 // ListMemories 返回一页记忆。
-func (c *Client) ListMemories(ctx context.Context, userID string, filter memory.Filter) (map[string]any, error) {
+func (c *Client) ListMemories(ctx context.Context, userID string, filter interfaces.MemoryFilter) (map[string]any, error) {
 	return result(c.memories.ListMemories(ctx, &pb.ListMemoriesRequest{UserId: userID, Query: filter.Query,
 		Status: filter.Status, ConversationId: filter.ConversationID, Page: small(filter.Page), PageSize: small(filter.PageSize)}))
 }

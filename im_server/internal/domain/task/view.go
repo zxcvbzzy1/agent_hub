@@ -67,6 +67,9 @@ func (r *Run) View() RunView {
 // StreamItem 是运行事件流里的一项。
 type StreamItem = interfaces.StreamItem
 
+// StreamKind 是一项的类型。
+type StreamKind = interfaces.StreamKind
+
 // 运行事件流里一项的类型。
 const (
 	StreamEvent      = interfaces.StreamEvent

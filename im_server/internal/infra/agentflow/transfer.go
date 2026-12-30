@@ -13,7 +13,7 @@ import (
 	"google.golang.org/grpc"
 
 	pb "agenthub/gen/agentflow/v1"
-	"agenthub/internal/legacy/domain/file"
+	"agenthub/internal/infra/interfaces"
 	"agenthub/internal/shared/fault"
 )
 
@@ -27,24 +27,24 @@ type BlobOpener interface {
 	Open(ctx context.Context, id string) (io.ReadCloser, error)
 }
 
-// Uploader 把附件传给 agent_flow，已经有的不重复上传。
-type Uploader struct {
+// InputFiles 管理 agent_flow 里的附件副本，已经有的不重复上传。
+type InputFiles struct {
 	client *Client
 	blobs  BlobOpener
 }
 
-// NewUploader 创建上传器。
-func NewUploader(client *Client, blobs BlobOpener) *Uploader {
-	return &Uploader{client: client, blobs: blobs}
+// NewInputFiles 创建附件副本的管理，内容从 blobs 读取。
+func NewInputFiles(client *Client, blobs BlobOpener) *InputFiles {
+	return &InputFiles{client: client, blobs: blobs}
 }
 
 // Upload 上传 agent_flow 还没有的文件。
-func (u *Uploader) Upload(ctx context.Context, ownerID string, files []file.File) error {
+func (u *InputFiles) Upload(ctx context.Context, ownerID string, files []interfaces.FileRecord) error {
 	if len(files) == 0 {
 		return nil
 	}
 	request := &pb.ListMissingInputFilesRequest{OwnerId: ownerID}
-	records := make(map[string]file.File, len(files))
+	records := make(map[string]interfaces.FileRecord, len(files))
 	for _, item := range files {
 		records[item.ID] = item
 		request.Files = append(request.Files, &pb.InputFileRef{FileId: item.ID, Sha256: item.SHA256})
@@ -61,7 +61,7 @@ func (u *Uploader) Upload(ctx context.Context, ownerID string, files []file.File
 	return nil
 }
 
-func (u *Uploader) upload(ctx context.Context, ownerID string, item file.File) error {
+func (u *InputFiles) upload(ctx context.Context, ownerID string, item interfaces.FileRecord) error {
 	content, err := u.blobs.Open(ctx, item.ID)
 	if err != nil {
 		return fmt.Errorf("open attachment: %w", err)
@@ -81,8 +81,8 @@ func (u *Uploader) upload(ctx context.Context, ownerID string, item file.File) e
 }
 
 // DeleteInputFile 删除 agent_flow 里的附件副本。
-func (c *Client) DeleteInputFile(ctx context.Context, ownerID, fileID string) error {
-	_, err := c.workspaces.DeleteInputFile(ctx, &pb.DeleteInputFileRequest{OwnerId: ownerID, FileId: fileID})
+func (u *InputFiles) DeleteInputFile(ctx context.Context, ownerID, fileID string) error {
+	_, err := u.client.workspaces.DeleteInputFile(ctx, &pb.DeleteInputFileRequest{OwnerId: ownerID, FileId: fileID})
 	return err
 }
 

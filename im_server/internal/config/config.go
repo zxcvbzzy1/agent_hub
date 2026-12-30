@@ -24,6 +24,7 @@ type Config struct {
 	Redis     Redis     `yaml:"redis"`
 	Auth      Auth      `yaml:"auth"`
 	Storage   Storage   `yaml:"storage"`
+	Plugins   Plugins   `yaml:"plugins"`
 }
 
 // HTTP 是对外接口的配置。AllowedOrigins 为空时只允许同源访问。
@@ -59,6 +60,11 @@ type Auth struct {
 // Storage 是附件和上传产物的保存位置。
 type Storage struct {
 	Root string `yaml:"root"`
+}
+
+// Plugins 是插件的开关，默认全部启用。
+type Plugins struct {
+	Disabled []string `yaml:"disabled"`
 }
 
 // Load 读取并校验配置文件。写错字段名会直接报错。

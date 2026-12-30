@@ -18,8 +18,7 @@ import (
 	"google.golang.org/grpc/status"
 
 	pb "agenthub/gen/agentflow/v1"
-	"agenthub/internal/legacy/domain/file"
-	"agenthub/internal/legacy/domain/run"
+	"agenthub/internal/infra/interfaces"
 	"agenthub/internal/shared/fault"
 )
 
@@ -131,7 +130,7 @@ func TestReadsAreRetriedAndErrorsTranslated(t *testing.T) {
 	client := connect(t, runs, &fakeWorkspaces{})
 	snapshot, err := client.GetRun(t.Context(), "r")
 	require.NoError(t, err)
-	assert.Equal(t, run.StatusFinished, snapshot.Status)
+	assert.Equal(t, interfaces.RunFinished, snapshot.Status)
 	assert.Equal(t, 2, runs.attempts)
 	for code, kind := range map[codes.Code]fault.Kind{
 		codes.InvalidArgument: fault.KindInvalid, codes.NotFound: fault.KindNotFound, codes.FailedPrecondition: fault.KindConflict,
@@ -146,10 +145,10 @@ func TestReadsAreRetriedAndErrorsTranslated(t *testing.T) {
 func TestStartRunCarriesTheWholeRequest(t *testing.T) {
 	runs := &fakeRuns{}
 	client := connect(t, runs, &fakeWorkspaces{})
-	require.NoError(t, client.StartRun(t.Context(), run.StartRequest{
-		Run: run.Run{ID: "r", OwnerID: "u", ConversationID: "c", WorkspaceID: "w", LeadAgentID: "a", Mode: run.ModePlan,
+	require.NoError(t, client.StartRun(t.Context(), interfaces.StartRequest{
+		Run: interfaces.RunRecord{ID: "r", OwnerID: "u", ConversationID: "c", WorkspaceID: "w", LeadAgentID: "a", Mode: "plan",
 			AvailableAgents: []string{"b"}, RequiredAgents: []string{"b"}, MemoryWrite: true},
-		Prompt: "做", History: []run.HistoryItem{{Role: "user", Content: "前文"}}, Files: []run.InputFile{{FileID: "f", SHA256: "s"}}}))
+		Prompt: "做", History: []interfaces.HistoryItem{{Role: "user", Content: "前文"}}, Files: []interfaces.InputFile{{FileID: "f", SHA256: "s"}}}))
 	got := runs.request
 	assert.Equal(t, pb.RunMode_RUN_MODE_PLAN, got.GetMode())
 	assert.Equal(t, []string{"b"}, got.GetRequiredAgentIds())
@@ -163,7 +162,7 @@ func TestStartRunCarriesTheWholeRequest(t *testing.T) {
 func TestWatchRun(t *testing.T) {
 	runs := &fakeRuns{err: status.Error(codes.Unavailable, "停止")}
 	client := connect(t, runs, &fakeWorkspaces{})
-	var kinds []run.StreamKind
+	var kinds []interfaces.StreamKind
 	var last error
 	for item, err := range client.WatchRun(t.Context(), "r", "", "") {
 		if err != nil {
@@ -172,7 +171,7 @@ func TestWatchRun(t *testing.T) {
 		}
 		kinds = append(kinds, item.Kind)
 	}
-	assert.Equal(t, []run.StreamKind{run.StreamReset, run.StreamEvent, run.StreamReady, run.StreamCheckpoint}, kinds)
+	assert.Equal(t, []interfaces.StreamKind{interfaces.StreamReset, interfaces.StreamEvent, interfaces.StreamReady, interfaces.StreamCheckpoint}, kinds)
 	assert.True(t, fault.Is(last, fault.KindUnavailable))
 }
 
@@ -190,8 +189,8 @@ func TestUploadSendsOnlyMissingFiles(t *testing.T) {
 	workspaces := &fakeWorkspaces{uploads: map[string]string{}, missing: []string{"big"}}
 	client := connect(t, &fakeRuns{}, workspaces)
 	big := strings.Repeat("x", 3*chunkBytes+5)
-	uploader := NewUploader(client, memoryBlobs{"big": big, "sent": "y"})
-	files := []file.File{{ID: "big"}, {ID: "sent"}}
+	uploader := NewInputFiles(client, memoryBlobs{"big": big, "sent": "y"})
+	files := []interfaces.FileRecord{{ID: "big"}, {ID: "sent"}}
 	require.NoError(t, uploader.Upload(t.Context(), "u", files))
 	assert.Equal(t, map[string]string{"big": big}, workspaces.uploads)
 	workspaces.broken = true

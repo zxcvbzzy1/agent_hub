@@ -4,6 +4,7 @@ import (
 	"go/ast"
 	"go/parser"
 	"go/token"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -30,8 +31,13 @@ func TestEachGroupHasOneWriter(t *testing.T) {
 		if strings.HasSuffix(name, "_test.go") {
 			continue
 		}
+		source, err := os.ReadFile(name)
+		require.NoError(t, err)
+		if !strings.Contains(string(source), "domain.Ctx") {
+			continue // 没有用到 Ctx 的文件，里面的 c 是别的变量，例如 gin.Context
+		}
 		set := token.NewFileSet()
-		file, err := parser.ParseFile(set, name, nil, 0)
+		file, err := parser.ParseFile(set, name, source, 0)
 		require.NoError(t, err)
 		full, err := filepath.Abs(name)
 		require.NoError(t, err)

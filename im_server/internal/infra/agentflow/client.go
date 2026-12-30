@@ -1,4 +1,4 @@
-// Package agentflow 通过 gRPC 调用 Python 服务，并把结果转换成领域类型。
+// Package agentflow 通过 gRPC 调用 Python 服务，并把结果转换成接口层的数据。
 package agentflow
 
 import (
