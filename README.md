@@ -6,7 +6,7 @@ AgentHub 是一个以聊天为入口的多智能体协作平台。用户在会�
 
 | 目录 | 语言 | 职责 |
 | --- | --- | --- |
-| `IM_front/` | Vue 3 | 聊天工作台，智能体、技能、工具和记忆的管理页面 |
+| `IM_front/` | Vue 3 | 聊天工作台，智能体、技能、工具和记忆的管理页面，模型性能页面 |
 | `im_server/` | Go | 登录、会话、消息、任务、附件、收藏和事件推送，是前端唯一访问的后端 |
 | `agent_flow/` | Python | 智能体的执行：推理、工具、计划、长期记忆、工作目录和部署，只提供 gRPC 接口 |
 
@@ -155,7 +155,7 @@ agent_flow/
 | 运行 | `/runs/:id/events?agent_id=`（JSON 或 SSE）、`/context-usage`、`/confirmations`、`/edits`、`/files` |
 | 智能体 | `/agents` 增删改查，`/agents/builder/chat`、`/agents/:id/tool-config`，`/contexts`、`/tools` |
 | 文件和产物 | `/files`、`/artifacts`、`/deployments` |
-| 其他 | `/favorites`、`/skills`、`/memory/*`、`/activity` |
+| 其他 | `/favorites`、`/skills`、`/memory/*`、`/activity`，`/model-performance?range=`（`24h`、`7d`、`30d`） |
 
 事件名称和内容见 [EVENTS.md](EVENTS.md)。限制：单个附件 100 MiB，一条消息最多 10 个附件；目录导入单个文件 20 MiB，合计 200 MiB，最多 5000 个文件。
 

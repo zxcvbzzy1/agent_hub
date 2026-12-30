@@ -1,7 +1,7 @@
 <script setup>
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
-import { LogoutOutlined, MessageOutlined, BookOutlined, ToolOutlined, DatabaseOutlined } from '@ant-design/icons-vue'
+import { LogoutOutlined, MessageOutlined, BookOutlined, ToolOutlined, DatabaseOutlined, DashboardOutlined } from '@ant-design/icons-vue'
 import { useAuthStore } from '@/stores/auth'
 import { clearAuthedUrls } from '@/composables/useAuthedUrl'
 import { useAgentStore } from '@/stores/agents'
@@ -63,6 +63,9 @@ onUnmounted(() => {
         </RouterLink>
         <RouterLink :to="{ name: 'memory' }" class="topbar-link" :class="{ active: activeNav === 'memory' }" :aria-current="activeNav === 'memory' ? 'page' : undefined">
           <DatabaseOutlined /><span>记忆</span>
+        </RouterLink>
+        <RouterLink :to="{ name: 'performance' }" class="topbar-link" :class="{ active: activeNav === 'performance' }" :aria-current="activeNav === 'performance' ? 'page' : undefined">
+          <DashboardOutlined /><span>性能</span>
         </RouterLink>
       </nav>
 

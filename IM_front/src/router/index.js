@@ -26,6 +26,7 @@ const router = createRouter({
         { path: 'skills', name: 'skills', component: () => import('@/views/SkillsView.vue') },
         { path: 'tools', name: 'tools', component: () => import('@/views/ToolsView.vue') },
         { path: 'memory', name: 'memory', component: () => import('@/views/MemoryView.vue') },
+        { path: 'performance', name: 'performance', component: () => import('@/views/PerformanceView.vue') },
       ],
     },
   ],
