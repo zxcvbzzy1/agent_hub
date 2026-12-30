@@ -14,8 +14,9 @@ from application.events import RunEvents
 from application.execution.context_snapshot import ContextSnapshots
 from application.execution.context_usage import context_components, usage_of
 from application.execution.questions import SystemQuestions
+from application.metrics.service import ModelPerformanceService
 from application.ports.agents import ModelLimits
-from application.ports.metrics import CallMetrics, ModelCallLog
+from application.ports.metrics import CallMetrics
 from domain.agent.agent import Agent
 from domain.execution import ensure_execution_active
 from domain.tool import Tool
@@ -160,8 +161,8 @@ class ReportedCall:
 
 class ModelCallReporter:
     def __init__(self, events: RunEvents, questions: SystemQuestions, snapshots: ContextSnapshots,
-                 history: ModelCallLog | None = None):
-        self._events, self._questions, self._snapshots, self._history = events, questions, snapshots, history
+                 performance: ModelPerformanceService | None = None):
+        self._events, self._questions, self._snapshots, self._performance = events, questions, snapshots, performance
 
     @asynccontextmanager
     async def call(self, agent: Agent, role: str, limits: ModelLimits, messages: list[dict[str, Any]],
@@ -188,8 +189,8 @@ class ModelCallReporter:
             status = "finished"
             call.report({"status": None, "terminal": True})
         finally:
-            if self._history:
-                self._history.record(call.sample(status))
+            if self._performance:
+                self._performance.record(call.sample(status))
             await call.close()
 
     def over_capacity(self, agent: Agent, role: str, limits: ModelLimits, messages: list[dict[str, Any]],

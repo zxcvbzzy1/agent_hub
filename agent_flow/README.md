@@ -169,14 +169,22 @@ def echo_tool() -> ToolBinding:
 
 ## 模型性能
 
-任务里的每次模型调用结束后，在后台往 MongoDB 的 `model_calls` 写一条记录，供前端的「性能」页面使用。不经过 Redis 和事件流，写入失败只记日志，不影响任务。
+任务里的每次模型调用结束后，在后台写入 MongoDB，供前端的「性能」页面使用。不经过 Redis 和事件流，写入失败只记日志，不影响任务。
+
+| 集合 | 内容 | 用途 |
+| --- | --- | --- |
+| `model_calls` | 每次调用一条 | 重新累计 |
+| `model_call_hours` | 按用户、模型和小时累计的计数 | 页面查询，耗时和调用次数无关 |
+| `model_call_versions` | 累计使用的指标版本 | 判断是否需要重新累计 |
 
 - 首 token 时间在模型网关里测量：从发出请求到第一个有效片段，包括思考内容和工具调用。重试时只算最后一次请求。
+- P95 用计数桶估算，相邻两个桶的上限相差约 4%，结果的误差不超过 2%。桶在 `application/metrics/histogram.py`。
 - 缓存命中率按 token 总数计算，读取模型服务返回的 `usage`。没有返回命中数量时记为空，不当作 0。
+- 时区与 UTC 相差不是整小时时，分组边界上的调用按整点归入相邻的一组。
 - 记录包含模型、用途、状态、耗时和 token 数，不包含提示词和回复，90 天后自动删除。删除会话不会删除记录。
 - 记忆提取和智能体创建助手的调用不统计。
 
-增加指标时，在 `application/metrics/definitions.py` 的 `METRICS` 里加一项，接口和前端都不用改。需要新的测量内容时，再修改 `application/ports/metrics.py` 的 `CallMetrics`。
+增加指标时，在 `application/metrics/definitions.py` 的 `METRICS` 里加一项，接口和前端都不用改。增加指标或修改 `version` 后，下次启动会用 `model_calls` 重新累计，以前的数据也会显示。需要新的测量内容时，再修改 `application/ports/metrics.py` 的 `CallMetrics`。
 
 ## 文件和部署
 

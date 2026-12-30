@@ -128,7 +128,8 @@ class Container:
         questions = SystemQuestions(self.invoker)
         snapshots = ContextSnapshots(MongoContextSnapshots(self.store))
         self.model_calls = MongoModelCalls(self.store)
-        calls = ModelCallReporter(self.events, questions, snapshots, self.model_calls)
+        self.performance = ModelPerformanceService(self.model_calls)
+        calls = ModelCallReporter(self.events, questions, snapshots, self.performance)
         text = StreamingTextModel(self.models, calls, observer)
         images = ImageRuntime(self.models.vision, resolve_upload=self.inputs.exposed_path)
         runner = build_agent_runner(self._mode, models=self.models, calls=calls, tools=self.invoker, observer=observer,
@@ -162,12 +163,13 @@ class Container:
             runs=self.run_service, confirmations=self.confirmations, agents=self.agents, contexts=self.contexts,
             answers=QuestionAnswerService(self.runs, self.inputs, self.confirmations),
             builder=AgentBuilderService(self.models.text, self.registry), skills=self.skills,
-            memory=self.memory_management, performance=ModelPerformanceService(self.model_calls), workspaces=self.workspaces, edits=self.edits, inputs=self.inputs,
-            deployments=self.deployments)
+            memory=self.memory_management, performance=self.performance, workspaces=self.workspaces,
+            edits=self.edits, inputs=self.inputs, deployments=self.deployments)
 
     async def start(self) -> None:
         await asyncio.to_thread(self.agents.ensure_defaults)
         await asyncio.to_thread(self.skills.load)
+        await self.performance.prepare()
         await self.runtime.start()
         await self.deployments.start()
         await self.memory.processing.start()

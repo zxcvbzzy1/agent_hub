@@ -3,6 +3,7 @@ from __future__ import annotations
 import copy
 import hashlib
 import time
+from collections.abc import Iterator
 from typing import Any
 from urllib.parse import urlsplit
 
@@ -55,6 +56,10 @@ class DocumentStore:
         if limit:
             cursor = cursor.limit(limit)
         return list(cursor)
+
+    def scan(self, collection: str) -> Iterator[dict[str, Any]]:
+        """逐条读取整个集合，不一次放进内存。"""
+        yield from self._db[collection].find({}, {"_id": False})
 
     def count(self, collection: str, query: dict[str, Any]) -> int:
         return self._db[collection].count_documents(query)
