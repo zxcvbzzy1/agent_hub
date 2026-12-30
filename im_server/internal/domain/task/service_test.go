@@ -1,6 +1,8 @@
 package task_test
 
 import (
+	"context"
+	"iter"
 	"testing"
 	"time"
 
@@ -46,6 +48,39 @@ func TestWatchWaitsUntilTheRunIsLaunched(t *testing.T) {
 	items := watch(t, w)
 	require.Len(t, items, 1)
 	assert.Equal(t, task.EventStarted, items[0].Event.Name)
+}
+
+// lateGateway 第一次订阅时还不认识这个任务。
+type lateGateway struct {
+	interfaces.RunGateway
+	calls int
+}
+
+func (g *lateGateway) WatchRun(ctx context.Context, id, cursor, agentID string) iter.Seq2[interfaces.StreamItem, error] {
+	if g.calls++; g.calls == 1 {
+		return func(yield func(interfaces.StreamItem, error) bool) {
+			yield(interfaces.StreamItem{}, fault.NotFound("Run 不存在"))
+		}
+	}
+	return g.RunGateway.WatchRun(ctx, id, cursor, agentID)
+}
+
+func TestWatchRetriesUntilTheStartRequestArrives(t *testing.T) {
+	for status, wantCalls := range map[string]int{interfaces.RunRunning: 2, interfaces.RunFailed: 1} {
+		w := fake.New()
+		save(t, w, interfaces.RunRecord{Status: status, Launched: true})
+		w.Flow.Stream = []interfaces.StreamItem{{Event: interfaces.RunEvent{Name: task.EventStarted}}}
+		gateway := &lateGateway{RunGateway: w.Flow}
+		stream, err := task.NewService(task.Deps{Runs: w.Runs, Gateway: gateway}).Watch(t.Context(), "user", "run", "", "")
+		require.NoError(t, err)
+		var failures []error
+		for _, err := range stream {
+			failures = append(failures, err)
+		}
+		require.Len(t, failures, 1)
+		assert.Equal(t, wantCalls == 1, fault.Is(failures[0], fault.KindNotFound), "已经结束的任务直接返回错误")
+		assert.Equal(t, wantCalls, gateway.calls)
+	}
 }
 
 func TestWatchEndsWhenTheRunNeverLaunched(t *testing.T) {

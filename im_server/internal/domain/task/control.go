@@ -60,7 +60,15 @@ func (s *Service) Watch(ctx context.Context, userID, id, agentID, cursor string)
 		return nil, err
 	}
 	return func(yield func(StreamItem, error) bool) {
-		for !run.data.Launched && run.Active() {
+		for {
+			if run.data.Launched && !s.relay(ctx, run, cursor, agentID, yield) {
+				return
+			}
+			if !run.Active() {
+				// 没有启动就结束的任务没有执行过程。
+				yield(StreamItem{Kind: StreamReady}, nil)
+				return
+			}
 			select {
 			case <-ctx.Done():
 				return
@@ -71,13 +79,22 @@ func (s *Service) Watch(ctx context.Context, userID, id, agentID, cursor string)
 				return
 			}
 		}
-		if !run.data.Launched {
-			// 没有启动就结束的任务没有执行过程。
-			yield(StreamItem{Kind: StreamReady}, nil)
-			return
-		}
-		s.deps.Gateway.WatchRun(ctx, id, cursor, agentID)(yield)
 	}, nil
+}
+
+// relay 转发 agent_flow 的事件流。返回 true 表示启动请求还没有送达，要稍后重试：任务在发出请求之前就标记为已启动。
+func (s *Service) relay(ctx context.Context, run *Run, cursor, agentID string, yield func(StreamItem, error) bool) (retry bool) {
+	received := false
+	for item, err := range s.deps.Gateway.WatchRun(ctx, run.ID(), cursor, agentID) {
+		if !received && run.Active() && fault.Is(err, fault.KindNotFound) {
+			return true
+		}
+		received = true
+		if !yield(item, err) {
+			return false
+		}
+	}
+	return false
 }
 
 // ContextUsage 返回每个智能体的上下文用量。
