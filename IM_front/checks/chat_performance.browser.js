@@ -167,21 +167,22 @@
 
   async keepActiveRows(t) {
     const { page, list, composer, assert } = t;
-    const trace = page.locator('.trace-card').filter({has:page.locator('.trace-summary')}).first();
     const doc=page.locator('.artifact-document');
     await list.evaluate(el=>{el.scrollTop=el.scrollHeight});
     await page.waitForTimeout(500);
     const framesBefore = t.frameLoads;
-    await trace.locator('.trace-summary').click();
-    await page.waitForTimeout(150);
-    assert(await trace.locator('.trace-summary').getAttribute('aria-expanded')==='true','Trace did not expand');
+    const heightBefore = await list.evaluate(el=>el.scrollHeight);
+    await page.locator('.trace-summary').first().click();
+    await page.locator('.trace-modal .trace-event').first().waitFor();
+    assert(await list.evaluate(el=>el.scrollHeight)===heightBefore,'Opening a trace changed the chat height');
+    await page.locator('.trace-modal .ant-modal-close').click();
+    await page.locator('.trace-modal').waitFor({state:'hidden'});
     await doc.getByRole('button',{name:/编辑$/}).click();
     await doc.locator('textarea').fill('这是未保存草稿');
     await page.getByPlaceholder('填写回答',{exact:true}).fill('这是未提交回答');
     await composer.focus();
     await list.evaluate(el=>{el.scrollTop=el.scrollHeight/2});
     await page.waitForTimeout(300);
-    assert(await trace.count()===1,'Expanded trace was unmounted');
     assert(await doc.count()===1,'Editing document was unmounted');
     assert(await page.getByPlaceholder('填写回答',{exact:true}).count()===1,'Active answer was unmounted');
     assert(await page.locator('.artifact-web iframe').count()===1,'Active web frame was unmounted');
@@ -198,9 +199,7 @@
 
   async recycleIdleRows(t) {
     const { page, list, composer, assert } = t;
-    const trace = page.locator('.trace-card').filter({has:page.locator('.trace-summary')}).first();
     const doc=page.locator('.artifact-document');
-    await trace.locator('.trace-summary').click();
     await doc.getByRole('button',{name:/预览$/}).click();
     await page.getByPlaceholder('填写回答',{exact:true}).fill('');
     await composer.focus();

@@ -88,13 +88,24 @@
     margin-left: 0;
   }
 
-  .trace-summary {
-    grid-template-columns: 30px minmax(0, 1fr) auto 28px 16px;
+  .trace-open {
+    display: none;
   }
 
-  .trace-stats {
-    grid-column: 2 / 4;
-    justify-content: flex-start;
+  .trace-modal .ant-modal {
+    width: 100vw !important;
+    max-width: none;
+    margin: 0;
+  }
+
+  .trace-modal .ant-modal-content {
+    height: 100vh;
+    height: 100dvh;
+    border-radius: 0;
+  }
+
+  .trace-modal .ant-modal-header {
+    padding: 12px 52px 12px 16px;
   }
 
   .auth-page {

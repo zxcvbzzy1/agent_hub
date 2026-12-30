@@ -35,7 +35,8 @@ export const runApi = {
   resolve: (runId, confirmationId, payload) => http.post(`${run(runId)}/confirmations/${id(confirmationId)}`, payload),
   // payload: { answers, file_ids }
   answer: (runId, confirmationId, payload) => http.post(`${run(runId)}/confirmations/${id(confirmationId)}/answer`, payload),
-  eventsPath: (runId, agentId) => `${run(runId)}/events?agent_id=${id(agentId)}`,
+  // 一次任务里所有智能体的事件
+  eventsPath: runId => `${run(runId)}/events`,
   applyEdit: (runId, editId) => http.post(`${run(runId)}/edits/${id(editId)}/apply`),
   // payload: { file_path, content, base_sha }
   saveFile: (runId, payload) => http.put(`${run(runId)}/files`, payload),

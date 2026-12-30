@@ -5,7 +5,6 @@ import { deploymentApi } from '@/api/im'
 import ChatTimeline from '@/components/ChatTimeline.vue'
 import AgentFormModal from '@/components/agents/AgentFormModal.vue'
 import ContextDrawer from '@/components/context/ContextDrawer.vue'
-import AgentFlowDrawer from '@/components/chat/AgentFlowDrawer.vue'
 import ApprovalModal from '@/components/chat/ApprovalModal.vue'
 import ChatComposer from '@/components/chat/ChatComposer.vue'
 import ChatHeader from '@/components/chat/ChatHeader.vue'
@@ -15,6 +14,7 @@ import MessagePreview from '@/components/chat/MessagePreview.vue'
 import MessageRow from '@/components/chat/MessageRow.vue'
 import RunPanel from '@/components/chat/RunPanel.vue'
 import SettingsDrawer from '@/components/chat/SettingsDrawer.vue'
+import TraceModal from '@/components/trace/TraceModal.vue'
 import { useChatFiles } from '@/composables/useChatFiles'
 import { useChatPage } from '@/composables/useChatPage'
 import { useComposer } from '@/composables/useComposer'
@@ -53,15 +53,15 @@ watch(collapsed, value => window.dispatchEvent(new CustomEvent('im-sidebar-colla
 watch(() => chat.opened, () => timeline.value?.scrollToBottom())
 
 const settingsOpen = ref(false)
-const flowTarget = ref(null)
+const traceTarget = ref(null)
 const editTarget = ref(null)
 const context = reactive({ open: false, agentId: '' })
 const preview = reactive({ message: null, title: '' })
 const agentForm = reactive({ open: false, agent: null })
-watch(scopeKey, () => { flowTarget.value = editTarget.value = preview.message = null; context.open = false })
+watch(scopeKey, () => { traceTarget.value = editTarget.value = preview.message = null; context.open = false })
 
 function openAgentForm(agent = null) { Object.assign(agentForm, { open: true, agent }) }
-function openFlow(run, card) { flowTarget.value = { runId: run.run_id, agentId: card.agent_id } }
+function openTrace(run, card) { traceTarget.value = { runId: run.run_id, agentId: card?.agent_id || '' } }
 function inspectContext(agentId) { Object.assign(context, { open: true, agentId }) }
 function previewMessage(message) { Object.assign(preview, { message, title: message.sender_type === 'user' ? '你' : agents.name(message.sender_id) }) }
 function previewArtifact(message, artifact) {
@@ -107,16 +107,16 @@ onUnmounted(() => {
           <template #default="{ entry }">
             <MessageRow v-if="entry.kind === 'message'" :message="entry.message" @reply="refer('reply', $event)" @quote="refer('quote', $event)"
               @selection-edit="refer('selection', $event)" @preview="previewMessage" @edit-file="editTarget = $event" @expand="previewArtifact(entry.message, $event)" />
-            <RunPanel v-else :run="entry.run" @select-agent="openFlow" @cancel="header.confirmCancel($event)" />
+            <RunPanel v-else :run="entry.run" @open="openTrace($event)" @cancel="header.confirmCancel($event)" />
           </template>
         </ChatTimeline>
-        <ChatComposer ref="dock" :composer="composer" :files="files" :settings="settings" :usage="usage" @select-agent="openFlow" @sent="timeline?.scrollToBottom()" @inspect-context="inspectContext" />
+        <ChatComposer ref="dock" :composer="composer" :files="files" :settings="settings" :usage="usage" @select-agent="openTrace" @sent="timeline?.scrollToBottom()" @inspect-context="inspectContext" />
       </div>
     </section>
 
     <SettingsDrawer v-model:open="settingsOpen" :settings="settings" @edit-agent="openAgentForm" />
     <ContextDrawer v-model:open="context.open" v-model:agent-id="context.agentId" :usage="usage.items.value" @edit-agent="openAgentForm" />
-    <AgentFlowDrawer v-model:target="flowTarget" />
+    <TraceModal v-model:target="traceTarget" @cancel="header.confirmCancel($event)" />
     <AgentFormModal v-model:open="agentForm.open" :agent="agentForm.agent" />
     <MessagePreview v-model:message="preview.message" :title="preview.title" @selection-edit="refer('selection', $event)" @file-deleted="chat.markFileDeleted" />
     <FileEditModal v-model:target="editTarget" />

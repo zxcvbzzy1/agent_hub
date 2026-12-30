@@ -3,6 +3,7 @@
 @import './auth.css';
 @import './workspace.css';
 @import './messages.css';
+@import './trace.css';
 @import './composer.css';
 @import './conversations.css';
 @import './agents.css';
