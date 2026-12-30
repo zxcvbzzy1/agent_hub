@@ -14,7 +14,6 @@ from application.ports.runtime import StreamItem
 from domain.execution import WORKER_SHUTDOWN, current_execution_guard
 from infra.runtime.control import REDIS_FAILURES, RedisExecutionControl
 from infra.runtime.event_journal import EventJournal, ordered
-from infra.runtime.state_cache import RunStateCache
 
 RUN = 'run'
 HEARTBEAT_MS = 15000
@@ -45,7 +44,6 @@ class RedisRuntime(RedisExecutionControl):
         self.redis_available = True
         self.closing = False
         self._maintenance = None
-        self.cache = RunStateCache(self.redis, self.key)
         self.journal = EventJournal(self, store)
 
     def key(self, suffix):
@@ -207,7 +205,6 @@ class RedisRuntime(RedisExecutionControl):
     async def delete_runtime(self, run_id):
         for item in await self.confirmations(run_id):
             await self.redis.delete(self.key(f"confirmation:{item['confirmation_id']}"))
-        await self.cache.invalidate(run_id)
         await self.journal.delete(RUN, run_id)
         await self.redis.delete(self.journal.keys(RUN, run_id)[0], self.key(f"control:v3:{run_id}"),
                                 self.key(f"confirmations:{run_id}"))

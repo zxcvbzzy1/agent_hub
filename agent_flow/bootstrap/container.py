@@ -128,7 +128,7 @@ class Container:
         assembler = AgentAssembler(self.contexts, ContextCompactor(text, self.events))
         self._register_tools(executor, DelegationService(assembler, executor, self.events, observer))
         coordinator = RunMemoryCoordinator(self.memory, self.runs, self.events)
-        states = RunStates(self.runs, self.runtime, self.runtime.cache, coordinator)
+        states = RunStates(self.runs, self.runtime, coordinator)
         self.run_service = RunService(
             runs=self.runs, states=states, events=self.events, log=self.runtime, control=self.runtime,
             confirmations=self.confirmations, agents=self.agents, workspaces=self.workspaces,

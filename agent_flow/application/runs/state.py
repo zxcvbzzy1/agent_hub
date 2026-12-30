@@ -1,4 +1,4 @@
-"""运行状态以数据库为准；Redis 只缓存快照并控制执行。"""
+"""运行状态以数据库为准；Redis 只控制执行。"""
 from __future__ import annotations
 
 import asyncio
@@ -9,7 +9,7 @@ from typing import Any
 from application.events.stream import ACTIVE_STATUSES
 from application.memory.coordinator import RunMemoryCoordinator
 from application.ports.repositories import RunRepository
-from application.ports.runtime import ExecutionControl, RunCache, RuntimeUnavailable
+from application.ports.runtime import ExecutionControl, RuntimeUnavailable
 from domain.errors import StateConflict
 from domain.execution import ExecutionRevoked, current_execution_guard, ensure_execution_active
 
@@ -18,17 +18,15 @@ FINAL_STATUSES = frozenset({"finished", "failed", "cancelled"})
 
 
 class RunStates:
-    def __init__(self, runs: RunRepository, control: ExecutionControl, cache: RunCache,
-                 memory: RunMemoryCoordinator):
-        self._runs, self._control, self._cache, self._memory = runs, control, cache, memory
+    def __init__(self, runs: RunRepository, control: ExecutionControl, memory: RunMemoryCoordinator):
+        self._runs, self._control, self._memory = runs, control, memory
 
     async def load(self, run_id: str) -> dict[str, Any] | None:
-        """直接读数据库。执行决定不能依赖缓存。"""
         return await asyncio.to_thread(self._runs.get, run_id)
 
     async def view(self, run_id: str) -> dict[str, Any] | None:
         """给界面看的状态，附带取消请求和执行进程的健康情况。"""
-        record = await self._cache.get(run_id, lambda: self._runs.get(run_id))
+        record = await self.load(run_id)
         if not record or record["status"] not in ACTIVE_STATUSES:
             return {**record, "cancel_requested": False} if record else None
         try:
@@ -41,9 +39,7 @@ class RunStates:
                 "execution_health": {**health, "observed_at": time.time()}}
 
     async def create(self, record: dict[str, Any]) -> tuple[dict[str, Any], bool]:
-        result = await asyncio.to_thread(self._runs.create, record)
-        await self._cache.invalidate(record["run_id"])
-        return result
+        return await asyncio.to_thread(self._runs.create, record)
 
     async def update(self, run_id: str, changes: dict[str, Any]) -> dict[str, Any]:
         """结束状态不可覆盖，延迟到达的旧执行方也不能再修改。"""
@@ -57,7 +53,6 @@ class RunStates:
             raise KeyError(f"Run 不存在: {run_id}")
         if changes.get("status") in FINAL_STATUSES and guard is not None and guard.run_id == run_id:
             guard.commit_terminal()
-        await self._cache.invalidate(run_id)
         return item
 
     async def finish(self, run_id: str) -> None:
@@ -66,7 +61,6 @@ class RunStates:
         if not record or record["status"] not in FINAL_STATUSES:
             return
         await self._memory.archive(record)
-        await self._cache.invalidate(run_id)
         await self._control.release(run_id, record["status"])
 
     async def delete(self, run_id: str, delete_events) -> dict[str, int]:
