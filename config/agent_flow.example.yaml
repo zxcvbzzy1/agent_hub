@@ -12,6 +12,7 @@ mongo:
 redis:
   url: "redis://127.0.0.1:6379/0"  # 改成实际地址
   key_prefix: agenthub-dev:flow
+  archive_interval: 60  # 每隔多少秒把运行事件成批写入 MongoDB，攒够 500 条时提前写
 llm:
   default: deepseek
   providers:

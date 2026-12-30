@@ -80,7 +80,8 @@ class Container:
         """models 和 observer 只在测试时传入。"""
         self.settings = settings
         self.store = DocumentStore(settings.mongo.url, settings.mongo.database)
-        self.runtime = RedisRuntime(self.store, url=settings.redis.url, prefix=settings.redis.key_prefix)
+        self.runtime = RedisRuntime(self.store, url=settings.redis.url, prefix=settings.redis.key_prefix,
+                                    archive_interval=settings.redis.archive_interval)
         self.models = models or build_models(settings.llm)
         self.observer = observer or build_observer(settings, automatic=mode is ToolCallMode.NATIVE)
         self._mode, self._data = mode, settings.storage.root.resolve()

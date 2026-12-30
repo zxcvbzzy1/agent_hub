@@ -42,6 +42,8 @@ class MongoSettings(Section):
 class RedisSettings(Section):
     url: str = ""
     key_prefix: str = ""
+    # 每隔多少秒把运行事件成批写入 MongoDB，攒够 500 条时提前写。
+    archive_interval: float = Field(default=60, gt=0)
 
 
 class ProviderSettings(Section):

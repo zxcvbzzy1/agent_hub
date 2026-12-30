@@ -1,4 +1,4 @@
-"""运行控制、事件传输和归档的 Redis 实现。任务只在本进程执行，事件和控制状态跨进程共享。"""
+"""运行控制、事件传输和落库的 Redis 实现。任务只在本进程执行，事件和控制状态跨进程共享。"""
 from __future__ import annotations
 
 import asyncio
@@ -15,7 +15,6 @@ from domain.execution import WORKER_SHUTDOWN, current_execution_guard
 from infra.runtime.control import REDIS_FAILURES, RedisExecutionControl
 from infra.runtime.event_journal import START, EventJournal, ordered
 
-RUN = 'run'
 HEARTBEAT_MS = 15000
 
 
@@ -24,7 +23,7 @@ def position(cursor):
 
 
 class RedisRuntime(RedisExecutionControl):
-    def __init__(self, store, *, url, prefix, retention=86400, maxlen=100000,
+    def __init__(self, store, *, url, prefix, retention=86400, maxlen=100000, archive_interval=60,
                  heartbeat_interval=5, heartbeat_ttl=30, probe_delays=(5, 10, 20, 40, 80),
                  redis_retry_delays=(5, 10, 20, 40, 80)):
         if heartbeat_interval <= 0 or heartbeat_ttl <= heartbeat_interval:
@@ -44,7 +43,7 @@ class RedisRuntime(RedisExecutionControl):
         self.redis_available = True
         self.closing = False
         self._maintenance = None
-        self.journal = EventJournal(self, store)
+        self.journal = EventJournal(self, store, interval=archive_interval)
 
     def key(self, suffix):
         return f"{self.prefix}:{suffix}"
@@ -57,10 +56,9 @@ class RedisRuntime(RedisExecutionControl):
             await self.redis.ping()
             version = (await self.redis.info("server"))["redis_version"]
             if tuple(int(v) for v in version.split(".")[:2]) < (6, 2):
-                raise RuntimeError("事件归档需要 Redis 6.2 以上")
-            self.journal.aof_enabled = bool((await self.redis.info('persistence')).get('aof_enabled'))
-            if not self.journal.aof_enabled:
-                logging.getLogger(__name__).warning('Redis 没有开启 AOF：重启会丢失还没有归档的事件')
+                raise RuntimeError("事件流需要 Redis 6.2 以上")
+            if not (await self.redis.info('persistence')).get('aof_enabled'):
+                logging.getLogger(__name__).warning('Redis 没有开启 AOF：重启会丢失还没有落库的事件')
             await self._heartbeat()
             await self.journal.start()
         except Exception:
@@ -95,10 +93,10 @@ class RedisRuntime(RedisExecutionControl):
             return await self._append_transient(run_id, event)
         lease = current_execution_guard.get()
         if lease is not None:
-            return await self.retry(lambda: self.journal.append(RUN, run_id, event, durable=True, lease=lease))
+            return await self.retry(lambda: self.journal.append(run_id, event, durable=True, lease=lease))
         for attempt in range(3):
             try:
-                return await asyncio.wait_for(self.journal.append(RUN, run_id, event, durable=True), 5)
+                return await asyncio.wait_for(self.journal.append(run_id, event, durable=True), 5)
             except REDIS_FAILURES:
                 if attempt == 2:
                     raise
@@ -109,18 +107,18 @@ class RedisRuntime(RedisExecutionControl):
         if not self.redis_available:
             return None
         try:
-            return await asyncio.wait_for(self.journal.append(RUN, run_id, event), 2)
+            return await asyncio.wait_for(self.journal.append(run_id, event), 2)
         except REDIS_FAILURES:
             self.redis_failed()
             return None
 
     async def events(self, run_id):
         if current_execution_guard.get() is not None:
-            return await self.retry(lambda: self.journal.events(RUN, run_id), revalidate=True)
-        return await self.journal.events(RUN, run_id)
+            return await self.retry(lambda: self.journal.events(run_id), revalidate=True)
+        return await self.journal.events(run_id)
 
     async def delete_events(self, run_id):
-        return await self.journal.delete(RUN, run_id)
+        return await self.journal.delete(run_id)
 
     async def watch(self, run_id, cursor=""):
         """先补历史，再接实时事件。游标由流的代次和位置组成，对调用方不透明。"""
@@ -154,7 +152,7 @@ class RedisRuntime(RedisExecutionControl):
 
     async def _next_entries(self, run_id, generation, position_id):
         """等待新事件。第二个返回值为 False 表示事件被删除，或者中间有一段已经过期，要重新定位。"""
-        key, meta, *_ = self.journal.keys(RUN, run_id)
+        key, meta, *_ = self.journal.keys(run_id)
         async with self.redis.pipeline(transaction=False) as pipe:
             pipe.xread({key: position_id}, count=200, block=HEARTBEAT_MS)
             pipe.hget(meta, 'generation')
@@ -168,7 +166,7 @@ class RedisRuntime(RedisExecutionControl):
 
     async def _resume_position(self, run_id, cursor):
         """返回当前代次，以及游标对应的位置。游标已经失效时位置是 None。"""
-        key, meta, *_ = self.journal.keys(RUN, run_id)
+        key, meta, *_ = self.journal.keys(run_id)
         oldest = f"{max(0, int((time.time() - self.retention) * 1000))}-0"
         async with self.redis.pipeline(transaction=True) as pipe:
             pipe.xtrim(key, minid=oldest, approximate=False)
@@ -189,7 +187,7 @@ class RedisRuntime(RedisExecutionControl):
 
     async def _bootstrap(self, run_id):
         """已保存的事件是完整的。运行还没有结束时，再补上正在输出的文字。"""
-        events, generation, position_id = await self.journal.snapshot(RUN, run_id)
+        events, generation, position_id = await self.journal.snapshot(run_id)
         if not any(event['name'] in FINAL_EVENTS for event in events):
             completed = {event['payload'].get('call_id') for event in events if event['name'] == 'llm.completed'}
             events += [event async for event in self._deltas(run_id, position_id)
@@ -197,7 +195,7 @@ class RedisRuntime(RedisExecutionControl):
         return ordered(events), generation, position_id
 
     async def _deltas(self, run_id, position_id):
-        key, start = self.journal.keys(RUN, run_id)[0], '-'
+        key, start = self.journal.keys(run_id)[0], '-'
         while position_id != START:
             batch = await self.redis.xrange(key, min=start, max=position_id, count=500)
             if not batch:
@@ -211,6 +209,6 @@ class RedisRuntime(RedisExecutionControl):
     async def delete_runtime(self, run_id):
         for item in await self.confirmations(run_id):
             await self.redis.delete(self.key(f"confirmation:{item['confirmation_id']}"))
-        await self.journal.delete(RUN, run_id)
+        await self.journal.delete(run_id)
         await self.redis.delete(self.key(f"control:v3:{run_id}"), self.key(f"confirmations:{run_id}"))
         await self.redis.srem(self.key("control:v3:active"), run_id)
