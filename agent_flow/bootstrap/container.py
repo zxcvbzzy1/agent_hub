@@ -40,6 +40,8 @@ from application.tooling.deploy import deploy_tool
 from application.tooling.diff_editor import diff_editor_tool
 from application.tooling.invoker import ToolInvoker
 from application.tooling.registry import ToolRegistry
+from application.training.recorder import TrainingRecorder
+from application.training.service import TrainingExportService
 from application.workspaces.edits import FileEditService
 from application.workspaces.inputs import InputFileService
 from application.workspaces.service import WorkspaceService
@@ -54,6 +56,7 @@ from infra.deploy.manager import DeploymentManager
 from infra.llm.images import ImageRuntime
 from infra.llm.text_model import ModelDirectory, StreamingTextModel
 from infra.memory.settings import MongoMemorySettings
+from infra.observability.secrets import SecretMask
 from infra.persistence.model_calls import MongoModelCalls
 from infra.persistence.mongodb import DocumentStore
 from infra.persistence.repositories import (
@@ -66,6 +69,7 @@ from infra.persistence.repositories import (
     MongoRuns,
     MongoWorkspaces,
 )
+from infra.persistence.training_turns import MongoTrainingTurns
 from infra.runtime.redis_runtime import RedisRuntime
 from infra.skills.files import SkillFileStore
 from infra.storage.history import LocalEditHistory
@@ -130,15 +134,19 @@ class Container:
         self.model_calls = MongoModelCalls(self.store)
         self.performance = ModelPerformanceService(self.model_calls)
         calls = ModelCallReporter(self.events, questions, snapshots, self.performance)
+        turns = MongoTrainingTurns(self.store)
+        self.recorder = TrainingRecorder(turns, enabled=self.settings.training.record)
+        # 遮盖规则和上报监控数据时相同。
+        self.training = TrainingExportService(self.runs, turns, self.events.list, SecretMask(self.settings.secrets()))
         text = StreamingTextModel(self.models, calls, observer)
         images = ImageRuntime(self.models.vision, resolve_upload=self.inputs.exposed_path)
         runner = build_agent_runner(self._mode, models=self.models, calls=calls, tools=self.invoker, observer=observer,
-                                    max_turns=limits.max_turns, tracing=bool(self.settings.langfuse.base_url))
+                                    recorder=self.recorder, max_turns=limits.max_turns, tracing=bool(self.settings.langfuse.base_url))
         executor = AgentExecutionService(runner, images, self.retriever)
         assembler = AgentAssembler(self.contexts, ContextCompactor(text, self.events))
         self._register_tools(executor, DelegationService(assembler, executor, self.events, observer))
         coordinator = RunMemoryCoordinator(self.memory, self.runs, self.events)
-        states = RunStates(self.runs, self.runtime, coordinator, snapshots)
+        states = RunStates(self.runs, self.runtime, coordinator, snapshots, self.recorder)
         self.run_service = RunService(
             runs=self.runs, states=states, events=self.events, log=self.runtime, control=self.runtime,
             confirmations=self.confirmations, agents=self.agents, workspaces=self.workspaces, snapshots=snapshots,
@@ -163,7 +171,7 @@ class Container:
             runs=self.run_service, confirmations=self.confirmations, agents=self.agents, contexts=self.contexts,
             answers=QuestionAnswerService(self.runs, self.inputs, self.confirmations),
             builder=AgentBuilderService(self.models.text, self.registry), skills=self.skills,
-            memory=self.memory_management, performance=self.performance, workspaces=self.workspaces,
+            memory=self.memory_management, performance=self.performance, training=self.training, workspaces=self.workspaces,
             edits=self.edits, inputs=self.inputs, deployments=self.deployments)
 
     async def start(self) -> None:

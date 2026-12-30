@@ -68,7 +68,7 @@ func newServices(c connections, registry *kernel.Registry, logger *slog.Logger) 
 		Conversations: chat.NewConversationService(chats),
 		Messages:      chat.NewMessageService(chats),
 		Favorites:     chat.NewFavoriteService(chats),
-		Tasks: task.NewService(task.Deps{Runs: mongo.NewRuns(c.mongo), Gateway: c.flow, Confirmations: c.flow, IDs: ids,
+		Tasks: task.NewService(task.Deps{Runs: mongo.NewRuns(c.mongo), Gateway: c.flow, Confirmations: c.flow, Training: c.flow, IDs: ids,
 			Registry: registry, Now: now, Logger: logger, LaunchWindow: launchWindow}),
 		Files: asset.NewFileService(asset.FileDeps{Files: mongo.NewFiles(c.mongo), Links: mongo.NewFileLinks(c.mongo),
 			Blobs: c.files, Remote: agentflow.NewInputFiles(c.flow, c.files), IDs: ids, Now: now, Logger: logger}),

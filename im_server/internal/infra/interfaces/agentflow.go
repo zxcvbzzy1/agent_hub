@@ -4,6 +4,7 @@ import (
 	"context"
 	"io"
 	"iter"
+	"time"
 
 	"agenthub/internal/shared/clock"
 )
@@ -79,6 +80,8 @@ type RunGateway interface {
 	GetRun(ctx context.Context, runID string) (RunSnapshot, error)
 	CancelRun(ctx context.Context, runID string) error
 	DeleteRun(ctx context.Context, runID string) error
+	// RateRun 保存对结果的评价：good、bad，或者空表示取消。
+	RateRun(ctx context.Context, runID, ownerID, rating string) error
 	// WatchRun 先返回历史，再返回实时事件，运行结束后停止。
 	WatchRun(ctx context.Context, runID, cursor, agentID string) iter.Seq2[StreamItem, error]
 	ListRunEvents(ctx context.Context, runID string) ([]RunEvent, error)
@@ -279,6 +282,23 @@ type DeploymentGateway interface {
 type ModelMetrics interface {
 	// GetModelPerformance 的 period 是 24h、7d 或 30d，时间分组从 utcOffsetMinutes 对应时区的整点或零点开始。
 	GetModelPerformance(ctx context.Context, userID, period string, utcOffsetMinutes int) (map[string]any, error)
+}
+
+// TrainingQuery 选择要导出的任务和格式。RunIDs 为空时按开始时间选择。
+type TrainingQuery struct {
+	Format           string
+	RunIDs           []string
+	Since            time.Time
+	Until            time.Time
+	IncludeFailed    bool
+	IncludeReasoning bool
+}
+
+// TrainingExports 把任务的完整过程导出成训练数据。格式和统计结果由 agent_flow 定义。
+type TrainingExports interface {
+	PreviewTrainingExport(ctx context.Context, ownerID string, query TrainingQuery) (map[string]any, error)
+	// ExportTrainingData 返回 ZIP。
+	ExportTrainingData(ctx context.Context, ownerID string, query TrainingQuery) (io.ReadCloser, error)
 }
 
 // MemoryFilter 是记忆列表的筛选条件。

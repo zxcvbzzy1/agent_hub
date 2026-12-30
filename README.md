@@ -155,6 +155,7 @@ agent_flow/
 | 运行 | `/runs/:id/events?agent_id=`（JSON 或 SSE）、`/context-usage`、`/confirmations`、`/edits`、`/files` |
 | 智能体 | `/agents` 增删改查，`/agents/builder/chat`、`/agents/:id/tool-config`、`/agents/:id/context-layout`，`/contexts`、`/tools` |
 | 文件和产物 | `/files`、`/artifacts`、`/deployments` |
+| 评价和训练数据 | `PUT /messages/:id/rating`，`POST /training-exports/preview`、`POST /training-exports`（下载 ZIP），见 [导出训练数据](agent_flow/README.md#导出训练数据) |
 | 其他 | `/favorites`、`/skills`、`/memory/*`、`/activity`，`/model-performance?range=`（`24h`、`7d`、`30d`） |
 
 事件名称和内容见 [EVENTS.md](EVENTS.md)。限制：单个附件 100 MiB，一条消息最多 10 个附件；目录导入单个文件 20 MiB，合计 200 MiB，最多 5000 个文件。

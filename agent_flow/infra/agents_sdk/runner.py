@@ -7,6 +7,7 @@ from agents import Agent as SdkAgent
 from agents import RunConfig, Runner
 
 from application.ports.agents import ModelCalls, ToolCalls
+from application.ports.training import TurnRecorder
 from domain.agent.agent import Agent
 from domain.agent.prompts import PLAN_EXPLORATION, REPLAN_TASK, plan_task
 from infra.agents_sdk.model import GatewayModel, model_settings
@@ -23,9 +24,9 @@ EMPTY_REMINDER = "刚才没有输出任何内容。请继续完成任务，或�
 
 
 class NativeAgentRunner:
-    def __init__(self, models: ModelDirectory, calls: ModelCalls, tools: ToolCalls, *, max_turns: int = 100,
-                 tracing: bool = False):
-        self._models, self._calls, self._tools = models, calls, tools
+    def __init__(self, models: ModelDirectory, calls: ModelCalls, tools: ToolCalls, recorder: TurnRecorder, *,
+                 max_turns: int = 100, tracing: bool = False):
+        self._models, self._calls, self._tools, self._recorder = models, calls, tools, recorder
         self._events = AgentEvents(calls)
         self._max_turns, self._tracing = max_turns, tracing
 
@@ -70,8 +71,9 @@ class NativeAgentRunner:
         """运行到模型给出结果。pending 返回文字时，把它作为提醒再继续，最多提醒 3 次。"""
         gateway = self._models.gateway(agent)
         session = TurnSession(agent, role, self._tools.available(agent))
+        model = GatewayModel(gateway, self._calls, session, self._recorder.begin(agent, role, gateway.model))
         sdk_agent = SdkAgent(
-            name=agent.name, instructions=system, model=GatewayModel(gateway, self._calls, session),
+            name=agent.name, instructions=system, model=model,
             model_settings=model_settings(gateway), tools=function_tools(session.tools, self._tools, session))
         if submission is not None:
             sdk_agent.tools.append(submission.tool)

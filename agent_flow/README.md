@@ -41,6 +41,7 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 | `tooling/` | 工具登记、调用流程和属于业务的工具 |
 | `memory/` | 长期记忆，见[长期记忆](domain/memory/long/README.md) |
 | `metrics/` | 模型性能的指标定义和统计 |
+| `training/` | 保存模型调用的完整过程，导出训练数据 |
 | `workspaces/` | 工作目录、文件修改和输入文件 |
 
 ## 一次运行
@@ -185,6 +186,40 @@ def echo_tool() -> ToolBinding:
 - 记忆提取和智能体创建助手的调用不统计。
 
 增加指标时，在 `application/metrics/definitions.py` 的 `METRICS` 里加一项，接口和前端都不用改。增加指标或修改 `version` 后，下次启动会用 `model_calls` 重新累计，以前的数据也会显示。需要新的测量内容时，再修改 `application/ports/metrics.py` 的 `CallMetrics`。
+
+## 导出训练数据
+
+把任务的完整过程导出成 OpenAI 微调的格式，包括系统提示词、工具定义、工具调用和结果。
+
+**保存过程。** 每次模型调用成功后，在后台把实际发送的内容和回复写入 `training_turns` 集合，每次调用一条。
+
+- 同一段执行只保存新增的消息，内容压缩后保存。一次任务的大小大约是它的事件的三分之一。
+- 写入失败只记日志，不影响任务。缺少任何一次调用的执行不导出。
+- 和任务一起删除。配置 `training.record` 设为 `false` 后不再保存，以后也不能导出这段时间的任务。
+- 只支持原生工具调用方式，JSON 方式不保存。规划智能体最后的汇总和历史压缩不使用工具，也不保存。
+
+**导出内容。** ZIP 里的 `train.jsonl` 是训练数据，`manifest.json` 写明每一行来自哪个任务和智能体，以及没有导出的内容和原因。
+
+| 格式 | 一行 | 字段 |
+| --- | --- | --- |
+| `openai_sft` | 一个智能体的一段执行。历史压缩后分成几行 | `messages`、`tools` |
+| `openai_rft` | 一个智能体的一段执行 | `messages` 到任务开头为止；`tools`；给评分程序用的 `reference_answer`、`reference_tool_calls`、`trajectory`（完整过程）、`outcome`（状态、好评差评、调用和失败次数） |
+
+- `openai_sft` 里 `weight` 为 0 的回复不参与训练：参数不是 JSON 的工具调用、没有完成任务被系统提醒的回复，以及压缩前的行里已经出现过的回复。工具执行失败后改正的过程保留。
+- 默认只导出执行成功的任务。`include_failed` 包括失败的，`include_reasoning` 在回复里加上 `reasoning_content`，它不是 OpenAI 的字段，给开源的训练工具使用。
+- 含有图片的执行、工具超过 128 个的执行不导出。
+- 配置里的密钥，以及能识别的令牌和密码会遮盖，规则和 Langfuse 相同，在 `infra/observability/secrets.py`。
+- 一次最多 500 个任务。
+
+**调用方式。** 现在通过 `TrainingService` 导出，页面使用它。`application/training/service.py` 的 `TrainingExportService` 不依赖 gRPC 和 HTTP，命令行工具可以直接调用：
+
+```python
+query = TrainingQuery(format="openai_sft", since=time.time() - 7 * 86400)  # 不填 owner_id 时包括所有用户
+with open("train.zip", "wb") as output:
+    summary = await container.training.export(query, output)
+```
+
+增加格式时，在 `application/training/formats.py` 写一个类并加到 `FORMATS`。
 
 ## 文件和部署
 

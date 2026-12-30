@@ -183,3 +183,11 @@ func (c *Client) AnswerQuestion(ctx context.Context, runID, questionID string, a
 	}
 	return object(response.GetItem()), nil
 }
+
+var ratings = map[string]pb.RunRating{"good": pb.RunRating_RUN_RATING_GOOD, "bad": pb.RunRating_RUN_RATING_BAD}
+
+// RateRun 保存对结果的评价，空表示取消。
+func (c *Client) RateRun(ctx context.Context, runID, ownerID, rating string) error {
+	_, err := c.runs.RateRun(ctx, &pb.RateRunRequest{RunId: runID, OwnerId: ownerID, Rating: ratings[rating]})
+	return err
+}

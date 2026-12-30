@@ -16,6 +16,9 @@ from rpc.convert import MODE_NAMES, event_message, run_message, struct
 Context = grpc.aio.ServicerContext
 
 
+RATING_NAMES = {run_pb2.RUN_RATING_UNSPECIFIED: "", run_pb2.RUN_RATING_GOOD: "good", run_pb2.RUN_RATING_BAD: "bad"}
+
+
 class RunServicer(run_pb2_grpc.RunServiceServicer):
     def __init__(self, runs: RunService, confirmations: HumanConfirmationService, answers: QuestionAnswerService):
         self._runs, self._confirmations, self._answers = runs, confirmations, answers
@@ -70,6 +73,12 @@ class RunServicer(run_pb2_grpc.RunServiceServicer):
                                  context: Context) -> run_pb2.GetContextSnapshotResponse:
         item = await self._runs.context_snapshot(request.run_id, request.agent_id)
         return run_pb2.GetContextSnapshotResponse(item=struct(item))
+
+    async def RateRun(self, request: run_pb2.RateRunRequest, context: Context) -> run_pb2.RateRunResponse:
+        if request.rating not in RATING_NAMES:
+            raise ValueError("不支持的评价")
+        await self._runs.rate(request.run_id, request.owner_id, RATING_NAMES[request.rating])
+        return run_pb2.RateRunResponse()
 
     async def ListConfirmations(self, request: run_pb2.ListConfirmationsRequest,
                                 context: Context) -> run_pb2.ListConfirmationsResponse:

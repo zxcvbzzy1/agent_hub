@@ -30,15 +30,16 @@ const (
 
 // longMethods 需要调用模型、停止进程或返回大量内容。
 var longMethods = map[string]bool{
-	pb.CatalogService_BuildAgent_FullMethodName:          true,
-	pb.MemoryService_TestRecall_FullMethodName:           true,
-	pb.MemoryService_DeleteMemory_FullMethodName:         true,
-	pb.MemoryService_DeleteMemoryBatch_FullMethodName:    true,
-	pb.RunService_ListRunEvents_FullMethodName:           true,
-	pb.RunService_DeleteRun_FullMethodName:               true,
-	pb.WorkspaceService_DeleteWorkspace_FullMethodName:   true,
-	pb.WorkspaceService_StopDeployment_FullMethodName:    true,
-	pb.WorkspaceService_RestartDeployment_FullMethodName: true,
+	pb.CatalogService_BuildAgent_FullMethodName:             true,
+	pb.MemoryService_TestRecall_FullMethodName:              true,
+	pb.MemoryService_DeleteMemory_FullMethodName:            true,
+	pb.MemoryService_DeleteMemoryBatch_FullMethodName:       true,
+	pb.RunService_ListRunEvents_FullMethodName:              true,
+	pb.RunService_DeleteRun_FullMethodName:                  true,
+	pb.TrainingService_PreviewTrainingExport_FullMethodName: true,
+	pb.WorkspaceService_DeleteWorkspace_FullMethodName:      true,
+	pb.WorkspaceService_StopDeployment_FullMethodName:       true,
+	pb.WorkspaceService_RestartDeployment_FullMethodName:    true,
 }
 
 // retryPolicy 只重试读取，以及重复执行结果相同的操作。
@@ -49,6 +50,7 @@ const retryPolicy = `{"methodConfig":[{"name":[
 {"service":"agentflow.v1.RunService","method":"ListRunEvents"},
 {"service":"agentflow.v1.RunService","method":"GetContextUsage"},
 {"service":"agentflow.v1.RunService","method":"GetContextSnapshot"},
+{"service":"agentflow.v1.RunService","method":"RateRun"},
 {"service":"agentflow.v1.RunService","method":"ListConfirmations"},
 {"service":"agentflow.v1.CatalogService","method":"ListAgents"},
 {"service":"agentflow.v1.CatalogService","method":"GetAgent"},
@@ -61,6 +63,7 @@ const retryPolicy = `{"methodConfig":[{"name":[
 {"service":"agentflow.v1.MetricsService","method":"GetModelPerformance"},
 {"service":"agentflow.v1.SkillService","method":"ListSkills"},
 {"service":"agentflow.v1.SkillService","method":"GetSkill"},
+{"service":"agentflow.v1.TrainingService","method":"PreviewTrainingExport"},
 {"service":"agentflow.v1.WorkspaceService","method":"ListMissingInputFiles"},
 {"service":"agentflow.v1.WorkspaceService","method":"ListDeployments"}],
 "retryPolicy":{"maxAttempts":3,"initialBackoff":"0.2s","maxBackoff":"1s","backoffMultiplier":2,
@@ -82,6 +85,7 @@ type Client struct {
 	metrics    pb.MetricsServiceClient
 	skills     pb.SkillServiceClient
 	workspaces pb.WorkspaceServiceClient
+	training   pb.TrainingServiceClient
 	health     healthpb.HealthClient
 }
 
@@ -106,7 +110,7 @@ func Dial(options Options) (*Client, error) {
 		conn: conn, runs: pb.NewRunServiceClient(conn), catalog: pb.NewCatalogServiceClient(conn),
 		memories: pb.NewMemoryServiceClient(conn), metrics: pb.NewMetricsServiceClient(conn),
 		skills: pb.NewSkillServiceClient(conn), workspaces: pb.NewWorkspaceServiceClient(conn),
-		health: healthpb.NewHealthClient(conn),
+		training: pb.NewTrainingServiceClient(conn), health: healthpb.NewHealthClient(conn),
 	}, nil
 }
 

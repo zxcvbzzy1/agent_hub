@@ -179,6 +179,15 @@ class User:
         body = {"conversation_id": conversation_id, "content": content}
         return self.ok(self.http.post(f"{API}/favorites", json=body))["item"]
 
+    def rate(self, message_id: str, rating: str) -> dict:
+        return self.ok(self.http.put(f"{API}/messages/{message_id}/rating", json={"rating": rating}))["item"]
+
+    def preview_export(self, query: dict) -> httpx.Response:
+        return self.http.post(f"{API}/training-exports/preview", json=query)
+
+    def export(self, query: dict) -> httpx.Response:
+        return self.http.post(f"{API}/training-exports", json=query)
+
     def questions(self, run_id: str) -> list[dict]:
         return self.ok(self.http.get(f"{API}/runs/{run_id}/confirmations"))["items"]
 

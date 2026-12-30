@@ -8,6 +8,7 @@ const (
 	MessageCreated      = "message.created"
 	MessageRegenerated  = "message.regenerated"
 	MessageAction       = "message.action"
+	MessageUpdated      = "message.updated"
 	ConversationCreated = "conversation.created"
 	ConversationUpdated = "conversation.updated"
 	FavoriteCreated     = "favorite.created"

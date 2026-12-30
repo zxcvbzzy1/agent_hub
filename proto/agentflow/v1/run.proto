@@ -20,6 +20,8 @@ service RunService {
   rpc GetContextUsage(GetContextUsageRequest) returns (GetContextUsageResponse);
   // 智能体最近一次发给模型的内容，按发送的顺序分类。
   rpc GetContextSnapshot(GetContextSnapshotRequest) returns (GetContextSnapshotResponse);
+  // 保存用户对结果的评价，导出训练数据时使用。
+  rpc RateRun(RateRunRequest) returns (RateRunResponse);
   rpc ListConfirmations(ListConfirmationsRequest) returns (ListConfirmationsResponse);
   rpc ResolveConfirmation(ResolveConfirmationRequest) returns (ResolveConfirmationResponse);
   rpc AnswerQuestion(AnswerQuestionRequest) returns (AnswerQuestionResponse);
@@ -54,6 +56,12 @@ message Run {
   google.protobuf.Struct execution_health = 11;  // 执行进程的健康状态
   google.protobuf.Timestamp started_at = 12;
   google.protobuf.Timestamp finished_at = 13;
+}
+
+enum RunRating {
+  RUN_RATING_UNSPECIFIED = 0;  // 没有评价
+  RUN_RATING_GOOD = 1;
+  RUN_RATING_BAD = 2;
 }
 
 message RunEvent {
@@ -212,3 +220,11 @@ message AnswerQuestionRequest {
 message AnswerQuestionResponse {
   google.protobuf.Struct item = 1;
 }
+
+message RateRunRequest {
+  string run_id = 1;
+  string owner_id = 2;
+  RunRating rating = 3;
+}
+
+message RateRunResponse {}

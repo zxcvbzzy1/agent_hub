@@ -93,6 +93,11 @@ class MemorySettings(Section):
     document_token_budget: int = Field(default=4000, gt=0)
 
 
+class TrainingSettings(Section):
+    # 保存每次模型调用的完整过程，关闭后新的任务不能导出训练数据。
+    record: bool = True
+
+
 class LangfuseSettings(Section):
     base_url: str = ""
     public_key: str = ""
@@ -110,6 +115,7 @@ class Settings(Section):
     workspace: WorkspaceSettings = WorkspaceSettings()
     storage: StorageSettings = StorageSettings()
     memory: MemorySettings = MemorySettings()
+    training: TrainingSettings = TrainingSettings()
     langfuse: LangfuseSettings = LangfuseSettings()
 
     @model_validator(mode="after")

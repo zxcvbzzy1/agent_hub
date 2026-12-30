@@ -2,9 +2,7 @@
 from __future__ import annotations
 
 import asyncio
-import hashlib
-from collections.abc import AsyncIterator, Iterator
-from pathlib import Path
+from collections.abc import AsyncIterator
 
 import grpc
 
@@ -15,16 +13,9 @@ from application.workspaces.service import WorkspaceService
 from gen.agentflow.v1 import workspace_pb2 as pb
 from gen.agentflow.v1 import workspace_pb2_grpc
 from rpc.convert import deployment_message, file_message, struct
-from rpc.transfer import receive_file, receive_header, send_chunks
+from rpc.transfer import receive_file, receive_header, send_chunks, send_file
 
 Context = grpc.aio.ServicerContext
-CHUNK_BYTES = 256 * 1024
-
-
-def _read(path: Path) -> Iterator[bytes]:
-    with path.open("rb") as stream:
-        while chunk := stream.read(CHUNK_BYTES):
-            yield chunk
 
 
 class WorkspaceServicer(workspace_pb2_grpc.WorkspaceServiceServicer):
@@ -125,11 +116,8 @@ class WorkspaceServicer(workspace_pb2_grpc.WorkspaceServiceServicer):
     async def DownloadDeployment(self, request: pb.DownloadDeploymentRequest,
                                  context: Context) -> AsyncIterator[pb.DownloadDeploymentResponse]:
         archive = await asyncio.to_thread(self._deployments.archive, request.deployment_id, request.owner_id)
-        digest = hashlib.sha256()
         try:
-            async for chunk in send_chunks(_read(archive)):
-                digest.update(chunk)
-                yield pb.DownloadDeploymentResponse(chunk=chunk)
-            yield pb.DownloadDeploymentResponse(sha256=digest.hexdigest())
+            async for item in send_file(archive):
+                yield pb.DownloadDeploymentResponse(**item)
         finally:
             archive.unlink(missing_ok=True)

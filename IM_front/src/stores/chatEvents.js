@@ -7,6 +7,7 @@ const ignore = () => {}
 // 会话事件的处理。任务状态以 task.updated 携带的完整内容为准。
 const handlers = {
   'message.created': (chat, event) => chat.mergeMessage(event.payload.message),
+  'message.updated': (chat, event) => chat.setMetadata(event.payload.message_id, event.payload.metadata),
   'message.regenerated': chat => { chat.refresh().catch(ignore) },
   'conversation.updated': (chat, event) => useConversationStore().apply(event.payload.conversation),
   'file.deleted': (chat, event) => chat.markFileDeleted(event.payload.file_id),

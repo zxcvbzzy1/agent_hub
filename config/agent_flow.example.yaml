@@ -36,6 +36,8 @@ memory:
   model: ""                   # 提取记忆的模型，留空时使用 llm.default
   base_url: ""
   api_key: ""
+training:
+  record: true                # 保存每次模型调用的完整过程，用来导出训练数据；关闭后新的任务不能导出
 langfuse:
   base_url: ""                # 留空时不上报
   public_key: ""

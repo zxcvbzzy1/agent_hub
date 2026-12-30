@@ -27,6 +27,10 @@ class RunRepository(Protocol):
 
     def ids_by_agent(self, agent_id: str) -> list[str]: ...
 
+    def ids_started(self, owner_id: str | None, since: float | None, until: float | None, limit: int) -> list[str]:
+        """在 since 之后、until 之前开始的运行，早的在前。owner_id 为 None 时不限用户。"""
+        ...
+
 
 class AgentRepository(Protocol):
     def list(self) -> list[Record]: ...
