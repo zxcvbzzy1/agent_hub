@@ -33,8 +33,9 @@ npm run build     # 生产构建，输出到 dist/
 | --- | --- |
 | `api/` | 每类接口一个文件。登录令牌和错误提示在 `http.js` 统一处理 |
 | `stores/` | 登录、智能体、会话列表和当前会话的状态 |
-| `composables/` | 组件共用的逻辑，例如输入草稿、会话设置、单个智能体的流程 |
+| `composables/` | 组件共用的逻辑，例如输入草稿、会话设置、任务轨迹 |
 | `components/chat/` | 聊天页的各个部分：侧栏、消息、任务面板、智能体卡片、输入区和弹窗 |
+| `components/trace/` | 轨迹弹窗：可以选中时间段的时间线，以及这段时间里的事件 |
 | `components/agents/` | 智能体的表单、工具选择和对话式创建 |
 | `components/artifact/` | 产物卡片的各种内容 |
 | `utils/` | 不依赖界面的函数，单元测试放在同一目录 |
@@ -46,6 +47,6 @@ npm run build     # 生产构建，输出到 dist/
 ## 实时更新
 
 - 会话的事件流是 `GET /api/im/conversations/:id/events`，更新消息和任务状态。
-- 点开智能体卡片时，再连接 `GET /api/im/runs/:id/events?agent_id=…` 读取它的流程，任务结束后自动断开。
+- 打开轨迹弹窗时，再连接 `GET /api/im/runs/:id/events` 读取这次任务里所有智能体的事件，任务结束后自动断开。
 - 两条流都用 `eventsource` 库连接，令牌放在 `Authorization` 请求头里，不放在地址里。`utils/eventStream.js` 负责断线续传。
 - 浏览器只能收到 `utils/runtimeEvents.js` 登记过的事件名称。新增事件时同时修改根目录的 `EVENTS.md`。

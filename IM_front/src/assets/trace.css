@@ -1,0 +1,71 @@
+/* 轨迹弹窗的外框，以及图表、筛选和列表共用的事件颜色 */
+
+/* 只用四种颜色。跳过 --chart-2，它和表示失败的红色不容易区分。 */
+.trace-model {
+  --trace-color: var(--chart-1);
+  --trace-ink: var(--panel);
+}
+
+.trace-tool {
+  --trace-color: var(--chart-3);
+  --trace-ink: var(--text);
+}
+
+.trace-wait {
+  --trace-color: var(--chart-4);
+  --trace-ink: var(--text);
+}
+
+.trace-other {
+  --trace-color: var(--chart-other);
+  --trace-ink: var(--text);
+}
+
+.trace-failed {
+  --trace-color: var(--danger);
+  --trace-ink: var(--panel);
+}
+
+.trace-mark {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  background: var(--trace-color);
+  border-radius: 3px;
+}
+
+.trace-mark.trace-other,
+.trace-mark.point {
+  border-radius: 50%;
+}
+
+.trace-modal .ant-modal {
+  max-width: calc(100vw - 32px);
+  padding-bottom: 0;
+}
+
+.trace-modal .ant-modal-content {
+  display: flex;
+  flex-direction: column;
+  height: min(760px, calc(100vh - 48px));
+  padding: 0;
+  overflow: hidden;
+}
+
+.trace-modal .ant-modal-header {
+  flex: none;
+  margin: 0;
+  padding: 16px 60px 16px 24px;
+  border-bottom: 1px solid var(--line);
+}
+
+.trace-modal .ant-modal-close {
+  top: 18px;
+}
+
+.trace-modal .ant-modal-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}

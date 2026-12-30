@@ -39,6 +39,17 @@ export function pendingConfirmations(run) {
   return isActive(run) ? (run.agents || []).flatMap(card => card.pending_confirmation_ids || []) : []
 }
 
+/** 任务的名称：主智能体，以及另外有几个智能体参与。 */
+export function runTitle(run, nameOf) {
+  const lead = leadCard(run)
+  return `${nameOf(lead.agent_id, lead.agent_name)}${hasTeam(run) ? ` 和另外 ${run.agents.length - 1} 个智能体` : ''}`
+}
+
+/** 已经结束的任务用了多少秒，还没有结束时返回 0。 */
+export function runElapsed(run) {
+  return run && !isActive(run) && run.finished_at ? Math.max(0, run.finished_at - run.created_at) : 0
+}
+
 export function runSummary(run) {
   const health = isActive(run) && executionHealthLabel(run.execution_health)
   if (health) return health
