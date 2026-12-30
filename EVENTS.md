@@ -34,7 +34,7 @@
 保存方式：
 
 - 会话事件先写入 MongoDB 的 `im_events`，再推送到 Redis Stream。没有推送成功的由后台任务补发。`task.updated` 只推送，不保存。
-- 运行事件先写入 Redis，再由后台归档到 `agent_flow` 的 `events` 集合，流程见 [agent_flow 说明](agent_flow/README.md#运行事件的保存)。`llm.delta` 不保存，丢失一段不影响结果。
+- 运行事件先写入 Redis，再由后台每分钟成批写入 `agent_flow` 的 `events` 集合，没有写入之前也能读到，流程见 [agent_flow 说明](agent_flow/README.md#运行事件的保存)。`llm.delta` 不保存，丢失一段不影响结果。
 - 重新打开已经结束的运行时，只有保存过的事件。运行还在进行时，只补发还没有输出完的 `llm.delta`，输出完的内容以 `llm.completed` 为准。
 - 浏览器不保存事件。打开页面时重新接收历史，页面内断线时用内存里的游标续传。
 

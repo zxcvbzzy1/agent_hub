@@ -22,7 +22,7 @@ AgentHub 是一个以聊天为入口的多智能体协作平台。用户在会�
 - Python 3.11 或更新版本
 - Node.js `^20.19.0 || >=22.12.0`
 - MongoDB
-- Redis 6.2 或更新版本，开启 AOF（`appendonly yes`），淘汰策略为 `noeviction`。未归档的事件和未完成的记忆批次只在 Redis 里，不能当作可以清空的缓存
+- Redis 6.2 或更新版本，开启 AOF（`appendonly yes`），淘汰策略为 `noeviction`。还没有写入 MongoDB 的运行事件（最多约 1 分钟）和未完成的记忆批次只在 Redis 里，不能当作可以清空的缓存
 
 以下命令都在仓库根目录执行。
 
