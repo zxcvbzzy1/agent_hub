@@ -10,11 +10,14 @@
 - ``[[fail]]``    返回 HTTP 400
 - ``[[tool 工具名 {参数}]]``  依次调用这些工具，再结束。可以写多个，只调用这次请求提供的工具
 
+也模拟 ``/embeddings``：相同的字越多，向量越接近，用来检查知识库的向量检索。
+
 请求带 ``tools`` 时按原生工具调用格式回复，否则按现有的 JSON 决策格式回复。
 """
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import re
 import time
@@ -73,6 +76,14 @@ def decision(scenario: str, done: bool, context: str) -> tuple[str, dict | None]
     return final_text(scenario, context), None
 
 
+def embedding(text: str, size: int = 256) -> list[float]:
+    """每个字算到固定的一格里，两段文字相同的字越多，相似度越高。"""
+    values = [0.0] * size
+    for char in text:
+        values[int.from_bytes(hashlib.md5(char.encode()).digest()[:4], "big") % size] += 1.0
+    return values
+
+
 class Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
 
@@ -92,6 +103,10 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         body = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))))
+        if self.path.endswith("/embeddings"):
+            rows = [{"object": "embedding", "index": i, "embedding": embedding(text)} for i, text in enumerate(body["input"])]
+            return self._json(200, {"object": "list", "model": body.get("model", "fake"), "data": rows,
+                                    "usage": {"prompt_tokens": 1, "total_tokens": 1}})
         if not self.path.endswith("/chat/completions"):
             return self._json(404, {"error": {"message": "契约测试没有模拟这个接口"}})
         scenario, done, context = pick(body.get("messages", []))

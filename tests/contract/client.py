@@ -227,3 +227,27 @@ class User:
 
     def delete_file(self, file_id: str) -> httpx.Response:
         return self.http.delete(f"{API}/files/{file_id}")
+
+    # ── 知识库 ───────────────────────────────────────────────────
+
+    def knowledge(self, method: str, path: str = "", **options) -> httpx.Response:
+        return self.http.request(method, f"{API}/knowledge-bases{path}", **options)
+
+    def create_base(self, name: str = "契约知识库", description: str = "") -> str:
+        return self.ok(self.knowledge("POST", json={"name": name, "description": description}))["item"]["base_id"]
+
+    def upload_document(self, base_id: str, name: str, content: bytes) -> httpx.Response:
+        return self.knowledge("POST", f"/{base_id}/documents", files={"file": (name, content)})
+
+    def add_document(self, base_id: str, name: str, content: bytes) -> dict:
+        """上传并等待处理结束。"""
+        document_id = self.ok(self.upload_document(base_id, name, content))["item"]["document_id"]
+
+        def probe():
+            items = self.ok(self.knowledge("GET", f"/{base_id}/documents"))["items"]
+            item = next(one for one in items if one["document_id"] == document_id)
+            return item if item["status"] in {"ready", "failed"} else None
+        return wait_until(probe, "资料处理结束")
+
+    def search_base(self, base_id: str, query: str) -> dict:
+        return self.ok(self.knowledge("POST", f"/{base_id}/search", json={"query": query}))["item"]
