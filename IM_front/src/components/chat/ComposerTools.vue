@@ -9,6 +9,7 @@ const props = defineProps({
   settings: { type: Object, required: true }, usage: { type: Object, required: true },
   active: { type: Boolean, default: true },
 })
+defineEmits(['inspect-context'])
 const chat = useChatStore()
 const extension = computed(() => ({
   items: props.files.draft.value.items, targetKey: chat.scopeKey, active: props.active, disabled: props.composer.sending.value,
@@ -22,5 +23,6 @@ const extension = computed(() => ({
   <ComposerExtensions v-bind="extension" @upload="files.uploadFiles" @reuse="files.addExisting" @remove="files.removeItem" @retry="files.retry"
     @mode-change="mode => settings.save({ mode })" @memory-change="value => settings.save({ memory_write_enabled: value })" @save-path="settings.saveWorkspacePath"
     @import-drop="settings.importDrop" @import-files="settings.importFiles" @cancel-import="settings.cancelImport" />
-  <ContextUsage :items="usage.items.value" :loading="usage.loading.value" :scope-key="chat.run?.run_id || chat.scopeKey" @refresh="usage.refresh" />
+  <ContextUsage :items="usage.items.value" :loading="usage.loading.value" :scope-key="chat.run?.run_id || chat.scopeKey" @refresh="usage.refresh"
+    @inspect="agentId => $emit('inspect-context', agentId)" />
 </template>

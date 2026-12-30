@@ -25,6 +25,7 @@ type Deps struct {
 	Files          FileService
 	Artifacts      ArtifactService
 	Agents         AgentService
+	Contexts       ContextService
 	Skills         SkillService
 	Deployments    DeploymentService
 	Memory         MemoryService
@@ -101,6 +102,7 @@ func (h handler) chatRoutes(r *gin.RouterGroup) {
 
 	r.GET("/runs/:id/events", h.runEvents)
 	r.GET("/runs/:id/context-usage", h.contextUsage)
+	r.GET("/runs/:id/context", h.contextSnapshot)
 	r.GET("/runs/:id/confirmations", h.listConfirmations)
 	r.POST("/runs/:id/confirmations/:confirmation_id", h.resolveConfirmation)
 	r.POST("/runs/:id/confirmations/:confirmation_id/answer", h.answerQuestion)
@@ -140,6 +142,9 @@ func (h handler) catalogRoutes(r *gin.RouterGroup) {
 	r.DELETE("/agents/:id", h.deleteAgent)
 	r.GET("/agents/:id/tool-config", h.getToolConfig)
 	r.PATCH("/agents/:id/tool-config", h.updateToolConfig)
+	r.GET("/agents/:id/context-layout", h.getContextLayout)
+	r.PUT("/agents/:id/context-layout", h.saveContextLayout)
+	r.DELETE("/agents/:id/context-layout", h.resetContextLayout)
 	r.GET("/contexts", h.listContexts)
 	r.GET("/tools", h.listTools)
 	r.GET("/model-performance", h.modelPerformance)

@@ -26,6 +26,7 @@ const (
 	RunService_DeleteRun_FullMethodName           = "/agentflow.v1.RunService/DeleteRun"
 	RunService_ListRunEvents_FullMethodName       = "/agentflow.v1.RunService/ListRunEvents"
 	RunService_GetContextUsage_FullMethodName     = "/agentflow.v1.RunService/GetContextUsage"
+	RunService_GetContextSnapshot_FullMethodName  = "/agentflow.v1.RunService/GetContextSnapshot"
 	RunService_ListConfirmations_FullMethodName   = "/agentflow.v1.RunService/ListConfirmations"
 	RunService_ResolveConfirmation_FullMethodName = "/agentflow.v1.RunService/ResolveConfirmation"
 	RunService_AnswerQuestion_FullMethodName      = "/agentflow.v1.RunService/AnswerQuestion"
@@ -46,6 +47,8 @@ type RunServiceClient interface {
 	DeleteRun(ctx context.Context, in *DeleteRunRequest, opts ...grpc.CallOption) (*DeleteRunResponse, error)
 	ListRunEvents(ctx context.Context, in *ListRunEventsRequest, opts ...grpc.CallOption) (*ListRunEventsResponse, error)
 	GetContextUsage(ctx context.Context, in *GetContextUsageRequest, opts ...grpc.CallOption) (*GetContextUsageResponse, error)
+	// 智能体最近一次发给模型的内容，按发送的顺序分类。
+	GetContextSnapshot(ctx context.Context, in *GetContextSnapshotRequest, opts ...grpc.CallOption) (*GetContextSnapshotResponse, error)
 	ListConfirmations(ctx context.Context, in *ListConfirmationsRequest, opts ...grpc.CallOption) (*ListConfirmationsResponse, error)
 	ResolveConfirmation(ctx context.Context, in *ResolveConfirmationRequest, opts ...grpc.CallOption) (*ResolveConfirmationResponse, error)
 	AnswerQuestion(ctx context.Context, in *AnswerQuestionRequest, opts ...grpc.CallOption) (*AnswerQuestionResponse, error)
@@ -138,6 +141,16 @@ func (c *runServiceClient) GetContextUsage(ctx context.Context, in *GetContextUs
 	return out, nil
 }
 
+func (c *runServiceClient) GetContextSnapshot(ctx context.Context, in *GetContextSnapshotRequest, opts ...grpc.CallOption) (*GetContextSnapshotResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetContextSnapshotResponse)
+	err := c.cc.Invoke(ctx, RunService_GetContextSnapshot_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *runServiceClient) ListConfirmations(ctx context.Context, in *ListConfirmationsRequest, opts ...grpc.CallOption) (*ListConfirmationsResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(ListConfirmationsResponse)
@@ -183,6 +196,8 @@ type RunServiceServer interface {
 	DeleteRun(context.Context, *DeleteRunRequest) (*DeleteRunResponse, error)
 	ListRunEvents(context.Context, *ListRunEventsRequest) (*ListRunEventsResponse, error)
 	GetContextUsage(context.Context, *GetContextUsageRequest) (*GetContextUsageResponse, error)
+	// 智能体最近一次发给模型的内容，按发送的顺序分类。
+	GetContextSnapshot(context.Context, *GetContextSnapshotRequest) (*GetContextSnapshotResponse, error)
 	ListConfirmations(context.Context, *ListConfirmationsRequest) (*ListConfirmationsResponse, error)
 	ResolveConfirmation(context.Context, *ResolveConfirmationRequest) (*ResolveConfirmationResponse, error)
 	AnswerQuestion(context.Context, *AnswerQuestionRequest) (*AnswerQuestionResponse, error)
@@ -216,6 +231,9 @@ func (UnimplementedRunServiceServer) ListRunEvents(context.Context, *ListRunEven
 }
 func (UnimplementedRunServiceServer) GetContextUsage(context.Context, *GetContextUsageRequest) (*GetContextUsageResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method GetContextUsage not implemented")
+}
+func (UnimplementedRunServiceServer) GetContextSnapshot(context.Context, *GetContextSnapshotRequest) (*GetContextSnapshotResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetContextSnapshot not implemented")
 }
 func (UnimplementedRunServiceServer) ListConfirmations(context.Context, *ListConfirmationsRequest) (*ListConfirmationsResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ListConfirmations not implemented")
@@ -366,6 +384,24 @@ func _RunService_GetContextUsage_Handler(srv interface{}, ctx context.Context, d
 	return interceptor(ctx, in, info, handler)
 }
 
+func _RunService_GetContextSnapshot_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetContextSnapshotRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(RunServiceServer).GetContextSnapshot(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: RunService_GetContextSnapshot_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(RunServiceServer).GetContextSnapshot(ctx, req.(*GetContextSnapshotRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _RunService_ListConfirmations_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(ListConfirmationsRequest)
 	if err := dec(in); err != nil {
@@ -450,6 +486,10 @@ var RunService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "GetContextUsage",
 			Handler:    _RunService_GetContextUsage_Handler,
+		},
+		{
+			MethodName: "GetContextSnapshot",
+			Handler:    _RunService_GetContextSnapshot_Handler,
 		},
 		{
 			MethodName: "ListConfirmations",

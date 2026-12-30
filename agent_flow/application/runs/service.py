@@ -9,6 +9,7 @@ from typing import Any, Protocol
 
 from application.events import HumanConfirmationService, RunEvents
 from application.events.stream import ACTIVE_STATUSES
+from application.execution.context_snapshot import ContextSnapshots
 from application.ports.repositories import RunRepository
 from application.ports.runtime import EventLog, ExecutionControl, StreamItem
 from application.runs.executor import AgentDefinitions, RunExecutor
@@ -27,9 +28,9 @@ class WorkspacePaths(Protocol):
 class RunService:
     def __init__(self, *, runs: RunRepository, states: RunStates, events: RunEvents, log: EventLog,
                  control: ExecutionControl, confirmations: HumanConfirmationService, agents: AgentDefinitions,
-                 workspaces: WorkspacePaths, executor: RunExecutor):
+                 workspaces: WorkspacePaths, executor: RunExecutor, snapshots: ContextSnapshots):
         self._runs, self._states, self._events, self._log = runs, states, events, log
-        self._control, self._confirmations = control, confirmations
+        self._control, self._confirmations, self._snapshots = control, confirmations, snapshots
         self._agents, self._workspaces, self._executor = agents, workspaces, executor
         control.on_orphan, control.on_health = self.handle_orphan, self.publish_health
 
@@ -84,6 +85,10 @@ class RunService:
         await self.get(run_id)
         async for item in self._events.watch(run_id, cursor, agent_id=agent_id):
             yield item
+
+    async def context_snapshot(self, run_id: str, agent_id: str) -> dict[str, Any]:
+        """智能体最近一次发给模型的内容。"""
+        return await self._snapshots.get(run_id, agent_id)
 
     async def context_usage(self, run_id: str) -> list[dict[str, Any]]:
         return await self._events.context_usage(run_id)

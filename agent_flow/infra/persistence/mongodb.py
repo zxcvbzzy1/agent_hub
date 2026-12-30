@@ -94,6 +94,10 @@ class DocumentStore:
             query, {"$set": {**fields, "updated_at": now}, "$setOnInsert": {"created_at": now}},
             upsert=True, return_document=ReturnDocument.AFTER, projection={"_id": False})
 
+    def replace_one(self, collection: str, query: dict[str, Any], document: dict[str, Any]) -> None:
+        """整体替换，没有时新建。不返回内容，适合较大的文档。"""
+        self._db[collection].replace_one(query, self._stamp(dict(document), create=False), upsert=True)
+
     def delete_one(self, collection: str, query: dict[str, Any]) -> int:
         return int(self._db[collection].delete_one(query).deleted_count)
 

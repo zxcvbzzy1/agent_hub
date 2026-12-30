@@ -85,6 +85,7 @@ class AgentCatalogService:
         definition = self._editable(agent_id, user_id)
         runs = await delete_runs(agent_id)
         self._agents.delete(agent_id)
+        self._contexts.forget_agent(agent_id)
         try:
             contexts = self._contexts.delete(definition.context_id)
         except ValueError:
@@ -101,6 +102,20 @@ class AgentCatalogService:
         merged = {**definition.tool_settings, **settings}
         self._agents.save(definition.edited(metadata={"tool_settings": merged}).to_record())
         return merged
+
+    # ── 上下文的顺序和开关 ───────────────────────────────────────
+
+    def context_layout(self, agent_id: str, user_id: str) -> dict[str, Any]:
+        return self._contexts.layout(self.visible(agent_id, user_id), user_id)
+
+    def save_context_layout(self, agent_id: str, user_id: str, items: list[dict[str, Any]]) -> dict[str, Any]:
+        """只影响这个用户自己的任务，所以内置智能体也可以设置。"""
+        if not user_id:
+            raise ValueError("缺少用户")
+        return self._contexts.save_layout(self.visible(agent_id, user_id), user_id, items)
+
+    def reset_context_layout(self, agent_id: str, user_id: str) -> dict[str, Any]:
+        return self._contexts.reset_layout(self.visible(agent_id, user_id), user_id)
 
     def _editable(self, agent_id: str, user_id: str) -> AgentDefinition:
         definition = self.visible(agent_id, user_id)

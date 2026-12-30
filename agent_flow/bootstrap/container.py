@@ -13,6 +13,7 @@ from application.contexts.service import ContextService
 from application.events import HumanConfirmationService, RunEvents
 from application.execution.assembler import AgentAssembler
 from application.execution.compaction import ContextCompactor
+from application.execution.context_snapshot import ContextSnapshots
 from application.execution.delegation import DelegationService
 from application.execution.executor import AgentExecutionService
 from application.execution.model_calls import ModelCallReporter
@@ -57,7 +58,9 @@ from infra.persistence.model_calls import MongoModelCalls
 from infra.persistence.mongodb import DocumentStore
 from infra.persistence.repositories import (
     MongoAgents,
+    MongoContextLayouts,
     MongoContexts,
+    MongoContextSnapshots,
     MongoInputFiles,
     MongoMemoryPages,
     MongoRuns,
@@ -99,7 +102,8 @@ class Container:
 
     def _build_catalog(self) -> None:
         agents = MongoAgents(self.store)
-        self.contexts = ContextService(MongoContexts(self.store), agents, ContextEngineFactory(self.registry))
+        self.contexts = ContextService(MongoContexts(self.store), agents, MongoContextLayouts(self.store),
+                                       ContextEngineFactory(self.registry))
         self.agents = AgentCatalogService(agents, self.contexts, self.registry)
         skills = SkillRegistry()
         self.skills = SkillService(SkillFileStore(BUILTIN_SKILLS, self._data / "skills"), skills)
@@ -122,8 +126,9 @@ class Container:
     def _build_execution(self) -> None:
         limits, observer = self.settings.runner, self.observer
         questions = SystemQuestions(self.invoker)
+        snapshots = ContextSnapshots(MongoContextSnapshots(self.store))
         self.model_calls = MongoModelCalls(self.store)
-        calls = ModelCallReporter(self.events, questions, self.model_calls)
+        calls = ModelCallReporter(self.events, questions, snapshots, self.model_calls)
         text = StreamingTextModel(self.models, calls, observer)
         images = ImageRuntime(self.models.vision, resolve_upload=self.inputs.exposed_path)
         runner = build_agent_runner(self._mode, models=self.models, calls=calls, tools=self.invoker, observer=observer,
@@ -132,10 +137,10 @@ class Container:
         assembler = AgentAssembler(self.contexts, ContextCompactor(text, self.events))
         self._register_tools(executor, DelegationService(assembler, executor, self.events, observer))
         coordinator = RunMemoryCoordinator(self.memory, self.runs, self.events)
-        states = RunStates(self.runs, self.runtime, coordinator)
+        states = RunStates(self.runs, self.runtime, coordinator, snapshots)
         self.run_service = RunService(
             runs=self.runs, states=states, events=self.events, log=self.runtime, control=self.runtime,
-            confirmations=self.confirmations, agents=self.agents, workspaces=self.workspaces,
+            confirmations=self.confirmations, agents=self.agents, workspaces=self.workspaces, snapshots=snapshots,
             executor=RunExecutor(
                 states=states, events=self.events, control=self.runtime, agents=self.agents, assembler=assembler,
                 executor=executor, runner=runner, model=text, images=images, inputs=self.inputs, memory=coordinator,

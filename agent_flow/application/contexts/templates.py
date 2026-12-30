@@ -64,6 +64,15 @@ def normalize_providers(config: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return sorted(providers, key=lambda item: _ORDER.get(item.get("provider_id"), 65))
 
 
+def with_required(kind: str | None, config: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """补上所有智能体都有的来源，没有内容时它们不输出。配置里已经写明的不再添加，关闭的保持关闭。"""
+    declared = {item.get("provider_id") for item in config}
+    providers = list(config)
+    if kind != "step" and "long_term_memory" not in declared:
+        providers.insert(1, _provider("long_term_memory"))
+    return [*providers, *(_provider(name) for name in ("pinned_context", "error", "skill") if name not in declared)]
+
+
 def with_tools(config: list[dict[str, Any]], *, fields: list[str], tools: list[str]) -> list[dict[str, Any]]:
     """把可用工具限定为用户选择的范围。"""
     others = [item for item in config if item.get("provider_id") != "available_tools"]

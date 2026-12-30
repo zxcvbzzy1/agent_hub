@@ -28,6 +28,8 @@ export const runApi = {
   get: runId => http.get(`${root}/tasks/${id(runId)}`, { silent: true }),
   cancel: runId => http.post(`${root}/tasks/${id(runId)}/cancel`),
   contextUsage: runId => http.get(`${run(runId)}/context-usage`, { silent: true }),
+  // 某个智能体最近一次发给模型的内容，还没有时 item 为 null
+  contextContent: (runId, agentId) => http.get(`${run(runId)}/context`, { params: { agent_id: agentId } }),
   confirmations: runId => http.get(`${run(runId)}/confirmations`, { silent: true }),
   // payload: { approved, reason }
   resolve: (runId, confirmationId, payload) => http.post(`${run(runId)}/confirmations/${id(confirmationId)}`, payload),

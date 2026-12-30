@@ -158,6 +158,36 @@ def test_context_usage(user, chat, agent):
     assert [item["agent_id"] for item in items] == [agent]
 
 
+def test_context_content(user, other, chat, agent):
+    user.add_favorite(chat, "MEMO-pinned")
+    run_id = user.run_tools(chat, ("bash", {"command": "echo MEMO-tool"}))
+    path = f"{API}/runs/{run_id}/context"
+    item = user.ok(user.http.get(path, params={"agent_id": agent}))["item"]
+    texts = {section["name"]: str(section["items"]) for section in item["sections"]}
+    assert "MEMO-pinned" in texts["pinned_context"] and "MEMO-tool" in texts["tool_output"]
+    assert user.ok(user.http.get(path, params={"agent_id": "missing"}))["item"] is None
+    assert other.http.get(path, params={"agent_id": agent}).status_code == 404
+
+
+def test_context_layout(user, other):
+    """内置智能体也可以设置，只影响自己。"""
+    path = f"{API}/agents/default_executor/context-layout"
+    before = user.ok(user.http.get(path))["item"]
+    assert not before["customized"]
+    items = [{"provider_id": item["provider_id"], "enabled": item["provider_id"] != "pinned_context"}
+             for item in reversed(before["items"])]
+    saved = user.ok(user.http.put(path, json={"items": items}))["item"]
+    assert [item["provider_id"] for item in saved["items"]] == [item["provider_id"] for item in items]
+    assert not other.ok(other.http.get(path))["item"]["customized"]
+    chat = user.create_conversation()
+    user.add_favorite(chat, "MEMO-pinned")
+    _, run_id = user.ask(chat, "[[recall]]")
+    assert "MEMO-pinned" not in user.answer_of(chat, run_id)
+    closed = [{"provider_id": "user_prompt", "enabled": False}]
+    assert user.http.put(path, json={"items": closed}).status_code == 400
+    assert user.ok(user.http.delete(path))["item"] == before
+
+
 # ── 技能 ─────────────────────────────────────────────────────────
 
 

@@ -23,6 +23,8 @@ TEMPORARY_KINDS = {"react": "llm", "vlm": "vlm"}
 class ContextBuilder(Protocol):
     def build_engine(self, context_id: str) -> ContextEngine: ...
 
+    def build_for(self, definition: AgentDefinition, owner_id: str) -> ContextEngine: ...
+
 
 class AgentAssembler:
     def __init__(self, contexts: ContextBuilder, compactor: ContextCompactor):
@@ -31,7 +33,7 @@ class AgentAssembler:
     def build(self, definition: AgentDefinition, run: RunScope, *, history: Sequence[dict[str, Any]] = (),
               parent: Agent | None = None) -> Agent:
         """用户创建的智能体。被别人请来时传入 parent，它不能再请别人。"""
-        agent = Agent(definition, self._contexts.build_engine(definition.context_id), run,
+        agent = Agent(definition, self._contexts.build_for(definition, run.owner_id), run,
                       parent_agent_id=parent.id if parent else "")
         agent.states["pinned_context"] = list(run.pinned_context)
         for provider in agent.context_engine.providers:
@@ -46,7 +48,7 @@ class AgentAssembler:
         return agent
 
     def build_temporary(self, kind: str, parent: Agent) -> Agent:
-        """临时智能体不继承聊天历史、固定上下文和长期记忆，工具不超过请它的智能体。"""
+        """临时智能体不继承聊天历史、固定上下文和长期记忆，始终使用默认顺序，工具不超过请它的智能体。"""
         definition = AgentDefinition(
             agent_id=f"delegate_{uuid.uuid4().hex}", name=f"{parent.name} / {kind}", agent_type="executor",
             context_id=DEFAULT_EXECUTOR_ID, role_prompt=TEMPORARY_ROLE,

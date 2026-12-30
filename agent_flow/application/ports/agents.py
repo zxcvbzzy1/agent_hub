@@ -11,6 +11,8 @@ from domain.agent.agent import Agent
 from domain.agent.images import ImageReference
 from domain.tool import ReviewDecision, Tool, ToolContext, ToolResult
 
+# 压缩后的历史以这段文字开头，用量统计据此把它归入工具反馈。
+TOOL_SUMMARY_TITLE = "## 先前工具反馈：重要事实、已有决策与未完成事项（矛盾时以后面的反馈为准）\n"
 ToolHandler = Callable[[ToolContext, dict[str, Any]], Awaitable[Any]]
 ToolReview = Callable[[Agent, dict[str, Any]], ReviewDecision]
 

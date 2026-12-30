@@ -95,6 +95,11 @@ func (h handler) contextUsage(c *gin.Context) {
 	respondItems(h, c, values, err)
 }
 
+func (h handler) contextSnapshot(c *gin.Context) {
+	value, err := h.deps.Tasks.ContextSnapshot(c.Request.Context(), userID(c), c.Param("id"), c.Query("agent_id"))
+	h.item(c, value, err)
+}
+
 func (h handler) listConfirmations(c *gin.Context) {
 	values, err := h.deps.Tasks.Confirmations(c.Request.Context(), userID(c), c.Param("id"))
 	respondItems(h, c, values, err)

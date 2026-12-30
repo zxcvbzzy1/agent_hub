@@ -142,6 +142,15 @@ func (c *Client) GetContextUsage(ctx context.Context, runID string) ([]map[strin
 	return objects(response.GetItems()), nil
 }
 
+// GetContextSnapshot 返回智能体最近一次发给模型的内容。
+func (c *Client) GetContextSnapshot(ctx context.Context, runID, agentID string) (map[string]any, error) {
+	response, err := c.runs.GetContextSnapshot(ctx, &pb.GetContextSnapshotRequest{RunId: runID, AgentId: agentID})
+	if err != nil {
+		return nil, err
+	}
+	return object(response.GetItem()), nil
+}
+
 // ListConfirmations 返回等待处理的审批和提问。
 func (c *Client) ListConfirmations(ctx context.Context, runID string) ([]map[string]any, error) {
 	response, err := c.runs.ListConfirmations(ctx, &pb.ListConfirmationsRequest{RunId: runID})

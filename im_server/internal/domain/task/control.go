@@ -109,6 +109,18 @@ func (s *Service) ContextUsage(ctx context.Context, userID, id string) ([]map[st
 	return items, wrap("get context usage", err)
 }
 
+// ContextSnapshot 返回智能体最近一次发给模型的内容，还没有调用过模型时返回 nil。
+func (s *Service) ContextSnapshot(ctx context.Context, userID, id, agentID string) (map[string]any, error) {
+	if _, err := s.Get(ctx, userID, id); err != nil {
+		return nil, err
+	}
+	item, err := s.deps.Gateway.GetContextSnapshot(ctx, id, agentID)
+	if fault.Is(err, fault.KindNotFound) {
+		return nil, nil
+	}
+	return item, wrap("get context snapshot", err)
+}
+
 // Confirmations 返回等待用户处理的审批和提问。
 func (s *Service) Confirmations(ctx context.Context, userID, id string) ([]map[string]any, error) {
 	run, err := s.Get(ctx, userID, id)

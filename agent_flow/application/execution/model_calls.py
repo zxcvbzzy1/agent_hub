@@ -11,7 +11,8 @@ from dataclasses import asdict
 from typing import Any
 
 from application.events import RunEvents
-from application.execution.context_usage import measure_context
+from application.execution.context_snapshot import ContextSnapshots
+from application.execution.context_usage import context_components, usage_of
 from application.execution.questions import SystemQuestions
 from application.ports.agents import ModelLimits
 from application.ports.metrics import CallMetrics, ModelCallLog
@@ -158,8 +159,9 @@ class ReportedCall:
 
 
 class ModelCallReporter:
-    def __init__(self, events: RunEvents, questions: SystemQuestions, history: ModelCallLog | None = None):
-        self._events, self._questions, self._history = events, questions, history
+    def __init__(self, events: RunEvents, questions: SystemQuestions, snapshots: ContextSnapshots,
+                 history: ModelCallLog | None = None):
+        self._events, self._questions, self._snapshots, self._history = events, questions, snapshots, history
 
     @asynccontextmanager
     async def call(self, agent: Agent, role: str, limits: ModelLimits, messages: list[dict[str, Any]],
@@ -169,7 +171,9 @@ class ModelCallReporter:
         call, status = ReportedCall(self._events, agent, role, limits.model), "failed"
         try:
             if measured:
-                usage = measure_context(agent, role, limits, messages, tools)
+                components = context_components(agent, messages, tools)
+                usage = usage_of(agent, role, limits, components, tools)
+                self._snapshots.save(agent, usage, components, tools)
                 await self._events.publish_context(agent, "context.usage.updated", {**usage, "call_id": call.id})
             await call.start()
             yield call
@@ -190,7 +194,7 @@ class ModelCallReporter:
 
     def over_capacity(self, agent: Agent, role: str, limits: ModelLimits, messages: list[dict[str, Any]],
                       tools: Sequence[Tool] = ()) -> bool:
-        return measure_context(agent, role, limits, messages, tools)["input_tokens"] > limits.context_window
+        return sum(item.tokens for item in context_components(agent, messages, tools)) > limits.context_window
 
     async def confirm_retry(self, agent: Agent) -> None:
         answer = await self._questions.ask(agent, CAPACITY_QUESTION)

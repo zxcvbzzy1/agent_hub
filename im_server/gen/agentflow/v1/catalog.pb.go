@@ -893,6 +893,425 @@ func (x *ListContextsResponse) GetItems() []*structpb.Struct {
 	return nil
 }
 
+// 一个可以调整的上下文来源。
+type ContextSource struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	ProviderId    string                 `protobuf:"bytes,1,opt,name=provider_id,json=providerId,proto3" json:"provider_id,omitempty"`
+	Enabled       bool                   `protobuf:"varint,2,opt,name=enabled,proto3" json:"enabled,omitempty"`
+	Required      bool                   `protobuf:"varint,3,opt,name=required,proto3" json:"required,omitempty"` // 不能关闭
+	Stable        bool                   `protobuf:"varint,4,opt,name=stable,proto3" json:"stable,omitempty"`     // 在不同任务之间基本不变，排在前面有利于缓存
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ContextSource) Reset() {
+	*x = ContextSource{}
+	mi := &file_agentflow_v1_catalog_proto_msgTypes[15]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ContextSource) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ContextSource) ProtoMessage() {}
+
+func (x *ContextSource) ProtoReflect() protoreflect.Message {
+	mi := &file_agentflow_v1_catalog_proto_msgTypes[15]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ContextSource.ProtoReflect.Descriptor instead.
+func (*ContextSource) Descriptor() ([]byte, []int) {
+	return file_agentflow_v1_catalog_proto_rawDescGZIP(), []int{15}
+}
+
+func (x *ContextSource) GetProviderId() string {
+	if x != nil {
+		return x.ProviderId
+	}
+	return ""
+}
+
+func (x *ContextSource) GetEnabled() bool {
+	if x != nil {
+		return x.Enabled
+	}
+	return false
+}
+
+func (x *ContextSource) GetRequired() bool {
+	if x != nil {
+		return x.Required
+	}
+	return false
+}
+
+func (x *ContextSource) GetStable() bool {
+	if x != nil {
+		return x.Stable
+	}
+	return false
+}
+
+// 用户对一个智能体设置的来源顺序和开关，从下一次运行开始生效。
+type ContextLayout struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Items         []*ContextSource       `protobuf:"bytes,1,rep,name=items,proto3" json:"items,omitempty"`
+	Customized    bool                   `protobuf:"varint,2,opt,name=customized,proto3" json:"customized,omitempty"` // false 表示使用默认设置
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ContextLayout) Reset() {
+	*x = ContextLayout{}
+	mi := &file_agentflow_v1_catalog_proto_msgTypes[16]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ContextLayout) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ContextLayout) ProtoMessage() {}
+
+func (x *ContextLayout) ProtoReflect() protoreflect.Message {
+	mi := &file_agentflow_v1_catalog_proto_msgTypes[16]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ContextLayout.ProtoReflect.Descriptor instead.
+func (*ContextLayout) Descriptor() ([]byte, []int) {
+	return file_agentflow_v1_catalog_proto_rawDescGZIP(), []int{16}
+}
+
+func (x *ContextLayout) GetItems() []*ContextSource {
+	if x != nil {
+		return x.Items
+	}
+	return nil
+}
+
+func (x *ContextLayout) GetCustomized() bool {
+	if x != nil {
+		return x.Customized
+	}
+	return false
+}
+
+type GetContextLayoutRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	UserId        string                 `protobuf:"bytes,1,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
+	AgentId       string                 `protobuf:"bytes,2,opt,name=agent_id,json=agentId,proto3" json:"agent_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetContextLayoutRequest) Reset() {
+	*x = GetContextLayoutRequest{}
+	mi := &file_agentflow_v1_catalog_proto_msgTypes[17]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetContextLayoutRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetContextLayoutRequest) ProtoMessage() {}
+
+func (x *GetContextLayoutRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_agentflow_v1_catalog_proto_msgTypes[17]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetContextLayoutRequest.ProtoReflect.Descriptor instead.
+func (*GetContextLayoutRequest) Descriptor() ([]byte, []int) {
+	return file_agentflow_v1_catalog_proto_rawDescGZIP(), []int{17}
+}
+
+func (x *GetContextLayoutRequest) GetUserId() string {
+	if x != nil {
+		return x.UserId
+	}
+	return ""
+}
+
+func (x *GetContextLayoutRequest) GetAgentId() string {
+	if x != nil {
+		return x.AgentId
+	}
+	return ""
+}
+
+type GetContextLayoutResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Layout        *ContextLayout         `protobuf:"bytes,1,opt,name=layout,proto3" json:"layout,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetContextLayoutResponse) Reset() {
+	*x = GetContextLayoutResponse{}
+	mi := &file_agentflow_v1_catalog_proto_msgTypes[18]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetContextLayoutResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetContextLayoutResponse) ProtoMessage() {}
+
+func (x *GetContextLayoutResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_agentflow_v1_catalog_proto_msgTypes[18]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetContextLayoutResponse.ProtoReflect.Descriptor instead.
+func (*GetContextLayoutResponse) Descriptor() ([]byte, []int) {
+	return file_agentflow_v1_catalog_proto_rawDescGZIP(), []int{18}
+}
+
+func (x *GetContextLayoutResponse) GetLayout() *ContextLayout {
+	if x != nil {
+		return x.Layout
+	}
+	return nil
+}
+
+// 只使用 items 里的 provider_id 和 enabled。没有列出的来源按默认位置插入。
+type UpdateContextLayoutRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	UserId        string                 `protobuf:"bytes,1,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
+	AgentId       string                 `protobuf:"bytes,2,opt,name=agent_id,json=agentId,proto3" json:"agent_id,omitempty"`
+	Items         []*ContextSource       `protobuf:"bytes,3,rep,name=items,proto3" json:"items,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UpdateContextLayoutRequest) Reset() {
+	*x = UpdateContextLayoutRequest{}
+	mi := &file_agentflow_v1_catalog_proto_msgTypes[19]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpdateContextLayoutRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpdateContextLayoutRequest) ProtoMessage() {}
+
+func (x *UpdateContextLayoutRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_agentflow_v1_catalog_proto_msgTypes[19]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpdateContextLayoutRequest.ProtoReflect.Descriptor instead.
+func (*UpdateContextLayoutRequest) Descriptor() ([]byte, []int) {
+	return file_agentflow_v1_catalog_proto_rawDescGZIP(), []int{19}
+}
+
+func (x *UpdateContextLayoutRequest) GetUserId() string {
+	if x != nil {
+		return x.UserId
+	}
+	return ""
+}
+
+func (x *UpdateContextLayoutRequest) GetAgentId() string {
+	if x != nil {
+		return x.AgentId
+	}
+	return ""
+}
+
+func (x *UpdateContextLayoutRequest) GetItems() []*ContextSource {
+	if x != nil {
+		return x.Items
+	}
+	return nil
+}
+
+type UpdateContextLayoutResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Layout        *ContextLayout         `protobuf:"bytes,1,opt,name=layout,proto3" json:"layout,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UpdateContextLayoutResponse) Reset() {
+	*x = UpdateContextLayoutResponse{}
+	mi := &file_agentflow_v1_catalog_proto_msgTypes[20]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpdateContextLayoutResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpdateContextLayoutResponse) ProtoMessage() {}
+
+func (x *UpdateContextLayoutResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_agentflow_v1_catalog_proto_msgTypes[20]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpdateContextLayoutResponse.ProtoReflect.Descriptor instead.
+func (*UpdateContextLayoutResponse) Descriptor() ([]byte, []int) {
+	return file_agentflow_v1_catalog_proto_rawDescGZIP(), []int{20}
+}
+
+func (x *UpdateContextLayoutResponse) GetLayout() *ContextLayout {
+	if x != nil {
+		return x.Layout
+	}
+	return nil
+}
+
+type ResetContextLayoutRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	UserId        string                 `protobuf:"bytes,1,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
+	AgentId       string                 `protobuf:"bytes,2,opt,name=agent_id,json=agentId,proto3" json:"agent_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ResetContextLayoutRequest) Reset() {
+	*x = ResetContextLayoutRequest{}
+	mi := &file_agentflow_v1_catalog_proto_msgTypes[21]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ResetContextLayoutRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ResetContextLayoutRequest) ProtoMessage() {}
+
+func (x *ResetContextLayoutRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_agentflow_v1_catalog_proto_msgTypes[21]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ResetContextLayoutRequest.ProtoReflect.Descriptor instead.
+func (*ResetContextLayoutRequest) Descriptor() ([]byte, []int) {
+	return file_agentflow_v1_catalog_proto_rawDescGZIP(), []int{21}
+}
+
+func (x *ResetContextLayoutRequest) GetUserId() string {
+	if x != nil {
+		return x.UserId
+	}
+	return ""
+}
+
+func (x *ResetContextLayoutRequest) GetAgentId() string {
+	if x != nil {
+		return x.AgentId
+	}
+	return ""
+}
+
+type ResetContextLayoutResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Layout        *ContextLayout         `protobuf:"bytes,1,opt,name=layout,proto3" json:"layout,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ResetContextLayoutResponse) Reset() {
+	*x = ResetContextLayoutResponse{}
+	mi := &file_agentflow_v1_catalog_proto_msgTypes[22]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ResetContextLayoutResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ResetContextLayoutResponse) ProtoMessage() {}
+
+func (x *ResetContextLayoutResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_agentflow_v1_catalog_proto_msgTypes[22]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ResetContextLayoutResponse.ProtoReflect.Descriptor instead.
+func (*ResetContextLayoutResponse) Descriptor() ([]byte, []int) {
+	return file_agentflow_v1_catalog_proto_rawDescGZIP(), []int{22}
+}
+
+func (x *ResetContextLayoutResponse) GetLayout() *ContextLayout {
+	if x != nil {
+		return x.Layout
+	}
+	return nil
+}
+
 type ListToolsRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -901,7 +1320,7 @@ type ListToolsRequest struct {
 
 func (x *ListToolsRequest) Reset() {
 	*x = ListToolsRequest{}
-	mi := &file_agentflow_v1_catalog_proto_msgTypes[15]
+	mi := &file_agentflow_v1_catalog_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -913,7 +1332,7 @@ func (x *ListToolsRequest) String() string {
 func (*ListToolsRequest) ProtoMessage() {}
 
 func (x *ListToolsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_agentflow_v1_catalog_proto_msgTypes[15]
+	mi := &file_agentflow_v1_catalog_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -926,7 +1345,7 @@ func (x *ListToolsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListToolsRequest.ProtoReflect.Descriptor instead.
 func (*ListToolsRequest) Descriptor() ([]byte, []int) {
-	return file_agentflow_v1_catalog_proto_rawDescGZIP(), []int{15}
+	return file_agentflow_v1_catalog_proto_rawDescGZIP(), []int{23}
 }
 
 type ListToolsResponse struct {
@@ -938,7 +1357,7 @@ type ListToolsResponse struct {
 
 func (x *ListToolsResponse) Reset() {
 	*x = ListToolsResponse{}
-	mi := &file_agentflow_v1_catalog_proto_msgTypes[16]
+	mi := &file_agentflow_v1_catalog_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -950,7 +1369,7 @@ func (x *ListToolsResponse) String() string {
 func (*ListToolsResponse) ProtoMessage() {}
 
 func (x *ListToolsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_agentflow_v1_catalog_proto_msgTypes[16]
+	mi := &file_agentflow_v1_catalog_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -963,7 +1382,7 @@ func (x *ListToolsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListToolsResponse.ProtoReflect.Descriptor instead.
 func (*ListToolsResponse) Descriptor() ([]byte, []int) {
-	return file_agentflow_v1_catalog_proto_rawDescGZIP(), []int{16}
+	return file_agentflow_v1_catalog_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *ListToolsResponse) GetTools() []*Tool {
@@ -983,7 +1402,7 @@ type GetToolConfigRequest struct {
 
 func (x *GetToolConfigRequest) Reset() {
 	*x = GetToolConfigRequest{}
-	mi := &file_agentflow_v1_catalog_proto_msgTypes[17]
+	mi := &file_agentflow_v1_catalog_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -995,7 +1414,7 @@ func (x *GetToolConfigRequest) String() string {
 func (*GetToolConfigRequest) ProtoMessage() {}
 
 func (x *GetToolConfigRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_agentflow_v1_catalog_proto_msgTypes[17]
+	mi := &file_agentflow_v1_catalog_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1008,7 +1427,7 @@ func (x *GetToolConfigRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetToolConfigRequest.ProtoReflect.Descriptor instead.
 func (*GetToolConfigRequest) Descriptor() ([]byte, []int) {
-	return file_agentflow_v1_catalog_proto_rawDescGZIP(), []int{17}
+	return file_agentflow_v1_catalog_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *GetToolConfigRequest) GetUserId() string {
@@ -1034,7 +1453,7 @@ type GetToolConfigResponse struct {
 
 func (x *GetToolConfigResponse) Reset() {
 	*x = GetToolConfigResponse{}
-	mi := &file_agentflow_v1_catalog_proto_msgTypes[18]
+	mi := &file_agentflow_v1_catalog_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1046,7 +1465,7 @@ func (x *GetToolConfigResponse) String() string {
 func (*GetToolConfigResponse) ProtoMessage() {}
 
 func (x *GetToolConfigResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_agentflow_v1_catalog_proto_msgTypes[18]
+	mi := &file_agentflow_v1_catalog_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1059,7 +1478,7 @@ func (x *GetToolConfigResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetToolConfigResponse.ProtoReflect.Descriptor instead.
 func (*GetToolConfigResponse) Descriptor() ([]byte, []int) {
-	return file_agentflow_v1_catalog_proto_rawDescGZIP(), []int{18}
+	return file_agentflow_v1_catalog_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *GetToolConfigResponse) GetConfig() *structpb.Struct {
@@ -1080,7 +1499,7 @@ type UpdateToolConfigRequest struct {
 
 func (x *UpdateToolConfigRequest) Reset() {
 	*x = UpdateToolConfigRequest{}
-	mi := &file_agentflow_v1_catalog_proto_msgTypes[19]
+	mi := &file_agentflow_v1_catalog_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1092,7 +1511,7 @@ func (x *UpdateToolConfigRequest) String() string {
 func (*UpdateToolConfigRequest) ProtoMessage() {}
 
 func (x *UpdateToolConfigRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_agentflow_v1_catalog_proto_msgTypes[19]
+	mi := &file_agentflow_v1_catalog_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1105,7 +1524,7 @@ func (x *UpdateToolConfigRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateToolConfigRequest.ProtoReflect.Descriptor instead.
 func (*UpdateToolConfigRequest) Descriptor() ([]byte, []int) {
-	return file_agentflow_v1_catalog_proto_rawDescGZIP(), []int{19}
+	return file_agentflow_v1_catalog_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *UpdateToolConfigRequest) GetUserId() string {
@@ -1138,7 +1557,7 @@ type UpdateToolConfigResponse struct {
 
 func (x *UpdateToolConfigResponse) Reset() {
 	*x = UpdateToolConfigResponse{}
-	mi := &file_agentflow_v1_catalog_proto_msgTypes[20]
+	mi := &file_agentflow_v1_catalog_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1150,7 +1569,7 @@ func (x *UpdateToolConfigResponse) String() string {
 func (*UpdateToolConfigResponse) ProtoMessage() {}
 
 func (x *UpdateToolConfigResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_agentflow_v1_catalog_proto_msgTypes[20]
+	mi := &file_agentflow_v1_catalog_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1163,7 +1582,7 @@ func (x *UpdateToolConfigResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateToolConfigResponse.ProtoReflect.Descriptor instead.
 func (*UpdateToolConfigResponse) Descriptor() ([]byte, []int) {
-	return file_agentflow_v1_catalog_proto_rawDescGZIP(), []int{20}
+	return file_agentflow_v1_catalog_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *UpdateToolConfigResponse) GetConfig() *structpb.Struct {
@@ -1183,7 +1602,7 @@ type BuilderMessage struct {
 
 func (x *BuilderMessage) Reset() {
 	*x = BuilderMessage{}
-	mi := &file_agentflow_v1_catalog_proto_msgTypes[21]
+	mi := &file_agentflow_v1_catalog_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1195,7 +1614,7 @@ func (x *BuilderMessage) String() string {
 func (*BuilderMessage) ProtoMessage() {}
 
 func (x *BuilderMessage) ProtoReflect() protoreflect.Message {
-	mi := &file_agentflow_v1_catalog_proto_msgTypes[21]
+	mi := &file_agentflow_v1_catalog_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1208,7 +1627,7 @@ func (x *BuilderMessage) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BuilderMessage.ProtoReflect.Descriptor instead.
 func (*BuilderMessage) Descriptor() ([]byte, []int) {
-	return file_agentflow_v1_catalog_proto_rawDescGZIP(), []int{21}
+	return file_agentflow_v1_catalog_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *BuilderMessage) GetRole() string {
@@ -1235,7 +1654,7 @@ type BuildAgentRequest struct {
 
 func (x *BuildAgentRequest) Reset() {
 	*x = BuildAgentRequest{}
-	mi := &file_agentflow_v1_catalog_proto_msgTypes[22]
+	mi := &file_agentflow_v1_catalog_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1247,7 +1666,7 @@ func (x *BuildAgentRequest) String() string {
 func (*BuildAgentRequest) ProtoMessage() {}
 
 func (x *BuildAgentRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_agentflow_v1_catalog_proto_msgTypes[22]
+	mi := &file_agentflow_v1_catalog_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1260,7 +1679,7 @@ func (x *BuildAgentRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BuildAgentRequest.ProtoReflect.Descriptor instead.
 func (*BuildAgentRequest) Descriptor() ([]byte, []int) {
-	return file_agentflow_v1_catalog_proto_rawDescGZIP(), []int{22}
+	return file_agentflow_v1_catalog_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *BuildAgentRequest) GetMessages() []*BuilderMessage {
@@ -1288,7 +1707,7 @@ type BuildAgentResponse struct {
 
 func (x *BuildAgentResponse) Reset() {
 	*x = BuildAgentResponse{}
-	mi := &file_agentflow_v1_catalog_proto_msgTypes[23]
+	mi := &file_agentflow_v1_catalog_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1300,7 +1719,7 @@ func (x *BuildAgentResponse) String() string {
 func (*BuildAgentResponse) ProtoMessage() {}
 
 func (x *BuildAgentResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_agentflow_v1_catalog_proto_msgTypes[23]
+	mi := &file_agentflow_v1_catalog_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1313,7 +1732,7 @@ func (x *BuildAgentResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BuildAgentResponse.ProtoReflect.Descriptor instead.
 func (*BuildAgentResponse) Descriptor() ([]byte, []int) {
-	return file_agentflow_v1_catalog_proto_rawDescGZIP(), []int{23}
+	return file_agentflow_v1_catalog_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *BuildAgentResponse) GetReply() string {
@@ -1410,7 +1829,34 @@ const file_agentflow_v1_catalog_proto_rawDesc = "" +
 	"\x13ListContextsRequest\x12\x17\n" +
 	"\auser_id\x18\x01 \x01(\tR\x06userId\"E\n" +
 	"\x14ListContextsResponse\x12-\n" +
-	"\x05items\x18\x01 \x03(\v2\x17.google.protobuf.StructR\x05items\"\x12\n" +
+	"\x05items\x18\x01 \x03(\v2\x17.google.protobuf.StructR\x05items\"~\n" +
+	"\rContextSource\x12\x1f\n" +
+	"\vprovider_id\x18\x01 \x01(\tR\n" +
+	"providerId\x12\x18\n" +
+	"\aenabled\x18\x02 \x01(\bR\aenabled\x12\x1a\n" +
+	"\brequired\x18\x03 \x01(\bR\brequired\x12\x16\n" +
+	"\x06stable\x18\x04 \x01(\bR\x06stable\"b\n" +
+	"\rContextLayout\x121\n" +
+	"\x05items\x18\x01 \x03(\v2\x1b.agentflow.v1.ContextSourceR\x05items\x12\x1e\n" +
+	"\n" +
+	"customized\x18\x02 \x01(\bR\n" +
+	"customized\"M\n" +
+	"\x17GetContextLayoutRequest\x12\x17\n" +
+	"\auser_id\x18\x01 \x01(\tR\x06userId\x12\x19\n" +
+	"\bagent_id\x18\x02 \x01(\tR\aagentId\"O\n" +
+	"\x18GetContextLayoutResponse\x123\n" +
+	"\x06layout\x18\x01 \x01(\v2\x1b.agentflow.v1.ContextLayoutR\x06layout\"\x83\x01\n" +
+	"\x1aUpdateContextLayoutRequest\x12\x17\n" +
+	"\auser_id\x18\x01 \x01(\tR\x06userId\x12\x19\n" +
+	"\bagent_id\x18\x02 \x01(\tR\aagentId\x121\n" +
+	"\x05items\x18\x03 \x03(\v2\x1b.agentflow.v1.ContextSourceR\x05items\"R\n" +
+	"\x1bUpdateContextLayoutResponse\x123\n" +
+	"\x06layout\x18\x01 \x01(\v2\x1b.agentflow.v1.ContextLayoutR\x06layout\"O\n" +
+	"\x19ResetContextLayoutRequest\x12\x17\n" +
+	"\auser_id\x18\x01 \x01(\tR\x06userId\x12\x19\n" +
+	"\bagent_id\x18\x02 \x01(\tR\aagentId\"Q\n" +
+	"\x1aResetContextLayoutResponse\x123\n" +
+	"\x06layout\x18\x01 \x01(\v2\x1b.agentflow.v1.ContextLayoutR\x06layout\"\x12\n" +
 	"\x10ListToolsRequest\"=\n" +
 	"\x11ListToolsResponse\x12(\n" +
 	"\x05tools\x18\x01 \x03(\v2\x12.agentflow.v1.ToolR\x05tools\"J\n" +
@@ -1434,7 +1880,7 @@ const file_agentflow_v1_catalog_proto_rawDesc = "" +
 	"\x12BuildAgentResponse\x12\x14\n" +
 	"\x05reply\x18\x01 \x01(\tR\x05reply\x12-\n" +
 	"\x05draft\x18\x02 \x01(\v2\x17.google.protobuf.StructR\x05draft\x12\x14\n" +
-	"\x05ready\x18\x03 \x01(\bR\x05ready2\xdb\x06\n" +
+	"\x05ready\x18\x03 \x01(\bR\x05ready2\x93\t\n" +
 	"\x0eCatalogService\x12O\n" +
 	"\n" +
 	"ListAgents\x12\x1f.agentflow.v1.ListAgentsRequest\x1a .agentflow.v1.ListAgentsResponse\x12I\n" +
@@ -1442,7 +1888,10 @@ const file_agentflow_v1_catalog_proto_rawDesc = "" +
 	"\vCreateAgent\x12 .agentflow.v1.CreateAgentRequest\x1a!.agentflow.v1.CreateAgentResponse\x12R\n" +
 	"\vUpdateAgent\x12 .agentflow.v1.UpdateAgentRequest\x1a!.agentflow.v1.UpdateAgentResponse\x12R\n" +
 	"\vDeleteAgent\x12 .agentflow.v1.DeleteAgentRequest\x1a!.agentflow.v1.DeleteAgentResponse\x12U\n" +
-	"\fListContexts\x12!.agentflow.v1.ListContextsRequest\x1a\".agentflow.v1.ListContextsResponse\x12L\n" +
+	"\fListContexts\x12!.agentflow.v1.ListContextsRequest\x1a\".agentflow.v1.ListContextsResponse\x12a\n" +
+	"\x10GetContextLayout\x12%.agentflow.v1.GetContextLayoutRequest\x1a&.agentflow.v1.GetContextLayoutResponse\x12j\n" +
+	"\x13UpdateContextLayout\x12(.agentflow.v1.UpdateContextLayoutRequest\x1a).agentflow.v1.UpdateContextLayoutResponse\x12g\n" +
+	"\x12ResetContextLayout\x12'.agentflow.v1.ResetContextLayoutRequest\x1a(.agentflow.v1.ResetContextLayoutResponse\x12L\n" +
 	"\tListTools\x12\x1e.agentflow.v1.ListToolsRequest\x1a\x1f.agentflow.v1.ListToolsResponse\x12X\n" +
 	"\rGetToolConfig\x12\".agentflow.v1.GetToolConfigRequest\x1a#.agentflow.v1.GetToolConfigResponse\x12a\n" +
 	"\x10UpdateToolConfig\x12%.agentflow.v1.UpdateToolConfigRequest\x1a&.agentflow.v1.UpdateToolConfigResponse\x12O\n" +
@@ -1461,81 +1910,100 @@ func file_agentflow_v1_catalog_proto_rawDescGZIP() []byte {
 	return file_agentflow_v1_catalog_proto_rawDescData
 }
 
-var file_agentflow_v1_catalog_proto_msgTypes = make([]protoimpl.MessageInfo, 24)
+var file_agentflow_v1_catalog_proto_msgTypes = make([]protoimpl.MessageInfo, 32)
 var file_agentflow_v1_catalog_proto_goTypes = []any{
-	(*Agent)(nil),                    // 0: agentflow.v1.Agent
-	(*ToolSelection)(nil),            // 1: agentflow.v1.ToolSelection
-	(*Tool)(nil),                     // 2: agentflow.v1.Tool
-	(*ListAgentsRequest)(nil),        // 3: agentflow.v1.ListAgentsRequest
-	(*ListAgentsResponse)(nil),       // 4: agentflow.v1.ListAgentsResponse
-	(*GetAgentRequest)(nil),          // 5: agentflow.v1.GetAgentRequest
-	(*GetAgentResponse)(nil),         // 6: agentflow.v1.GetAgentResponse
-	(*CreateAgentRequest)(nil),       // 7: agentflow.v1.CreateAgentRequest
-	(*CreateAgentResponse)(nil),      // 8: agentflow.v1.CreateAgentResponse
-	(*UpdateAgentRequest)(nil),       // 9: agentflow.v1.UpdateAgentRequest
-	(*UpdateAgentResponse)(nil),      // 10: agentflow.v1.UpdateAgentResponse
-	(*DeleteAgentRequest)(nil),       // 11: agentflow.v1.DeleteAgentRequest
-	(*DeleteAgentResponse)(nil),      // 12: agentflow.v1.DeleteAgentResponse
-	(*ListContextsRequest)(nil),      // 13: agentflow.v1.ListContextsRequest
-	(*ListContextsResponse)(nil),     // 14: agentflow.v1.ListContextsResponse
-	(*ListToolsRequest)(nil),         // 15: agentflow.v1.ListToolsRequest
-	(*ListToolsResponse)(nil),        // 16: agentflow.v1.ListToolsResponse
-	(*GetToolConfigRequest)(nil),     // 17: agentflow.v1.GetToolConfigRequest
-	(*GetToolConfigResponse)(nil),    // 18: agentflow.v1.GetToolConfigResponse
-	(*UpdateToolConfigRequest)(nil),  // 19: agentflow.v1.UpdateToolConfigRequest
-	(*UpdateToolConfigResponse)(nil), // 20: agentflow.v1.UpdateToolConfigResponse
-	(*BuilderMessage)(nil),           // 21: agentflow.v1.BuilderMessage
-	(*BuildAgentRequest)(nil),        // 22: agentflow.v1.BuildAgentRequest
-	(*BuildAgentResponse)(nil),       // 23: agentflow.v1.BuildAgentResponse
-	(*structpb.Struct)(nil),          // 24: google.protobuf.Struct
-	(*timestamppb.Timestamp)(nil),    // 25: google.protobuf.Timestamp
+	(*Agent)(nil),                       // 0: agentflow.v1.Agent
+	(*ToolSelection)(nil),               // 1: agentflow.v1.ToolSelection
+	(*Tool)(nil),                        // 2: agentflow.v1.Tool
+	(*ListAgentsRequest)(nil),           // 3: agentflow.v1.ListAgentsRequest
+	(*ListAgentsResponse)(nil),          // 4: agentflow.v1.ListAgentsResponse
+	(*GetAgentRequest)(nil),             // 5: agentflow.v1.GetAgentRequest
+	(*GetAgentResponse)(nil),            // 6: agentflow.v1.GetAgentResponse
+	(*CreateAgentRequest)(nil),          // 7: agentflow.v1.CreateAgentRequest
+	(*CreateAgentResponse)(nil),         // 8: agentflow.v1.CreateAgentResponse
+	(*UpdateAgentRequest)(nil),          // 9: agentflow.v1.UpdateAgentRequest
+	(*UpdateAgentResponse)(nil),         // 10: agentflow.v1.UpdateAgentResponse
+	(*DeleteAgentRequest)(nil),          // 11: agentflow.v1.DeleteAgentRequest
+	(*DeleteAgentResponse)(nil),         // 12: agentflow.v1.DeleteAgentResponse
+	(*ListContextsRequest)(nil),         // 13: agentflow.v1.ListContextsRequest
+	(*ListContextsResponse)(nil),        // 14: agentflow.v1.ListContextsResponse
+	(*ContextSource)(nil),               // 15: agentflow.v1.ContextSource
+	(*ContextLayout)(nil),               // 16: agentflow.v1.ContextLayout
+	(*GetContextLayoutRequest)(nil),     // 17: agentflow.v1.GetContextLayoutRequest
+	(*GetContextLayoutResponse)(nil),    // 18: agentflow.v1.GetContextLayoutResponse
+	(*UpdateContextLayoutRequest)(nil),  // 19: agentflow.v1.UpdateContextLayoutRequest
+	(*UpdateContextLayoutResponse)(nil), // 20: agentflow.v1.UpdateContextLayoutResponse
+	(*ResetContextLayoutRequest)(nil),   // 21: agentflow.v1.ResetContextLayoutRequest
+	(*ResetContextLayoutResponse)(nil),  // 22: agentflow.v1.ResetContextLayoutResponse
+	(*ListToolsRequest)(nil),            // 23: agentflow.v1.ListToolsRequest
+	(*ListToolsResponse)(nil),           // 24: agentflow.v1.ListToolsResponse
+	(*GetToolConfigRequest)(nil),        // 25: agentflow.v1.GetToolConfigRequest
+	(*GetToolConfigResponse)(nil),       // 26: agentflow.v1.GetToolConfigResponse
+	(*UpdateToolConfigRequest)(nil),     // 27: agentflow.v1.UpdateToolConfigRequest
+	(*UpdateToolConfigResponse)(nil),    // 28: agentflow.v1.UpdateToolConfigResponse
+	(*BuilderMessage)(nil),              // 29: agentflow.v1.BuilderMessage
+	(*BuildAgentRequest)(nil),           // 30: agentflow.v1.BuildAgentRequest
+	(*BuildAgentResponse)(nil),          // 31: agentflow.v1.BuildAgentResponse
+	(*structpb.Struct)(nil),             // 32: google.protobuf.Struct
+	(*timestamppb.Timestamp)(nil),       // 33: google.protobuf.Timestamp
 }
 var file_agentflow_v1_catalog_proto_depIdxs = []int32{
-	24, // 0: agentflow.v1.Agent.metadata:type_name -> google.protobuf.Struct
-	25, // 1: agentflow.v1.Agent.created_at:type_name -> google.protobuf.Timestamp
-	25, // 2: agentflow.v1.Agent.updated_at:type_name -> google.protobuf.Timestamp
-	24, // 3: agentflow.v1.Tool.input_schema:type_name -> google.protobuf.Struct
+	32, // 0: agentflow.v1.Agent.metadata:type_name -> google.protobuf.Struct
+	33, // 1: agentflow.v1.Agent.created_at:type_name -> google.protobuf.Timestamp
+	33, // 2: agentflow.v1.Agent.updated_at:type_name -> google.protobuf.Timestamp
+	32, // 3: agentflow.v1.Tool.input_schema:type_name -> google.protobuf.Struct
 	0,  // 4: agentflow.v1.ListAgentsResponse.agents:type_name -> agentflow.v1.Agent
 	0,  // 5: agentflow.v1.GetAgentResponse.agent:type_name -> agentflow.v1.Agent
-	24, // 6: agentflow.v1.CreateAgentRequest.metadata:type_name -> google.protobuf.Struct
+	32, // 6: agentflow.v1.CreateAgentRequest.metadata:type_name -> google.protobuf.Struct
 	1,  // 7: agentflow.v1.CreateAgentRequest.tools:type_name -> agentflow.v1.ToolSelection
 	0,  // 8: agentflow.v1.CreateAgentResponse.agent:type_name -> agentflow.v1.Agent
-	24, // 9: agentflow.v1.UpdateAgentRequest.metadata:type_name -> google.protobuf.Struct
+	32, // 9: agentflow.v1.UpdateAgentRequest.metadata:type_name -> google.protobuf.Struct
 	1,  // 10: agentflow.v1.UpdateAgentRequest.tools:type_name -> agentflow.v1.ToolSelection
 	0,  // 11: agentflow.v1.UpdateAgentResponse.agent:type_name -> agentflow.v1.Agent
-	24, // 12: agentflow.v1.ListContextsResponse.items:type_name -> google.protobuf.Struct
-	2,  // 13: agentflow.v1.ListToolsResponse.tools:type_name -> agentflow.v1.Tool
-	24, // 14: agentflow.v1.GetToolConfigResponse.config:type_name -> google.protobuf.Struct
-	24, // 15: agentflow.v1.UpdateToolConfigRequest.config:type_name -> google.protobuf.Struct
-	24, // 16: agentflow.v1.UpdateToolConfigResponse.config:type_name -> google.protobuf.Struct
-	21, // 17: agentflow.v1.BuildAgentRequest.messages:type_name -> agentflow.v1.BuilderMessage
-	24, // 18: agentflow.v1.BuildAgentRequest.draft:type_name -> google.protobuf.Struct
-	24, // 19: agentflow.v1.BuildAgentResponse.draft:type_name -> google.protobuf.Struct
-	3,  // 20: agentflow.v1.CatalogService.ListAgents:input_type -> agentflow.v1.ListAgentsRequest
-	5,  // 21: agentflow.v1.CatalogService.GetAgent:input_type -> agentflow.v1.GetAgentRequest
-	7,  // 22: agentflow.v1.CatalogService.CreateAgent:input_type -> agentflow.v1.CreateAgentRequest
-	9,  // 23: agentflow.v1.CatalogService.UpdateAgent:input_type -> agentflow.v1.UpdateAgentRequest
-	11, // 24: agentflow.v1.CatalogService.DeleteAgent:input_type -> agentflow.v1.DeleteAgentRequest
-	13, // 25: agentflow.v1.CatalogService.ListContexts:input_type -> agentflow.v1.ListContextsRequest
-	15, // 26: agentflow.v1.CatalogService.ListTools:input_type -> agentflow.v1.ListToolsRequest
-	17, // 27: agentflow.v1.CatalogService.GetToolConfig:input_type -> agentflow.v1.GetToolConfigRequest
-	19, // 28: agentflow.v1.CatalogService.UpdateToolConfig:input_type -> agentflow.v1.UpdateToolConfigRequest
-	22, // 29: agentflow.v1.CatalogService.BuildAgent:input_type -> agentflow.v1.BuildAgentRequest
-	4,  // 30: agentflow.v1.CatalogService.ListAgents:output_type -> agentflow.v1.ListAgentsResponse
-	6,  // 31: agentflow.v1.CatalogService.GetAgent:output_type -> agentflow.v1.GetAgentResponse
-	8,  // 32: agentflow.v1.CatalogService.CreateAgent:output_type -> agentflow.v1.CreateAgentResponse
-	10, // 33: agentflow.v1.CatalogService.UpdateAgent:output_type -> agentflow.v1.UpdateAgentResponse
-	12, // 34: agentflow.v1.CatalogService.DeleteAgent:output_type -> agentflow.v1.DeleteAgentResponse
-	14, // 35: agentflow.v1.CatalogService.ListContexts:output_type -> agentflow.v1.ListContextsResponse
-	16, // 36: agentflow.v1.CatalogService.ListTools:output_type -> agentflow.v1.ListToolsResponse
-	18, // 37: agentflow.v1.CatalogService.GetToolConfig:output_type -> agentflow.v1.GetToolConfigResponse
-	20, // 38: agentflow.v1.CatalogService.UpdateToolConfig:output_type -> agentflow.v1.UpdateToolConfigResponse
-	23, // 39: agentflow.v1.CatalogService.BuildAgent:output_type -> agentflow.v1.BuildAgentResponse
-	30, // [30:40] is the sub-list for method output_type
-	20, // [20:30] is the sub-list for method input_type
-	20, // [20:20] is the sub-list for extension type_name
-	20, // [20:20] is the sub-list for extension extendee
-	0,  // [0:20] is the sub-list for field type_name
+	32, // 12: agentflow.v1.ListContextsResponse.items:type_name -> google.protobuf.Struct
+	15, // 13: agentflow.v1.ContextLayout.items:type_name -> agentflow.v1.ContextSource
+	16, // 14: agentflow.v1.GetContextLayoutResponse.layout:type_name -> agentflow.v1.ContextLayout
+	15, // 15: agentflow.v1.UpdateContextLayoutRequest.items:type_name -> agentflow.v1.ContextSource
+	16, // 16: agentflow.v1.UpdateContextLayoutResponse.layout:type_name -> agentflow.v1.ContextLayout
+	16, // 17: agentflow.v1.ResetContextLayoutResponse.layout:type_name -> agentflow.v1.ContextLayout
+	2,  // 18: agentflow.v1.ListToolsResponse.tools:type_name -> agentflow.v1.Tool
+	32, // 19: agentflow.v1.GetToolConfigResponse.config:type_name -> google.protobuf.Struct
+	32, // 20: agentflow.v1.UpdateToolConfigRequest.config:type_name -> google.protobuf.Struct
+	32, // 21: agentflow.v1.UpdateToolConfigResponse.config:type_name -> google.protobuf.Struct
+	29, // 22: agentflow.v1.BuildAgentRequest.messages:type_name -> agentflow.v1.BuilderMessage
+	32, // 23: agentflow.v1.BuildAgentRequest.draft:type_name -> google.protobuf.Struct
+	32, // 24: agentflow.v1.BuildAgentResponse.draft:type_name -> google.protobuf.Struct
+	3,  // 25: agentflow.v1.CatalogService.ListAgents:input_type -> agentflow.v1.ListAgentsRequest
+	5,  // 26: agentflow.v1.CatalogService.GetAgent:input_type -> agentflow.v1.GetAgentRequest
+	7,  // 27: agentflow.v1.CatalogService.CreateAgent:input_type -> agentflow.v1.CreateAgentRequest
+	9,  // 28: agentflow.v1.CatalogService.UpdateAgent:input_type -> agentflow.v1.UpdateAgentRequest
+	11, // 29: agentflow.v1.CatalogService.DeleteAgent:input_type -> agentflow.v1.DeleteAgentRequest
+	13, // 30: agentflow.v1.CatalogService.ListContexts:input_type -> agentflow.v1.ListContextsRequest
+	17, // 31: agentflow.v1.CatalogService.GetContextLayout:input_type -> agentflow.v1.GetContextLayoutRequest
+	19, // 32: agentflow.v1.CatalogService.UpdateContextLayout:input_type -> agentflow.v1.UpdateContextLayoutRequest
+	21, // 33: agentflow.v1.CatalogService.ResetContextLayout:input_type -> agentflow.v1.ResetContextLayoutRequest
+	23, // 34: agentflow.v1.CatalogService.ListTools:input_type -> agentflow.v1.ListToolsRequest
+	25, // 35: agentflow.v1.CatalogService.GetToolConfig:input_type -> agentflow.v1.GetToolConfigRequest
+	27, // 36: agentflow.v1.CatalogService.UpdateToolConfig:input_type -> agentflow.v1.UpdateToolConfigRequest
+	30, // 37: agentflow.v1.CatalogService.BuildAgent:input_type -> agentflow.v1.BuildAgentRequest
+	4,  // 38: agentflow.v1.CatalogService.ListAgents:output_type -> agentflow.v1.ListAgentsResponse
+	6,  // 39: agentflow.v1.CatalogService.GetAgent:output_type -> agentflow.v1.GetAgentResponse
+	8,  // 40: agentflow.v1.CatalogService.CreateAgent:output_type -> agentflow.v1.CreateAgentResponse
+	10, // 41: agentflow.v1.CatalogService.UpdateAgent:output_type -> agentflow.v1.UpdateAgentResponse
+	12, // 42: agentflow.v1.CatalogService.DeleteAgent:output_type -> agentflow.v1.DeleteAgentResponse
+	14, // 43: agentflow.v1.CatalogService.ListContexts:output_type -> agentflow.v1.ListContextsResponse
+	18, // 44: agentflow.v1.CatalogService.GetContextLayout:output_type -> agentflow.v1.GetContextLayoutResponse
+	20, // 45: agentflow.v1.CatalogService.UpdateContextLayout:output_type -> agentflow.v1.UpdateContextLayoutResponse
+	22, // 46: agentflow.v1.CatalogService.ResetContextLayout:output_type -> agentflow.v1.ResetContextLayoutResponse
+	24, // 47: agentflow.v1.CatalogService.ListTools:output_type -> agentflow.v1.ListToolsResponse
+	26, // 48: agentflow.v1.CatalogService.GetToolConfig:output_type -> agentflow.v1.GetToolConfigResponse
+	28, // 49: agentflow.v1.CatalogService.UpdateToolConfig:output_type -> agentflow.v1.UpdateToolConfigResponse
+	31, // 50: agentflow.v1.CatalogService.BuildAgent:output_type -> agentflow.v1.BuildAgentResponse
+	38, // [38:51] is the sub-list for method output_type
+	25, // [25:38] is the sub-list for method input_type
+	25, // [25:25] is the sub-list for extension type_name
+	25, // [25:25] is the sub-list for extension extendee
+	0,  // [0:25] is the sub-list for field type_name
 }
 
 func init() { file_agentflow_v1_catalog_proto_init() }
@@ -1550,7 +2018,7 @@ func file_agentflow_v1_catalog_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_agentflow_v1_catalog_proto_rawDesc), len(file_agentflow_v1_catalog_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   24,
+			NumMessages:   32,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

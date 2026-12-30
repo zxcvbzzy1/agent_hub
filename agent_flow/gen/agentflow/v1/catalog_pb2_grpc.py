@@ -65,6 +65,21 @@ class CatalogServiceStub:
                 request_serializer=gen_dot_agentflow_dot_v1_dot_catalog__pb2.ListContextsRequest.SerializeToString,
                 response_deserializer=gen_dot_agentflow_dot_v1_dot_catalog__pb2.ListContextsResponse.FromString,
                 _registered_method=True)
+        self.GetContextLayout = channel.unary_unary(
+                '/agentflow.v1.CatalogService/GetContextLayout',
+                request_serializer=gen_dot_agentflow_dot_v1_dot_catalog__pb2.GetContextLayoutRequest.SerializeToString,
+                response_deserializer=gen_dot_agentflow_dot_v1_dot_catalog__pb2.GetContextLayoutResponse.FromString,
+                _registered_method=True)
+        self.UpdateContextLayout = channel.unary_unary(
+                '/agentflow.v1.CatalogService/UpdateContextLayout',
+                request_serializer=gen_dot_agentflow_dot_v1_dot_catalog__pb2.UpdateContextLayoutRequest.SerializeToString,
+                response_deserializer=gen_dot_agentflow_dot_v1_dot_catalog__pb2.UpdateContextLayoutResponse.FromString,
+                _registered_method=True)
+        self.ResetContextLayout = channel.unary_unary(
+                '/agentflow.v1.CatalogService/ResetContextLayout',
+                request_serializer=gen_dot_agentflow_dot_v1_dot_catalog__pb2.ResetContextLayoutRequest.SerializeToString,
+                response_deserializer=gen_dot_agentflow_dot_v1_dot_catalog__pb2.ResetContextLayoutResponse.FromString,
+                _registered_method=True)
         self.ListTools = channel.unary_unary(
                 '/agentflow.v1.CatalogService/ListTools',
                 request_serializer=gen_dot_agentflow_dot_v1_dot_catalog__pb2.ListToolsRequest.SerializeToString,
@@ -127,6 +142,24 @@ class CatalogServiceServicer:
         context.set_details('Method not implemented!')
         raise NotImplementedError('Method not implemented!')
 
+    def GetContextLayout(self, request, context):
+        """Missing associated documentation comment in .proto file."""
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
+    def UpdateContextLayout(self, request, context):
+        """Missing associated documentation comment in .proto file."""
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
+    def ResetContextLayout(self, request, context):
+        """Missing associated documentation comment in .proto file."""
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
     def ListTools(self, request, context):
         """Missing associated documentation comment in .proto file."""
         context.set_code(grpc.StatusCode.UNIMPLEMENTED)
@@ -183,6 +216,21 @@ def add_CatalogServiceServicer_to_server(servicer, server):
                     servicer.ListContexts,
                     request_deserializer=gen_dot_agentflow_dot_v1_dot_catalog__pb2.ListContextsRequest.FromString,
                     response_serializer=gen_dot_agentflow_dot_v1_dot_catalog__pb2.ListContextsResponse.SerializeToString,
+            ),
+            'GetContextLayout': grpc.unary_unary_rpc_method_handler(
+                    servicer.GetContextLayout,
+                    request_deserializer=gen_dot_agentflow_dot_v1_dot_catalog__pb2.GetContextLayoutRequest.FromString,
+                    response_serializer=gen_dot_agentflow_dot_v1_dot_catalog__pb2.GetContextLayoutResponse.SerializeToString,
+            ),
+            'UpdateContextLayout': grpc.unary_unary_rpc_method_handler(
+                    servicer.UpdateContextLayout,
+                    request_deserializer=gen_dot_agentflow_dot_v1_dot_catalog__pb2.UpdateContextLayoutRequest.FromString,
+                    response_serializer=gen_dot_agentflow_dot_v1_dot_catalog__pb2.UpdateContextLayoutResponse.SerializeToString,
+            ),
+            'ResetContextLayout': grpc.unary_unary_rpc_method_handler(
+                    servicer.ResetContextLayout,
+                    request_deserializer=gen_dot_agentflow_dot_v1_dot_catalog__pb2.ResetContextLayoutRequest.FromString,
+                    response_serializer=gen_dot_agentflow_dot_v1_dot_catalog__pb2.ResetContextLayoutResponse.SerializeToString,
             ),
             'ListTools': grpc.unary_unary_rpc_method_handler(
                     servicer.ListTools,
@@ -368,6 +416,87 @@ class CatalogService:
             '/agentflow.v1.CatalogService/ListContexts',
             gen_dot_agentflow_dot_v1_dot_catalog__pb2.ListContextsRequest.SerializeToString,
             gen_dot_agentflow_dot_v1_dot_catalog__pb2.ListContextsResponse.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+    @staticmethod
+    def GetContextLayout(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/agentflow.v1.CatalogService/GetContextLayout',
+            gen_dot_agentflow_dot_v1_dot_catalog__pb2.GetContextLayoutRequest.SerializeToString,
+            gen_dot_agentflow_dot_v1_dot_catalog__pb2.GetContextLayoutResponse.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+    @staticmethod
+    def UpdateContextLayout(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/agentflow.v1.CatalogService/UpdateContextLayout',
+            gen_dot_agentflow_dot_v1_dot_catalog__pb2.UpdateContextLayoutRequest.SerializeToString,
+            gen_dot_agentflow_dot_v1_dot_catalog__pb2.UpdateContextLayoutResponse.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+    @staticmethod
+    def ResetContextLayout(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/agentflow.v1.CatalogService/ResetContextLayout',
+            gen_dot_agentflow_dot_v1_dot_catalog__pb2.ResetContextLayoutRequest.SerializeToString,
+            gen_dot_agentflow_dot_v1_dot_catalog__pb2.ResetContextLayoutResponse.FromString,
             options,
             channel_credentials,
             insecure,

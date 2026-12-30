@@ -6,13 +6,12 @@ from typing import Any
 from agents.items import TResponseInputItem
 from agents.run import CallModelData, ModelInputData
 
-from application.ports.agents import ModelCalls, ModelLimits
+from application.ports.agents import TOOL_SUMMARY_TITLE, ModelCalls, ModelLimits
 from domain.context.strategy import CompactHistoryStrategy, summarize_history
 from infra.agents_sdk.model import chat_messages
 from infra.agents_sdk.session import TurnSession
 
 OUTPUT = "function_call_output"
-SUMMARY_TITLE = "## 先前工具反馈：重要事实、已有决策与未完成事项（矛盾时以后面的反馈为准）\n"
 
 
 class ConversationWindow:
@@ -37,7 +36,7 @@ class ConversationWindow:
     def _prepare(self, items: list[TResponseInputItem]) -> list[TResponseInputItem]:
         head = [{"role": "user", "content": self._user_content(items[0])}]
         if self._summary:
-            head.append({"role": "user", "content": SUMMARY_TITLE + self._summary})
+            head.append({"role": "user", "content": TOOL_SUMMARY_TITLE + self._summary})
         return [*head, *items[self._start:]]
 
     def _user_content(self, first: Any) -> Any:

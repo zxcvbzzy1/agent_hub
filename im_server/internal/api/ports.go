@@ -102,6 +102,7 @@ type TaskService interface {
 	Events(ctx context.Context, userID, id, agentID string) ([]domain.RunEvent, error)
 	Watch(ctx context.Context, userID, id, agentID, cursor string) (iter.Seq2[task.StreamItem, error], error)
 	ContextUsage(ctx context.Context, userID, id string) ([]map[string]any, error)
+	ContextSnapshot(ctx context.Context, userID, id, agentID string) (map[string]any, error)
 	Confirmations(ctx context.Context, userID, id string) ([]map[string]any, error)
 	Resolve(ctx context.Context, userID, id, confirmationID string, approved bool, reason string) (map[string]any, error)
 }
@@ -137,6 +138,13 @@ type AgentService interface {
 	ListTools(ctx context.Context) ([]agent.Tool, error)
 	ToolConfig(ctx context.Context, userID, agentID string) (map[string]any, error)
 	UpdateToolConfig(ctx context.Context, userID, agentID string, config map[string]any) (map[string]any, error)
+}
+
+// ContextService 管理上下文来源的顺序和开关。
+type ContextService interface {
+	Layout(ctx context.Context, userID, agentID string) (agent.ContextLayout, error)
+	SaveLayout(ctx context.Context, userID, agentID string, choices []agent.ContextChoice) (agent.ContextLayout, error)
+	ResetLayout(ctx context.Context, userID, agentID string) (agent.ContextLayout, error)
 }
 
 // SkillService 管理技能。

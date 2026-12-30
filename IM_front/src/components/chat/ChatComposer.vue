@@ -14,7 +14,7 @@ const props = defineProps({
   composer: { type: Object, required: true }, files: { type: Object, required: true },
   settings: { type: Object, required: true }, usage: { type: Object, required: true },
 })
-const emit = defineEmits(['select-agent', 'sent'])
+const emit = defineEmits(['select-agent', 'sent', 'inspect-context'])
 const agents = useAgentStore()
 const chat = useChatStore()
 const input = ref(null)
@@ -35,6 +35,7 @@ async function send() {
   expanded.value = false
   emit('sent')
 }
+function inspectContext(agentId) { expanded.value = false; emit('inspect-context', agentId) }
 function keydown(event) {
   if (event.key !== 'Enter' || !(event.ctrlKey || event.metaKey)) return
   event.preventDefault()
@@ -61,7 +62,7 @@ defineExpose({ focus })
         <a-button class="composer-expand-btn" type="text" size="small" title="展开输入" aria-label="展开输入" @click="expanded = true"><template #icon><ExpandAltOutlined /></template></a-button>
       </div>
       <div class="composer-actions">
-        <div class="composer-tools"><ComposerTools :composer="composer" :files="files" :settings="settings" :usage="usage" :active="!expanded" /></div>
+        <div class="composer-tools"><ComposerTools :composer="composer" :files="files" :settings="settings" :usage="usage" :active="!expanded" @inspect-context="inspectContext" /></div>
         <a-button type="primary" :loading="sending" :disabled="blocked" @click="send"><template #icon><SendOutlined /></template>发送</a-button>
       </div>
     </footer>
@@ -72,7 +73,7 @@ defineExpose({ focus })
         <a-textarea ref="editor" v-model:value="draft.text" :disabled="sending" class="composer-expand-editor" :placeholder="placeholder" aria-label="消息" @keydown="keydown" />
       </div>
       <div class="composer-expand-foot">
-        <div class="composer-tools"><ComposerTools :composer="composer" :files="files" :settings="settings" :usage="usage" :active="expanded" /></div>
+        <div class="composer-tools"><ComposerTools :composer="composer" :files="files" :settings="settings" :usage="usage" :active="expanded" @inspect-context="inspectContext" /></div>
         <a-space>
           <a-button @click="expanded = false">收起</a-button>
           <a-button type="primary" :loading="sending" :disabled="blocked" @click="send"><template #icon><SendOutlined /></template>发送</a-button>

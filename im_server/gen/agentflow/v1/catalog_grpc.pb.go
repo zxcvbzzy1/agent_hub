@@ -19,16 +19,19 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	CatalogService_ListAgents_FullMethodName       = "/agentflow.v1.CatalogService/ListAgents"
-	CatalogService_GetAgent_FullMethodName         = "/agentflow.v1.CatalogService/GetAgent"
-	CatalogService_CreateAgent_FullMethodName      = "/agentflow.v1.CatalogService/CreateAgent"
-	CatalogService_UpdateAgent_FullMethodName      = "/agentflow.v1.CatalogService/UpdateAgent"
-	CatalogService_DeleteAgent_FullMethodName      = "/agentflow.v1.CatalogService/DeleteAgent"
-	CatalogService_ListContexts_FullMethodName     = "/agentflow.v1.CatalogService/ListContexts"
-	CatalogService_ListTools_FullMethodName        = "/agentflow.v1.CatalogService/ListTools"
-	CatalogService_GetToolConfig_FullMethodName    = "/agentflow.v1.CatalogService/GetToolConfig"
-	CatalogService_UpdateToolConfig_FullMethodName = "/agentflow.v1.CatalogService/UpdateToolConfig"
-	CatalogService_BuildAgent_FullMethodName       = "/agentflow.v1.CatalogService/BuildAgent"
+	CatalogService_ListAgents_FullMethodName          = "/agentflow.v1.CatalogService/ListAgents"
+	CatalogService_GetAgent_FullMethodName            = "/agentflow.v1.CatalogService/GetAgent"
+	CatalogService_CreateAgent_FullMethodName         = "/agentflow.v1.CatalogService/CreateAgent"
+	CatalogService_UpdateAgent_FullMethodName         = "/agentflow.v1.CatalogService/UpdateAgent"
+	CatalogService_DeleteAgent_FullMethodName         = "/agentflow.v1.CatalogService/DeleteAgent"
+	CatalogService_ListContexts_FullMethodName        = "/agentflow.v1.CatalogService/ListContexts"
+	CatalogService_GetContextLayout_FullMethodName    = "/agentflow.v1.CatalogService/GetContextLayout"
+	CatalogService_UpdateContextLayout_FullMethodName = "/agentflow.v1.CatalogService/UpdateContextLayout"
+	CatalogService_ResetContextLayout_FullMethodName  = "/agentflow.v1.CatalogService/ResetContextLayout"
+	CatalogService_ListTools_FullMethodName           = "/agentflow.v1.CatalogService/ListTools"
+	CatalogService_GetToolConfig_FullMethodName       = "/agentflow.v1.CatalogService/GetToolConfig"
+	CatalogService_UpdateToolConfig_FullMethodName    = "/agentflow.v1.CatalogService/UpdateToolConfig"
+	CatalogService_BuildAgent_FullMethodName          = "/agentflow.v1.CatalogService/BuildAgent"
 )
 
 // CatalogServiceClient is the client API for CatalogService service.
@@ -43,6 +46,9 @@ type CatalogServiceClient interface {
 	UpdateAgent(ctx context.Context, in *UpdateAgentRequest, opts ...grpc.CallOption) (*UpdateAgentResponse, error)
 	DeleteAgent(ctx context.Context, in *DeleteAgentRequest, opts ...grpc.CallOption) (*DeleteAgentResponse, error)
 	ListContexts(ctx context.Context, in *ListContextsRequest, opts ...grpc.CallOption) (*ListContextsResponse, error)
+	GetContextLayout(ctx context.Context, in *GetContextLayoutRequest, opts ...grpc.CallOption) (*GetContextLayoutResponse, error)
+	UpdateContextLayout(ctx context.Context, in *UpdateContextLayoutRequest, opts ...grpc.CallOption) (*UpdateContextLayoutResponse, error)
+	ResetContextLayout(ctx context.Context, in *ResetContextLayoutRequest, opts ...grpc.CallOption) (*ResetContextLayoutResponse, error)
 	ListTools(ctx context.Context, in *ListToolsRequest, opts ...grpc.CallOption) (*ListToolsResponse, error)
 	GetToolConfig(ctx context.Context, in *GetToolConfigRequest, opts ...grpc.CallOption) (*GetToolConfigResponse, error)
 	UpdateToolConfig(ctx context.Context, in *UpdateToolConfigRequest, opts ...grpc.CallOption) (*UpdateToolConfigResponse, error)
@@ -117,6 +123,36 @@ func (c *catalogServiceClient) ListContexts(ctx context.Context, in *ListContext
 	return out, nil
 }
 
+func (c *catalogServiceClient) GetContextLayout(ctx context.Context, in *GetContextLayoutRequest, opts ...grpc.CallOption) (*GetContextLayoutResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetContextLayoutResponse)
+	err := c.cc.Invoke(ctx, CatalogService_GetContextLayout_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *catalogServiceClient) UpdateContextLayout(ctx context.Context, in *UpdateContextLayoutRequest, opts ...grpc.CallOption) (*UpdateContextLayoutResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(UpdateContextLayoutResponse)
+	err := c.cc.Invoke(ctx, CatalogService_UpdateContextLayout_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *catalogServiceClient) ResetContextLayout(ctx context.Context, in *ResetContextLayoutRequest, opts ...grpc.CallOption) (*ResetContextLayoutResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ResetContextLayoutResponse)
+	err := c.cc.Invoke(ctx, CatalogService_ResetContextLayout_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *catalogServiceClient) ListTools(ctx context.Context, in *ListToolsRequest, opts ...grpc.CallOption) (*ListToolsResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(ListToolsResponse)
@@ -169,6 +205,9 @@ type CatalogServiceServer interface {
 	UpdateAgent(context.Context, *UpdateAgentRequest) (*UpdateAgentResponse, error)
 	DeleteAgent(context.Context, *DeleteAgentRequest) (*DeleteAgentResponse, error)
 	ListContexts(context.Context, *ListContextsRequest) (*ListContextsResponse, error)
+	GetContextLayout(context.Context, *GetContextLayoutRequest) (*GetContextLayoutResponse, error)
+	UpdateContextLayout(context.Context, *UpdateContextLayoutRequest) (*UpdateContextLayoutResponse, error)
+	ResetContextLayout(context.Context, *ResetContextLayoutRequest) (*ResetContextLayoutResponse, error)
 	ListTools(context.Context, *ListToolsRequest) (*ListToolsResponse, error)
 	GetToolConfig(context.Context, *GetToolConfigRequest) (*GetToolConfigResponse, error)
 	UpdateToolConfig(context.Context, *UpdateToolConfigRequest) (*UpdateToolConfigResponse, error)
@@ -200,6 +239,15 @@ func (UnimplementedCatalogServiceServer) DeleteAgent(context.Context, *DeleteAge
 }
 func (UnimplementedCatalogServiceServer) ListContexts(context.Context, *ListContextsRequest) (*ListContextsResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ListContexts not implemented")
+}
+func (UnimplementedCatalogServiceServer) GetContextLayout(context.Context, *GetContextLayoutRequest) (*GetContextLayoutResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetContextLayout not implemented")
+}
+func (UnimplementedCatalogServiceServer) UpdateContextLayout(context.Context, *UpdateContextLayoutRequest) (*UpdateContextLayoutResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method UpdateContextLayout not implemented")
+}
+func (UnimplementedCatalogServiceServer) ResetContextLayout(context.Context, *ResetContextLayoutRequest) (*ResetContextLayoutResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ResetContextLayout not implemented")
 }
 func (UnimplementedCatalogServiceServer) ListTools(context.Context, *ListToolsRequest) (*ListToolsResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ListTools not implemented")
@@ -342,6 +390,60 @@ func _CatalogService_ListContexts_Handler(srv interface{}, ctx context.Context, 
 	return interceptor(ctx, in, info, handler)
 }
 
+func _CatalogService_GetContextLayout_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetContextLayoutRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(CatalogServiceServer).GetContextLayout(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: CatalogService_GetContextLayout_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(CatalogServiceServer).GetContextLayout(ctx, req.(*GetContextLayoutRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _CatalogService_UpdateContextLayout_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(UpdateContextLayoutRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(CatalogServiceServer).UpdateContextLayout(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: CatalogService_UpdateContextLayout_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(CatalogServiceServer).UpdateContextLayout(ctx, req.(*UpdateContextLayoutRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _CatalogService_ResetContextLayout_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ResetContextLayoutRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(CatalogServiceServer).ResetContextLayout(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: CatalogService_ResetContextLayout_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(CatalogServiceServer).ResetContextLayout(ctx, req.(*ResetContextLayoutRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _CatalogService_ListTools_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(ListToolsRequest)
 	if err := dec(in); err != nil {
@@ -444,6 +546,18 @@ var CatalogService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "ListContexts",
 			Handler:    _CatalogService_ListContexts_Handler,
+		},
+		{
+			MethodName: "GetContextLayout",
+			Handler:    _CatalogService_GetContextLayout_Handler,
+		},
+		{
+			MethodName: "UpdateContextLayout",
+			Handler:    _CatalogService_UpdateContextLayout_Handler,
+		},
+		{
+			MethodName: "ResetContextLayout",
+			Handler:    _CatalogService_ResetContextLayout_Handler,
 		},
 		{
 			MethodName: "ListTools",

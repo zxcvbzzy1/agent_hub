@@ -152,6 +152,70 @@ class ListContextsResponse(_message.Message):
     items: _containers.RepeatedCompositeFieldContainer[_struct_pb2.Struct]
     def __init__(self, items: _Optional[_Iterable[_Union[_struct_pb2.Struct, _Mapping]]] = ...) -> None: ...
 
+class ContextSource(_message.Message):
+    __slots__ = ("provider_id", "enabled", "required", "stable")
+    PROVIDER_ID_FIELD_NUMBER: _ClassVar[int]
+    ENABLED_FIELD_NUMBER: _ClassVar[int]
+    REQUIRED_FIELD_NUMBER: _ClassVar[int]
+    STABLE_FIELD_NUMBER: _ClassVar[int]
+    provider_id: str
+    enabled: bool
+    required: bool
+    stable: bool
+    def __init__(self, provider_id: _Optional[str] = ..., enabled: _Optional[bool] = ..., required: _Optional[bool] = ..., stable: _Optional[bool] = ...) -> None: ...
+
+class ContextLayout(_message.Message):
+    __slots__ = ("items", "customized")
+    ITEMS_FIELD_NUMBER: _ClassVar[int]
+    CUSTOMIZED_FIELD_NUMBER: _ClassVar[int]
+    items: _containers.RepeatedCompositeFieldContainer[ContextSource]
+    customized: bool
+    def __init__(self, items: _Optional[_Iterable[_Union[ContextSource, _Mapping]]] = ..., customized: _Optional[bool] = ...) -> None: ...
+
+class GetContextLayoutRequest(_message.Message):
+    __slots__ = ("user_id", "agent_id")
+    USER_ID_FIELD_NUMBER: _ClassVar[int]
+    AGENT_ID_FIELD_NUMBER: _ClassVar[int]
+    user_id: str
+    agent_id: str
+    def __init__(self, user_id: _Optional[str] = ..., agent_id: _Optional[str] = ...) -> None: ...
+
+class GetContextLayoutResponse(_message.Message):
+    __slots__ = ("layout",)
+    LAYOUT_FIELD_NUMBER: _ClassVar[int]
+    layout: ContextLayout
+    def __init__(self, layout: _Optional[_Union[ContextLayout, _Mapping]] = ...) -> None: ...
+
+class UpdateContextLayoutRequest(_message.Message):
+    __slots__ = ("user_id", "agent_id", "items")
+    USER_ID_FIELD_NUMBER: _ClassVar[int]
+    AGENT_ID_FIELD_NUMBER: _ClassVar[int]
+    ITEMS_FIELD_NUMBER: _ClassVar[int]
+    user_id: str
+    agent_id: str
+    items: _containers.RepeatedCompositeFieldContainer[ContextSource]
+    def __init__(self, user_id: _Optional[str] = ..., agent_id: _Optional[str] = ..., items: _Optional[_Iterable[_Union[ContextSource, _Mapping]]] = ...) -> None: ...
+
+class UpdateContextLayoutResponse(_message.Message):
+    __slots__ = ("layout",)
+    LAYOUT_FIELD_NUMBER: _ClassVar[int]
+    layout: ContextLayout
+    def __init__(self, layout: _Optional[_Union[ContextLayout, _Mapping]] = ...) -> None: ...
+
+class ResetContextLayoutRequest(_message.Message):
+    __slots__ = ("user_id", "agent_id")
+    USER_ID_FIELD_NUMBER: _ClassVar[int]
+    AGENT_ID_FIELD_NUMBER: _ClassVar[int]
+    user_id: str
+    agent_id: str
+    def __init__(self, user_id: _Optional[str] = ..., agent_id: _Optional[str] = ...) -> None: ...
+
+class ResetContextLayoutResponse(_message.Message):
+    __slots__ = ("layout",)
+    LAYOUT_FIELD_NUMBER: _ClassVar[int]
+    layout: ContextLayout
+    def __init__(self, layout: _Optional[_Union[ContextLayout, _Mapping]] = ...) -> None: ...
+
 class ListToolsRequest(_message.Message):
     __slots__ = ()
     def __init__(self) -> None: ...

@@ -4,27 +4,25 @@ import { init, use } from 'echarts/core'
 import { PieChart, BarChart } from 'echarts/charts'
 import { GridComponent, TooltipComponent } from 'echarts/components'
 import { SVGRenderer } from 'echarts/renderers'
-import { contextModuleNames, preferredContextAgent } from '@/utils/contextUsage'
+import { chartSegments, groupModules, preferredContextAgent } from '@/utils/contextUsage'
+import { chartColors, chartOtherColor, cssColor } from '@/utils/theme'
 
 use([PieChart, BarChart, GridComponent, TooltipComponent, SVGRenderer])
 const props = defineProps({ items: { type: Array, default: () => [] }, scopeKey: String, loading: Boolean })
-const emit = defineEmits(['refresh'])
+const emit = defineEmits(['refresh', 'inspect'])
 const open = ref(false)
 const selected = ref('')
 const explicitlySelected = ref(false)
 const pieEl = ref(null)
 const barEl = ref(null)
 let pie, bar, observer
-const colors = ['#6366f1', '#38bdf8', '#34d399', '#fbbf24', '#fb7185', '#a78bfa', '#2dd4bf', '#f97316', '#94a3b8']
 const snapshot = computed(() => props.items.find(item => item.agent_id === selected.value))
 const hasUsage = computed(() => Number.isFinite(snapshot.value?.input_tokens))
 const total = computed(() => snapshot.value?.input_tokens || 0)
 const capacity = computed(() => snapshot.value?.context_window || 0)
 const percent = computed(() => capacity.value ? total.value / capacity.value * 100 : 0)
 const compacting = computed(() => snapshot.value?.compaction?.status === 'started')
-const modules = computed(() => (snapshot.value?.components || []).filter(item => item.tokens > 0).map((item, index) => ({
-  ...item, label: contextModuleNames[item.name] || item.name, color: colors[index % colors.length],
-})))
+const modules = computed(() => groupModules(snapshot.value?.components || [], chartColors(), chartOtherColor()))
 const number = value => new Intl.NumberFormat('zh-CN').format(value || 0)
 const tooltip = computed(() => compacting.value ? '正在压缩上下文' : hasUsage.value
   ? `上下文约 ${number(total.value)} / ${capacity.value ? number(capacity.value) : '未知容量'} tokens` : '上下文：暂无统计')
@@ -37,8 +35,8 @@ function renderPie() {
   const remaining = hasUsage.value ? Math.max(0, (capacity.value || total.value) - used) : 1
   pie.setOption({ animation: false, series: [{ type: 'pie', radius: ['58%', '90%'], silent: true,
     label: { show: false }, data: [
-      { value: used, itemStyle: { color: percent.value >= 90 ? '#f97316' : '#6366f1' } },
-      { value: remaining, itemStyle: { color: '#e5e7eb' } },
+      { value: used, itemStyle: { color: cssColor(percent.value >= 90 ? 'warning' : 'accent') } },
+      { value: remaining, itemStyle: { color: cssColor('line') } },
     ] }] })
 }
 async function renderBar() {
@@ -50,11 +48,12 @@ async function renderBar() {
   bar.setOption({ animation: false, grid: { left: 0, right: 0, top: 4, bottom: 4 },
     tooltip: { trigger: 'item', confine: true, renderMode: 'richText', valueFormatter: value => `${number(value)} tokens` },
     xAxis: { type: 'value', show: false, max: total.value || 1 }, yAxis: { type: 'category', show: false, data: ['输入'] },
-    series: modules.value.map(item => ({ name: item.label, type: 'bar', stack: 'input', barWidth: 22,
+    series: chartSegments(modules.value).map(item => ({ name: item.label, type: 'bar', stack: 'input', barWidth: 22,
       data: [item.tokens], itemStyle: { color: item.color } })),
   }, true)
   bar.resize()
 }
+function inspect() { open.value = false; emit('inspect', selected.value) }
 watch([snapshot, modules], () => { renderPie(); renderBar() }, { deep: true })
 watch(barEl, element => { if (element && open.value) renderBar() }, { flush: 'post' })
 watch(open, async value => {
@@ -84,7 +83,7 @@ onBeforeUnmount(() => { observer?.disconnect(); pie?.dispose(); bar?.dispose() }
             <em v-if="capacity">{{ percent.toFixed(1) }}%</em></div>
           <div ref="barEl" class="context-bar" role="img" aria-label="各上下文模块 token 占比" />
           <div class="module-list">
-            <div v-for="item in modules" :key="item.id" class="module-row">
+            <div v-for="item in modules" :key="item.name" class="module-row">
               <i :style="{ background: item.color }" /><span>{{ item.label }}</span>
               <b>{{ number(item.tokens) }}</b><small>{{ (item.tokens / (total || 1) * 100).toFixed(1) }}%</small>
             </div>
@@ -96,6 +95,7 @@ onBeforeUnmount(() => { observer?.disconnect(); pie?.dispose(); bar?.dispose() }
         <div v-else class="empty-usage">{{ loading ? '正在读取统计…' : '暂无统计，首次模型调用后显示' }}</div>
         <div v-if="compacting" class="compaction-state" role="status">正在压缩上下文</div>
         <div v-else-if="snapshot?.compaction?.status === 'failed'" class="compaction-state failed">压缩未完成，保留原始反馈</div>
+        <a-button block class="inspect-button" @click="inspect">查看和编辑上下文</a-button>
       </section>
     </template>
     <button type="button" class="context-usage-trigger" :class="{ compacting }" :title="tooltip" :aria-label="tooltip">
@@ -107,17 +107,18 @@ onBeforeUnmount(() => { observer?.disconnect(); pie?.dispose(); bar?.dispose() }
 
 <style scoped>
 .context-usage-trigger { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 8px; background: transparent; cursor: pointer; flex-shrink: 0; }
-.context-usage-trigger:hover, .context-usage-trigger:focus-visible { background: #eef2ff; outline: 2px solid #c7d2fe; }
+.context-usage-trigger:hover, .context-usage-trigger:focus-visible { background: var(--hover); outline: 2px solid var(--line-strong); }
 .context-pie { display: block; width: 27px; height: 27px; }
-.compact-dot { position: absolute; width: 7px; height: 7px; background: #6366f1; border: 2px solid white; border-radius: 50%; right: 1px; bottom: 2px; }
-.context-usage-panel { width: min(380px, calc(100vw - 56px)); color: #334155; }
+.compact-dot { position: absolute; width: 7px; height: 7px; background: var(--accent); border: 2px solid var(--panel); border-radius: 50%; right: 1px; bottom: 2px; }
+.context-usage-panel { width: min(380px, calc(100vw - 56px)); color: var(--text); }
 header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
-.estimate { font-size: 11px; color: #64748b; background: #f1f5f9; padding: 2px 6px; border-radius: 4px; }
+.estimate { font-size: 11px; color: var(--muted); background: var(--hover); padding: 2px 6px; border-radius: 4px; }
 .agent-select { width: 100%; margin-bottom: 10px; }
-.usage-total { font-size: 12px; color: #64748b; }.usage-total b { font-size: 21px; color: #1e293b; }.usage-total em { float: right; font-style: normal; color: #6366f1; padding-top: 8px; }
+.usage-total { font-size: 12px; color: var(--muted); }.usage-total b { font-size: 21px; color: var(--text); }.usage-total em { float: right; font-style: normal; color: var(--text); padding-top: 8px; }
 .context-bar { height: 34px; width: 100%; margin: 6px 0; }
 .module-list { max-height: 240px; overflow: auto; }.module-row { display: grid; grid-template-columns: 8px minmax(0,1fr) 76px 48px; gap: 9px; align-items: center; padding: 5px 0; font-size: 12px; }
-.module-row i { width: 7px; height: 7px; border-radius: 2px; }.module-row b, .module-row small { text-align: right; font-variant-numeric: tabular-nums; font-weight: 400; }.module-row small { color: #64748b; }
-footer { font-size: 10px; color: #94a3b8; line-height: 1.7; margin-top: 12px; overflow-wrap: anywhere; }
-.empty-usage { padding: 24px 8px; color: #94a3b8; text-align: center; font-size: 12px; }.compaction-state { color: #6366f1; background: #eef2ff; padding: 7px 10px; border-radius: 6px; font-size: 12px; margin-top: 8px; }.failed { color: #b45309; background: #fffbeb; }
+.module-row i { width: 7px; height: 7px; border-radius: 2px; }.module-row b, .module-row small { text-align: right; font-variant-numeric: tabular-nums; font-weight: 400; }.module-row small { color: var(--muted); }
+footer { font-size: 11px; color: var(--muted); line-height: 1.7; margin-top: 12px; overflow-wrap: anywhere; }
+.empty-usage { padding: 24px 8px; color: var(--muted); text-align: center; font-size: 12px; }.compaction-state { color: var(--text); background: var(--accent-soft); padding: 7px 10px; border-radius: 6px; font-size: 12px; margin-top: 8px; }.failed { color: var(--warning); background: var(--warning-soft); }
+.inspect-button { margin-top: 12px; }
 </style>

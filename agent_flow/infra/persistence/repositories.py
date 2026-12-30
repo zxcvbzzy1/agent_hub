@@ -107,6 +107,43 @@ class MongoRuns(_Collection):
         return [row["run_id"] for row in rows]
 
 
+class MongoContextLayouts:
+    collection = "context_layouts"
+
+    def __init__(self, store: DocumentStore):
+        self._store = store
+        store.ensure_index(self.collection, [("agent_id", 1), ("owner_id", 1)], unique=True)
+
+    def get(self, owner_id: str, agent_id: str) -> Record | None:
+        return self._store.find_one(self.collection, {"owner_id": owner_id, "agent_id": agent_id})
+
+    def save(self, owner_id: str, agent_id: str, items: list[Record]) -> None:
+        self._store.upsert(self.collection, {"owner_id": owner_id, "agent_id": agent_id}, {"items": items})
+
+    def delete(self, owner_id: str, agent_id: str) -> int:
+        return self._store.delete_one(self.collection, {"owner_id": owner_id, "agent_id": agent_id})
+
+    def delete_agent(self, agent_id: str) -> int:
+        return self._store.delete_many(self.collection, {"agent_id": agent_id})
+
+
+class MongoContextSnapshots:
+    collection = "context_snapshots"
+
+    def __init__(self, store: DocumentStore):
+        self._store = store
+        store.ensure_index(self.collection, [("run_id", 1), ("agent_id", 1)], unique=True)
+
+    def save(self, record: Record) -> None:
+        self._store.replace_one(self.collection, {key: record[key] for key in ("run_id", "agent_id")}, record)
+
+    def get(self, run_id: str, agent_id: str) -> Record | None:
+        return self._store.find_one(self.collection, {"run_id": run_id, "agent_id": agent_id})
+
+    def delete_run(self, run_id: str) -> int:
+        return self._store.delete_many(self.collection, {"run_id": run_id})
+
+
 class MongoMemoryPages:
     """记忆管理界面的分页查询。"""
 
