@@ -31,14 +31,13 @@ const (
 	CatalogService_ListTools_FullMethodName           = "/agentflow.v1.CatalogService/ListTools"
 	CatalogService_GetToolConfig_FullMethodName       = "/agentflow.v1.CatalogService/GetToolConfig"
 	CatalogService_UpdateToolConfig_FullMethodName    = "/agentflow.v1.CatalogService/UpdateToolConfig"
-	CatalogService_BuildAgent_FullMethodName          = "/agentflow.v1.CatalogService/BuildAgent"
 )
 
 // CatalogServiceClient is the client API for CatalogService service.
 //
 // For semantics around ctx use and closing/ending streaming RPCs, please refer to https://pkg.go.dev/google.golang.org/grpc/?tab=doc#ClientConn.NewStream.
 //
-// 智能体、上下文、工具，以及用对话创建智能体的助手。
+// 智能体、上下文和工具。
 type CatalogServiceClient interface {
 	ListAgents(ctx context.Context, in *ListAgentsRequest, opts ...grpc.CallOption) (*ListAgentsResponse, error)
 	GetAgent(ctx context.Context, in *GetAgentRequest, opts ...grpc.CallOption) (*GetAgentResponse, error)
@@ -52,7 +51,6 @@ type CatalogServiceClient interface {
 	ListTools(ctx context.Context, in *ListToolsRequest, opts ...grpc.CallOption) (*ListToolsResponse, error)
 	GetToolConfig(ctx context.Context, in *GetToolConfigRequest, opts ...grpc.CallOption) (*GetToolConfigResponse, error)
 	UpdateToolConfig(ctx context.Context, in *UpdateToolConfigRequest, opts ...grpc.CallOption) (*UpdateToolConfigResponse, error)
-	BuildAgent(ctx context.Context, in *BuildAgentRequest, opts ...grpc.CallOption) (*BuildAgentResponse, error)
 }
 
 type catalogServiceClient struct {
@@ -183,21 +181,11 @@ func (c *catalogServiceClient) UpdateToolConfig(ctx context.Context, in *UpdateT
 	return out, nil
 }
 
-func (c *catalogServiceClient) BuildAgent(ctx context.Context, in *BuildAgentRequest, opts ...grpc.CallOption) (*BuildAgentResponse, error) {
-	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	out := new(BuildAgentResponse)
-	err := c.cc.Invoke(ctx, CatalogService_BuildAgent_FullMethodName, in, out, cOpts...)
-	if err != nil {
-		return nil, err
-	}
-	return out, nil
-}
-
 // CatalogServiceServer is the server API for CatalogService service.
 // All implementations must embed UnimplementedCatalogServiceServer
 // for forward compatibility.
 //
-// 智能体、上下文、工具，以及用对话创建智能体的助手。
+// 智能体、上下文和工具。
 type CatalogServiceServer interface {
 	ListAgents(context.Context, *ListAgentsRequest) (*ListAgentsResponse, error)
 	GetAgent(context.Context, *GetAgentRequest) (*GetAgentResponse, error)
@@ -211,7 +199,6 @@ type CatalogServiceServer interface {
 	ListTools(context.Context, *ListToolsRequest) (*ListToolsResponse, error)
 	GetToolConfig(context.Context, *GetToolConfigRequest) (*GetToolConfigResponse, error)
 	UpdateToolConfig(context.Context, *UpdateToolConfigRequest) (*UpdateToolConfigResponse, error)
-	BuildAgent(context.Context, *BuildAgentRequest) (*BuildAgentResponse, error)
 	mustEmbedUnimplementedCatalogServiceServer()
 }
 
@@ -257,9 +244,6 @@ func (UnimplementedCatalogServiceServer) GetToolConfig(context.Context, *GetTool
 }
 func (UnimplementedCatalogServiceServer) UpdateToolConfig(context.Context, *UpdateToolConfigRequest) (*UpdateToolConfigResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method UpdateToolConfig not implemented")
-}
-func (UnimplementedCatalogServiceServer) BuildAgent(context.Context, *BuildAgentRequest) (*BuildAgentResponse, error) {
-	return nil, status.Error(codes.Unimplemented, "method BuildAgent not implemented")
 }
 func (UnimplementedCatalogServiceServer) mustEmbedUnimplementedCatalogServiceServer() {}
 func (UnimplementedCatalogServiceServer) testEmbeddedByValue()                        {}
@@ -498,24 +482,6 @@ func _CatalogService_UpdateToolConfig_Handler(srv interface{}, ctx context.Conte
 	return interceptor(ctx, in, info, handler)
 }
 
-func _CatalogService_BuildAgent_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(BuildAgentRequest)
-	if err := dec(in); err != nil {
-		return nil, err
-	}
-	if interceptor == nil {
-		return srv.(CatalogServiceServer).BuildAgent(ctx, in)
-	}
-	info := &grpc.UnaryServerInfo{
-		Server:     srv,
-		FullMethod: CatalogService_BuildAgent_FullMethodName,
-	}
-	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(CatalogServiceServer).BuildAgent(ctx, req.(*BuildAgentRequest))
-	}
-	return interceptor(ctx, in, info, handler)
-}
-
 // CatalogService_ServiceDesc is the grpc.ServiceDesc for CatalogService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -570,10 +536,6 @@ var CatalogService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "UpdateToolConfig",
 			Handler:    _CatalogService_UpdateToolConfig_Handler,
-		},
-		{
-			MethodName: "BuildAgent",
-			Handler:    _CatalogService_BuildAgent_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

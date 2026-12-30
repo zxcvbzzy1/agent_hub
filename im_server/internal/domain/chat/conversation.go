@@ -21,7 +21,10 @@ const maxTitle = 200
 type Conversation struct{ data interfaces.ConversationRecord }
 
 // ConversationDraft 是新建会话的内容。CopyFrom 不为空时，没有填写的设置和收藏从那个会话复制。
+// ID 为空时自动生成；OriginID 是通过对话创建时的来源会话。
 type ConversationDraft struct {
+	ID             string
+	OriginID       string
 	Title          string
 	LeadAgentID    string
 	MemberAgentIDs []string
@@ -54,7 +57,7 @@ func newConversation(id, ownerID string, draft ConversationDraft, source *Conver
 	}
 	c := &Conversation{data: interfaces.ConversationRecord{
 		ID: id, OwnerID: ownerID, Title: title, LeadAgentID: draft.LeadAgentID, MemberAgentIDs: draft.MemberAgentIDs,
-		Mode: draft.Mode, AvatarURL: draft.AvatarURL, CreatedAt: now, UpdatedAt: now,
+		Mode: draft.Mode, AvatarURL: draft.AvatarURL, OriginID: draft.OriginID, CreatedAt: now, UpdatedAt: now,
 	}}
 	if source != nil {
 		c.inherit(source)

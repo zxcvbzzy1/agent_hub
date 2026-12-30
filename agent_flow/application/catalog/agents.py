@@ -8,12 +8,24 @@ from typing import Any
 from application.contexts.service import ContextService
 from application.contexts.templates import AGENT_FIELDS, context_template, selected_tools, with_tools
 from application.ports.repositories import AgentRepository
-from domain.agent.definition import BUILTIN_AGENT_IDS, DEFAULT_EXECUTOR_ID, DEFAULT_PLANNER_ID, AgentDefinition
+from domain.agent.definition import (
+    ASSISTANT_ID,
+    BUILTIN_AGENT_IDS,
+    DEFAULT_EXECUTOR_ID,
+    DEFAULT_PLANNER_ID,
+    AgentDefinition,
+)
+from domain.agent.prompts import ASSISTANT_ROLE
 from domain.context.providers import ToolCatalog
 
 AGENT_HISTORY_LIMIT = 35
 _BUILTINS = (AgentDefinition(DEFAULT_PLANNER_ID, "默认任务编排者", "planner", "default_planner"),
              AgentDefinition(DEFAULT_EXECUTOR_ID, "默认执行者", "executor", "default_executor"))
+# 助手有全部工具，所以有外部影响的操作都要用户确认。这里没有自动通过的设置，用户也不能修改。
+_ASSISTANT = AgentDefinition(ASSISTANT_ID, "AgentHub 助手", "executor", "default_executor", ASSISTANT_ROLE, {
+    "description": "直接处理任务，需要时创建智能体和会话",
+    "tool_settings": {"bash": {"danger_policy": "confirm", "auto_confirm": "ask", "unparsed": "ask"},
+                      "deploy": {"review": "ask"}, "file": {"outside": "ask"}}})
 
 
 class AgentCatalogService:
@@ -25,6 +37,8 @@ class AgentCatalogService:
         for definition in _BUILTINS:
             if self._agents.get(definition.agent_id) is None:
                 self._agents.save(definition.to_record())
+        # 设置以代码为准，每次启动都更新。
+        self._agents.save(_ASSISTANT.to_record())
 
     # ── 查询 ─────────────────────────────────────────────────────
 
@@ -55,10 +69,16 @@ class AgentCatalogService:
 
     def create(self, *, user_id: str, name: str, agent_type: str = "executor", role_prompt: str = "",
                metadata: dict[str, Any] | None = None, tool_names: list[str] | None = None,
-               tool_fields: list[str] | None = None) -> dict[str, Any]:
+               tool_fields: list[str] | None = None, agent_id: str = "") -> dict[str, Any]:
+        """agent_id 由调用方指定时，重复创建返回已有的智能体。"""
         if not user_id:
             raise ValueError("缺少创建者")
-        agent_id = str(uuid.uuid4())
+        if agent_id and (existing := self._agents.get(agent_id)):
+            found = AgentDefinition.from_record(existing)
+            if not found.editable_by(user_id):
+                raise ValueError("智能体编号已被使用")
+            return self._view(found)
+        agent_id = agent_id or str(uuid.uuid4())
         # 先校验定义，避免留下没有智能体使用的上下文。
         definition = AgentDefinition(agent_id, name.strip(), agent_type, f"{agent_id}_context", role_prompt,
                                      {**(metadata or {}), "owner_user_id": user_id, "visibility": "private"})

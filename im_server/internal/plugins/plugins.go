@@ -23,6 +23,7 @@ func Builtin(deps Deps) []kernel.Plugin {
 		artifactPlugin{},
 		modePlugin{},
 		questionPlugin{messages: deps.Messages, files: deps.Files},
+		creationPlugin{messages: deps.Messages},
 		favoritePlugin{favorites: deps.Favorites},
 	}
 }

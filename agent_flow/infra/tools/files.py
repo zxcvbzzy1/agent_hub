@@ -7,7 +7,8 @@ from pathlib import Path
 from typing import Any
 
 from application.ports.agents import ToolBinding
-from domain.tool import Tool, ToolContext, ToolError
+from domain.agent.agent import Agent
+from domain.tool import ReviewDecision, Tool, ToolContext, ToolError
 from infra.tools import file_operations as operations
 
 FILE = Tool(
@@ -151,5 +152,19 @@ async def _handle(context: ToolContext, arguments: dict[str, Any]) -> str:
         raise ToolError(f"{message}: {exc}") from exc
 
 
+def review_file(agent: Agent, arguments: dict[str, Any]) -> ReviewDecision:
+    """按设置检查修改的文件是不是都在工作目录里。参数有误时放行，由执行时报告具体原因。"""
+    if (agent.definition.tool_settings.get("file") or {}).get("outside", "allow") != "ask":
+        return ReviewDecision("allow")
+    operation = str(arguments.get("operation") or "").strip().lower()
+    params = arguments.get(operation)
+    if not isinstance(params, dict):
+        return ReviewDecision("allow")
+    outside = operations.outside_targets(operation, params, Path(agent.work_path))
+    if not outside:
+        return ReviewDecision("allow")
+    return ReviewDecision("ask", f"要修改工作目录以外的文件：{'、'.join(outside)}")
+
+
 def file_tool() -> ToolBinding:
-    return ToolBinding(FILE, _handle)
+    return ToolBinding(FILE, _handle, review_file)

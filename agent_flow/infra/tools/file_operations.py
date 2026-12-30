@@ -27,6 +27,28 @@ def _rel_display(p: Path, base: Path) -> str:
         return str(p)
 
 
+def _patch_target(section: dict) -> str:
+    """补丁里的一个文件最终要修改的路径。"""
+    target = section["old_path"] if section["is_delete"] and not section["is_new"] else section["new_path"]
+    return section["old_path"] if target == "/dev/null" else target
+
+
+def outside_targets(operation: str, params: dict, root: Path) -> list[str]:
+    """返回这次操作要修改的、位于工作目录以外的文件。只读操作和无效的参数返回空。"""
+    if operation in {"write", "append", "edit"}:
+        targets = [params.get("path")]
+    elif operation == "apply_patch":
+        try:
+            targets = [_patch_target(section) for section in parse_patch(str(params.get("patch") or ""))]
+        except PatchError:
+            return []
+    else:
+        return []
+    base = root.resolve()
+    paths = [_resolve(target, root).resolve() for target in targets if isinstance(target, str) and target]
+    return [str(path) for path in paths if not path.is_relative_to(base)]
+
+
 def _looks_binary(sample: bytes) -> bool:
     if b"\x00" in sample:
         return True
@@ -46,10 +68,7 @@ def apply_patch(patch_text: str, root: Path) -> list[str]:
     for sec in sections:
         is_new = sec["is_new"]
         is_delete = sec["is_delete"]
-        target_str = sec["old_path"] if (is_delete and not is_new) else sec["new_path"]
-        if target_str == "/dev/null":
-            target_str = sec["old_path"]
-        target = _resolve(target_str, root)
+        target = _resolve(_patch_target(sec), root)
         label = _rel_display(target, base)
 
         if is_delete:

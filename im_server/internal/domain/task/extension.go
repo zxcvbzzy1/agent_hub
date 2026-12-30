@@ -6,7 +6,7 @@ import (
 	"agenthub/internal/shared/fault"
 )
 
-// Interaction 处理一类需要用户处理的事项，例如智能体的提问。没有对应类型的按工具审批处理。
+// Interaction 处理一类需要用户处理的事项，例如智能体的提问和创建方案。没有对应类型的按工具审批处理。
 type Interaction interface {
 	// Kind 与 agent_flow 确认记录里的 kind 一致。
 	Kind() string
@@ -32,7 +32,7 @@ var (
 	ContextSources = kernel.NewPoint[ContextSource]("task.context-source")
 )
 
-// KindQuestion 是智能体的提问，其他确认是工具审批。
+// KindQuestion 是智能体的提问。没有登记过的类型是工具审批。
 const KindQuestion = "question"
 
 func findInteraction(registry *kernel.Registry, kind string) (Interaction, bool) {

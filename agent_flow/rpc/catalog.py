@@ -1,4 +1,4 @@
-"""智能体、上下文、工具和创建助手。"""
+"""智能体、上下文和工具。"""
 from __future__ import annotations
 
 import asyncio
@@ -7,7 +7,6 @@ from typing import Any
 import grpc
 
 from application.catalog.agents import AgentCatalogService
-from application.catalog.builder import AgentBuilderService
 from application.contexts.service import ContextService
 from application.runs.service import RunService
 from gen.agentflow.v1 import catalog_pb2, catalog_pb2_grpc
@@ -28,9 +27,8 @@ def _layout(value: dict[str, Any]) -> catalog_pb2.ContextLayout:
 
 
 class CatalogServicer(catalog_pb2_grpc.CatalogServiceServicer):
-    def __init__(self, agents: AgentCatalogService, contexts: ContextService, builder: AgentBuilderService,
-                 runs: RunService):
-        self._agents, self._contexts, self._builder, self._runs = agents, contexts, builder, runs
+    def __init__(self, agents: AgentCatalogService, contexts: ContextService, runs: RunService):
+        self._agents, self._contexts, self._runs = agents, contexts, runs
 
     async def ListAgents(self, request: catalog_pb2.ListAgentsRequest,
                          context: Context) -> catalog_pb2.ListAgentsResponse:
@@ -45,7 +43,8 @@ class CatalogServicer(catalog_pb2_grpc.CatalogServiceServicer):
                           context: Context) -> catalog_pb2.CreateAgentResponse:
         record = await asyncio.to_thread(
             self._agents.create, user_id=request.user_id, name=request.name, agent_type=request.agent_type or "executor",
-            role_prompt=request.role_prompt, metadata=plain(request.metadata), **_selection(request))
+            role_prompt=request.role_prompt, metadata=plain(request.metadata), agent_id=request.agent_id,
+            **_selection(request))
         return catalog_pb2.CreateAgentResponse(agent=agent_message(record))
 
     async def UpdateAgent(self, request: catalog_pb2.UpdateAgentRequest,
@@ -97,9 +96,3 @@ class CatalogServicer(catalog_pb2_grpc.CatalogServiceServicer):
         config = await asyncio.to_thread(self._agents.save_tool_settings, request.agent_id, request.user_id,
                                          plain(request.config))
         return catalog_pb2.UpdateToolConfigResponse(config=struct(config))
-
-    async def BuildAgent(self, request: catalog_pb2.BuildAgentRequest,
-                         context: Context) -> catalog_pb2.BuildAgentResponse:
-        result = await self._builder.chat(
-            [{"role": item.role, "content": item.content} for item in request.messages], plain(request.draft))
-        return catalog_pb2.BuildAgentResponse(reply=result["reply"], draft=struct(result["draft"]), ready=result["ready"])

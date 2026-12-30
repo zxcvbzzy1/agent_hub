@@ -152,8 +152,8 @@ agent_flow/
 | 登录 | `POST /auth/register`、`/auth/login`、`/auth/logout`，`GET /auth/me` |
 | 会话 | `/conversations` 增删改查，`/conversations/:id/events`（SSE）、`/messages`、`/tasks`、`/workspace` |
 | 任务 | `GET /tasks/active`、`GET /tasks/:id`、`POST /tasks/:id/cancel` |
-| 运行 | `/runs/:id/events?agent_id=`（JSON 或 SSE）、`/context-usage`、`/confirmations`、`/edits`、`/files` |
-| 智能体 | `/agents` 增删改查，`/agents/builder/chat`、`/agents/:id/tool-config`、`/agents/:id/context-layout`，`/contexts`、`/tools` |
+| 运行 | `/runs/:id/events?agent_id=`（JSON 或 SSE）、`/context-usage`、`/confirmations`（`/:confirmation_id/create` 确认创建方案）、`/edits`、`/files` |
+| 智能体 | `/agents` 增删改查，`/agents/:id/tool-config`、`/agents/:id/context-layout`，`/contexts`、`/tools` |
 | 文件和产物 | `/files`、`/artifacts`、`/deployments` |
 | 其他 | `/favorites`、`/skills`、`/memory/*`、`/activity`，`/model-performance?range=`（`24h`、`7d`、`30d`） |
 

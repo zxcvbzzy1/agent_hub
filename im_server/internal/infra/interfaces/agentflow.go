@@ -94,10 +94,17 @@ type QuestionReply struct {
 	Text       string
 }
 
+// Decision 是用户对一个事项的决定。Result 是允许创建以后，由 im_server 完成的结果。
+type Decision struct {
+	Approved bool
+	Reason   string
+	Result   map[string]any
+}
+
 // ConfirmationGateway 处理运行中的审批和提问。
 type ConfirmationGateway interface {
 	ListConfirmations(ctx context.Context, runID string) ([]map[string]any, error)
-	ResolveConfirmation(ctx context.Context, runID, confirmationID string, approved bool, reason string) (map[string]any, error)
+	ResolveConfirmation(ctx context.Context, runID, confirmationID string, decision Decision) (map[string]any, error)
 	AnswerQuestion(ctx context.Context, runID, questionID string, answers []QuestionReply, files []InputFile) (map[string]any, error)
 }
 
@@ -130,8 +137,9 @@ type ToolSelection struct {
 	Fields []string
 }
 
-// AgentDraft 是新建智能体的内容。
+// AgentDraft 是新建智能体的内容。ID 为空时由 agent_flow 生成；指定时，重复创建返回已有的智能体。
 type AgentDraft struct {
+	ID         string
 	Name       string
 	Type       string
 	RolePrompt string
@@ -147,19 +155,6 @@ type AgentChanges struct {
 	Tools      *ToolSelection
 }
 
-// BuilderTurn 是创建助手对话里的一条内容。
-type BuilderTurn struct {
-	Role    string
-	Content string
-}
-
-// BuilderReply 是创建助手的回复和当前草稿。
-type BuilderReply struct {
-	Reply string
-	Draft map[string]any
-	Ready bool
-}
-
 // AgentCatalog 查询和修改智能体。
 type AgentCatalog interface {
 	ListAgents(ctx context.Context, userID string) ([]AgentRecord, error)
@@ -168,7 +163,6 @@ type AgentCatalog interface {
 	UpdateAgent(ctx context.Context, userID, agentID string, changes AgentChanges) (AgentRecord, error)
 	DeleteAgent(ctx context.Context, userID, agentID string) error
 	ListContexts(ctx context.Context, userID string) ([]map[string]any, error)
-	BuildAgent(ctx context.Context, turns []BuilderTurn, draft map[string]any) (BuilderReply, error)
 }
 
 // ContextSource 是一个可以调整的上下文来源。

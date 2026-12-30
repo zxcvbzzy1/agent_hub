@@ -133,3 +133,13 @@ func (h handler) answerQuestion(c *gin.Context) {
 	}
 	c.JSON(http.StatusOK, gin.H{"item": answered.Item, "message": answered.Message})
 }
+
+// confirmCreation 提交用户修改并确认的创建方案。
+func (h handler) confirmCreation(c *gin.Context) {
+	var plan task.Plan
+	if !bindJSON(c, &plan) {
+		return
+	}
+	value, err := h.deps.Flows.ConfirmCreation(c.Request.Context(), userID(c), c.Param("id"), c.Param("confirmation_id"), plan)
+	h.item(c, value, err)
+}

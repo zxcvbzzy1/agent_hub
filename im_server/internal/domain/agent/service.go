@@ -49,7 +49,7 @@ func (s *Service) Get(ctx context.Context, userID, id string) (Agent, error) {
 // Create 新建智能体。
 func (s *Service) Create(ctx context.Context, userID string, draft Draft) (Agent, error) {
 	tools := interfaces.ToolSelection(draft.Tools)
-	record, err := s.catalog.CreateAgent(ctx, userID, interfaces.AgentDraft{Name: draft.Name, Type: draft.Type,
+	record, err := s.catalog.CreateAgent(ctx, userID, interfaces.AgentDraft{ID: draft.ID, Name: draft.Name, Type: draft.Type,
 		RolePrompt: draft.RolePrompt, Metadata: draft.Metadata, Tools: &tools})
 	return Agent(record), wrap("create agent", err)
 }
@@ -70,16 +70,6 @@ func (s *Service) Delete(ctx context.Context, userID, id string) error {
 func (s *Service) ListContexts(ctx context.Context, userID string) ([]map[string]any, error) {
 	items, err := s.catalog.ListContexts(ctx, userID)
 	return items, wrap("list contexts", err)
-}
-
-// Build 让创建助手继续对话，并更新草稿。
-func (s *Service) Build(ctx context.Context, turns []BuilderTurn, draft map[string]any) (BuilderReply, error) {
-	history := make([]interfaces.BuilderTurn, 0, len(turns))
-	for _, turn := range turns {
-		history = append(history, interfaces.BuilderTurn(turn))
-	}
-	reply, err := s.catalog.BuildAgent(ctx, history, draft)
-	return BuilderReply(reply), wrap("build agent", err)
 }
 
 // ListTools 返回工具目录。

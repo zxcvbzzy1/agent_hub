@@ -56,6 +56,13 @@ class HumanConfirmationService:
             raise asyncio.CancelledError(resolved.get("reason", "question_cancelled"))
         return resolved["answer"]
 
+    async def propose(self, agent: Agent, tool: Tool, proposal: dict[str, Any]) -> dict[str, Any]:
+        """提出创建方案并等待用户确认。创建由 im_server 完成，结果随确认一起返回。"""
+        resolved = await self._wait(self._new_item(agent, tool, {}, kind="creation", proposal=proposal))
+        if resolved is None:
+            return {"approved": False, "reason": "确认请求已删除"}
+        return {"approved": resolved["approved"], "reason": resolved["reason"], "result": resolved.get("result") or {}}
+
     @staticmethod
     def _new_item(agent: Agent, tool: Tool, arguments: dict[str, Any], **fields: Any) -> dict[str, Any]:
         return {"confirmation_id": str(uuid.uuid4()), "run_id": agent.run_id, **agent.identity(),
@@ -97,12 +104,16 @@ class HumanConfirmationService:
     async def list_pending(self, run_id: str) -> list[dict[str, Any]]:
         return [public_item(item) for item in await self._store.confirmations(run_id)]
 
-    async def resolve(self, run_id: str, confirmation_id: str, *, approved: bool, reason: str = "") -> dict[str, Any]:
+    async def resolve(self, run_id: str, confirmation_id: str, *, approved: bool, reason: str = "",
+                      result: dict[str, Any] | None = None) -> dict[str, Any]:
         current = await self._store.get_confirmation(confirmation_id)
         if current and current.get("kind") == "question" and approved:
             raise ValueError("问题必须通过答案接口提交，不能通过允许执行来回答")
+        if current and current.get("kind") == "creation" and approved and not result:
+            raise ValueError("创建方案必须通过创建接口确认，不能只允许执行")
         item, changed = await self._store.resolve_confirmation(
-            run_id, confirmation_id, approved, reason or ("用户已确认" if approved else "用户拒绝执行"))
+            run_id, confirmation_id, approved, reason or ("用户已确认" if approved else "用户拒绝执行"),
+            result=result if approved and current and current.get("kind") == "creation" else None)
         if changed:
             await self._publish(item, "resolved")
         return public_item(item)

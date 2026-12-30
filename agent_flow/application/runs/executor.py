@@ -96,7 +96,8 @@ class RunExecutor:
 
     async def _run_lead(self, record: dict[str, Any], scope: RunScope, prompt: str,
                         images: list[ImageReference]) -> dict[str, Any]:
-        lead = self._assembler.build(self._agents.definition(record["lead_agent_id"]), scope, history=record["history"])
+        lead = self._assembler.build(self._agents.definition(record["lead_agent_id"]), scope, history=record["history"],
+                                     lead=True)
         available = [self._agents.definition(agent_id) for agent_id in record["available_agent_ids"]]
         # 没有可选对象时仍可以请临时智能体。
         lead.delegation = DelegationScope(available, required=record["required_agent_ids"],

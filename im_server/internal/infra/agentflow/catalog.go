@@ -53,7 +53,8 @@ func (c *Client) CreateAgent(ctx context.Context, userID string, draft interface
 		return interfaces.AgentRecord{}, err
 	}
 	response, err := c.catalog.CreateAgent(ctx, &pb.CreateAgentRequest{UserId: userID, Name: draft.Name,
-		AgentType: draft.Type, RolePrompt: draft.RolePrompt, Metadata: metadata, Tools: toSelection(draft.Tools)})
+		AgentType: draft.Type, RolePrompt: draft.RolePrompt, Metadata: metadata, Tools: toSelection(draft.Tools),
+		AgentId: draft.ID})
 	if err != nil {
 		return interfaces.AgentRecord{}, err
 	}
@@ -123,21 +124,4 @@ func (c *Client) UpdateToolConfig(ctx context.Context, userID, agentID string, c
 		return nil, err
 	}
 	return object(response.GetConfig()), nil
-}
-
-// BuildAgent 让创建助手继续对话，并更新草稿。
-func (c *Client) BuildAgent(ctx context.Context, turns []interfaces.BuilderTurn, draft map[string]any) (interfaces.BuilderReply, error) {
-	value, err := toStruct(draft)
-	if err != nil {
-		return interfaces.BuilderReply{}, err
-	}
-	request := &pb.BuildAgentRequest{Draft: value}
-	for _, turn := range turns {
-		request.Messages = append(request.Messages, &pb.BuilderMessage{Role: turn.Role, Content: turn.Content})
-	}
-	response, err := c.catalog.BuildAgent(ctx, request)
-	if err != nil {
-		return interfaces.BuilderReply{}, err
-	}
-	return interfaces.BuilderReply{Reply: response.GetReply(), Draft: object(response.GetDraft()), Ready: response.GetReady()}, nil
 }

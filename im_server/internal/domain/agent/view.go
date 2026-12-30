@@ -30,8 +30,9 @@ type ToolSelection struct {
 	Fields []string
 }
 
-// Draft 是新建智能体的内容。
+// Draft 是新建智能体的内容。ID 为空时自动生成；指定时，重复创建返回已有的智能体。
 type Draft struct {
+	ID         string
 	Name       string
 	Type       string
 	RolePrompt string
@@ -45,19 +46,6 @@ type Changes struct {
 	RolePrompt *string
 	Metadata   map[string]any
 	Tools      *ToolSelection
-}
-
-// BuilderTurn 是创建助手对话里的一条内容。
-type BuilderTurn struct {
-	Role    string `json:"role"`
-	Content string `json:"content"`
-}
-
-// BuilderReply 是创建助手的回复和当前草稿。
-type BuilderReply struct {
-	Reply string         `json:"reply"`
-	Draft map[string]any `json:"draft"`
-	Ready bool           `json:"ready"`
 }
 
 // Tool 是工具目录里的一项。

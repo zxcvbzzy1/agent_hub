@@ -266,16 +266,18 @@ class ListConfirmationsResponse(_message.Message):
     def __init__(self, items: _Optional[_Iterable[_Union[_struct_pb2.Struct, _Mapping]]] = ...) -> None: ...
 
 class ResolveConfirmationRequest(_message.Message):
-    __slots__ = ("run_id", "confirmation_id", "approved", "reason")
+    __slots__ = ("run_id", "confirmation_id", "approved", "reason", "result")
     RUN_ID_FIELD_NUMBER: _ClassVar[int]
     CONFIRMATION_ID_FIELD_NUMBER: _ClassVar[int]
     APPROVED_FIELD_NUMBER: _ClassVar[int]
     REASON_FIELD_NUMBER: _ClassVar[int]
+    RESULT_FIELD_NUMBER: _ClassVar[int]
     run_id: str
     confirmation_id: str
     approved: bool
     reason: str
-    def __init__(self, run_id: _Optional[str] = ..., confirmation_id: _Optional[str] = ..., approved: _Optional[bool] = ..., reason: _Optional[str] = ...) -> None: ...
+    result: _struct_pb2.Struct
+    def __init__(self, run_id: _Optional[str] = ..., confirmation_id: _Optional[str] = ..., approved: _Optional[bool] = ..., reason: _Optional[str] = ..., result: _Optional[_Union[_struct_pb2.Struct, _Mapping]] = ...) -> None: ...
 
 class ResolveConfirmationResponse(_message.Message):
     __slots__ = ("item",)

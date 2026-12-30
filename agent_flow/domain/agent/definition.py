@@ -9,10 +9,13 @@ ModelKind = Literal["llm", "vlm"]
 
 DEFAULT_PLANNER_ID = "default_planner"
 DEFAULT_EXECUTOR_ID = "default_executor"
-BUILTIN_AGENT_IDS = frozenset({DEFAULT_PLANNER_ID, DEFAULT_EXECUTOR_ID})
+# 新会话默认使用的助手，可以创建智能体和会话。
+ASSISTANT_ID = "agenthub_assistant"
+BUILTIN_AGENT_IDS = frozenset({DEFAULT_PLANNER_ID, DEFAULT_EXECUTOR_ID, ASSISTANT_ID})
 
 DANGER_POLICIES = ("reject", "confirm")
 AUTO_CONFIRM = ("ask", "approve", "reject")
+REVIEWS = ("allow", "ask")
 _SYSTEM_METADATA = ("owner_user_id", "visibility")
 
 
@@ -90,3 +93,7 @@ def validate_tool_settings(settings: dict[str, Any]) -> None:
         raise ValueError("danger_policy 必须是 reject 或 confirm")
     if bash.get("auto_confirm", "ask") not in AUTO_CONFIRM:
         raise ValueError("auto_confirm 必须是 ask、approve 或 reject")
+    # 没有填写时都是 allow：无法解析的命令、部署、修改工作目录以外的文件。
+    for tool, name in (("bash", "unparsed"), ("deploy", "review"), ("file", "outside")):
+        if (settings.get(tool) or {}).get(name, "allow") not in REVIEWS:
+            raise ValueError(f"{tool}.{name} 必须是 allow 或 ask")

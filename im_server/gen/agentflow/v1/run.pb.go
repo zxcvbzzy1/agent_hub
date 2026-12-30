@@ -1618,6 +1618,7 @@ type ResolveConfirmationRequest struct {
 	ConfirmationId string                 `protobuf:"bytes,2,opt,name=confirmation_id,json=confirmationId,proto3" json:"confirmation_id,omitempty"`
 	Approved       bool                   `protobuf:"varint,3,opt,name=approved,proto3" json:"approved,omitempty"`
 	Reason         string                 `protobuf:"bytes,4,opt,name=reason,proto3" json:"reason,omitempty"`
+	Result         *structpb.Struct       `protobuf:"bytes,5,opt,name=result,proto3" json:"result,omitempty"` // 同意创建方案时必填：创建的智能体和会话
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache
 }
@@ -1678,6 +1679,13 @@ func (x *ResolveConfirmationRequest) GetReason() string {
 		return x.Reason
 	}
 	return ""
+}
+
+func (x *ResolveConfirmationRequest) GetResult() *structpb.Struct {
+	if x != nil {
+		return x.Result
+	}
+	return nil
 }
 
 type ResolveConfirmationResponse struct {
@@ -1998,12 +2006,13 @@ const file_agentflow_v1_run_proto_rawDesc = "" +
 	"\x18ListConfirmationsRequest\x12\x15\n" +
 	"\x06run_id\x18\x01 \x01(\tR\x05runId\"J\n" +
 	"\x19ListConfirmationsResponse\x12-\n" +
-	"\x05items\x18\x01 \x03(\v2\x17.google.protobuf.StructR\x05items\"\x90\x01\n" +
+	"\x05items\x18\x01 \x03(\v2\x17.google.protobuf.StructR\x05items\"\xc1\x01\n" +
 	"\x1aResolveConfirmationRequest\x12\x15\n" +
 	"\x06run_id\x18\x01 \x01(\tR\x05runId\x12'\n" +
 	"\x0fconfirmation_id\x18\x02 \x01(\tR\x0econfirmationId\x12\x1a\n" +
 	"\bapproved\x18\x03 \x01(\bR\bapproved\x12\x16\n" +
-	"\x06reason\x18\x04 \x01(\tR\x06reason\"J\n" +
+	"\x06reason\x18\x04 \x01(\tR\x06reason\x12/\n" +
+	"\x06result\x18\x05 \x01(\v2\x17.google.protobuf.StructR\x06result\"J\n" +
 	"\x1bResolveConfirmationResponse\x12+\n" +
 	"\x04item\x18\x01 \x01(\v2\x17.google.protobuf.StructR\x04item\"u\n" +
 	"\x0eQuestionAnswer\x12\x1f\n" +
@@ -2118,37 +2127,38 @@ var file_agentflow_v1_run_proto_depIdxs = []int32{
 	33, // 20: agentflow.v1.GetContextUsageResponse.items:type_name -> google.protobuf.Struct
 	33, // 21: agentflow.v1.GetContextSnapshotResponse.item:type_name -> google.protobuf.Struct
 	33, // 22: agentflow.v1.ListConfirmationsResponse.items:type_name -> google.protobuf.Struct
-	33, // 23: agentflow.v1.ResolveConfirmationResponse.item:type_name -> google.protobuf.Struct
-	30, // 24: agentflow.v1.AnswerQuestionRequest.answers:type_name -> agentflow.v1.QuestionAnswer
-	5,  // 25: agentflow.v1.AnswerQuestionRequest.attachments:type_name -> agentflow.v1.InputFile
-	33, // 26: agentflow.v1.AnswerQuestionResponse.item:type_name -> google.protobuf.Struct
-	8,  // 27: agentflow.v1.RunService.StartRun:input_type -> agentflow.v1.StartRunRequest
-	10, // 28: agentflow.v1.RunService.WatchRun:input_type -> agentflow.v1.WatchRunRequest
-	14, // 29: agentflow.v1.RunService.GetRun:input_type -> agentflow.v1.GetRunRequest
-	16, // 30: agentflow.v1.RunService.CancelRun:input_type -> agentflow.v1.CancelRunRequest
-	18, // 31: agentflow.v1.RunService.DeleteRun:input_type -> agentflow.v1.DeleteRunRequest
-	20, // 32: agentflow.v1.RunService.ListRunEvents:input_type -> agentflow.v1.ListRunEventsRequest
-	22, // 33: agentflow.v1.RunService.GetContextUsage:input_type -> agentflow.v1.GetContextUsageRequest
-	24, // 34: agentflow.v1.RunService.GetContextSnapshot:input_type -> agentflow.v1.GetContextSnapshotRequest
-	26, // 35: agentflow.v1.RunService.ListConfirmations:input_type -> agentflow.v1.ListConfirmationsRequest
-	28, // 36: agentflow.v1.RunService.ResolveConfirmation:input_type -> agentflow.v1.ResolveConfirmationRequest
-	31, // 37: agentflow.v1.RunService.AnswerQuestion:input_type -> agentflow.v1.AnswerQuestionRequest
-	9,  // 38: agentflow.v1.RunService.StartRun:output_type -> agentflow.v1.StartRunResponse
-	11, // 39: agentflow.v1.RunService.WatchRun:output_type -> agentflow.v1.WatchRunResponse
-	15, // 40: agentflow.v1.RunService.GetRun:output_type -> agentflow.v1.GetRunResponse
-	17, // 41: agentflow.v1.RunService.CancelRun:output_type -> agentflow.v1.CancelRunResponse
-	19, // 42: agentflow.v1.RunService.DeleteRun:output_type -> agentflow.v1.DeleteRunResponse
-	21, // 43: agentflow.v1.RunService.ListRunEvents:output_type -> agentflow.v1.ListRunEventsResponse
-	23, // 44: agentflow.v1.RunService.GetContextUsage:output_type -> agentflow.v1.GetContextUsageResponse
-	25, // 45: agentflow.v1.RunService.GetContextSnapshot:output_type -> agentflow.v1.GetContextSnapshotResponse
-	27, // 46: agentflow.v1.RunService.ListConfirmations:output_type -> agentflow.v1.ListConfirmationsResponse
-	29, // 47: agentflow.v1.RunService.ResolveConfirmation:output_type -> agentflow.v1.ResolveConfirmationResponse
-	32, // 48: agentflow.v1.RunService.AnswerQuestion:output_type -> agentflow.v1.AnswerQuestionResponse
-	38, // [38:49] is the sub-list for method output_type
-	27, // [27:38] is the sub-list for method input_type
-	27, // [27:27] is the sub-list for extension type_name
-	27, // [27:27] is the sub-list for extension extendee
-	0,  // [0:27] is the sub-list for field type_name
+	33, // 23: agentflow.v1.ResolveConfirmationRequest.result:type_name -> google.protobuf.Struct
+	33, // 24: agentflow.v1.ResolveConfirmationResponse.item:type_name -> google.protobuf.Struct
+	30, // 25: agentflow.v1.AnswerQuestionRequest.answers:type_name -> agentflow.v1.QuestionAnswer
+	5,  // 26: agentflow.v1.AnswerQuestionRequest.attachments:type_name -> agentflow.v1.InputFile
+	33, // 27: agentflow.v1.AnswerQuestionResponse.item:type_name -> google.protobuf.Struct
+	8,  // 28: agentflow.v1.RunService.StartRun:input_type -> agentflow.v1.StartRunRequest
+	10, // 29: agentflow.v1.RunService.WatchRun:input_type -> agentflow.v1.WatchRunRequest
+	14, // 30: agentflow.v1.RunService.GetRun:input_type -> agentflow.v1.GetRunRequest
+	16, // 31: agentflow.v1.RunService.CancelRun:input_type -> agentflow.v1.CancelRunRequest
+	18, // 32: agentflow.v1.RunService.DeleteRun:input_type -> agentflow.v1.DeleteRunRequest
+	20, // 33: agentflow.v1.RunService.ListRunEvents:input_type -> agentflow.v1.ListRunEventsRequest
+	22, // 34: agentflow.v1.RunService.GetContextUsage:input_type -> agentflow.v1.GetContextUsageRequest
+	24, // 35: agentflow.v1.RunService.GetContextSnapshot:input_type -> agentflow.v1.GetContextSnapshotRequest
+	26, // 36: agentflow.v1.RunService.ListConfirmations:input_type -> agentflow.v1.ListConfirmationsRequest
+	28, // 37: agentflow.v1.RunService.ResolveConfirmation:input_type -> agentflow.v1.ResolveConfirmationRequest
+	31, // 38: agentflow.v1.RunService.AnswerQuestion:input_type -> agentflow.v1.AnswerQuestionRequest
+	9,  // 39: agentflow.v1.RunService.StartRun:output_type -> agentflow.v1.StartRunResponse
+	11, // 40: agentflow.v1.RunService.WatchRun:output_type -> agentflow.v1.WatchRunResponse
+	15, // 41: agentflow.v1.RunService.GetRun:output_type -> agentflow.v1.GetRunResponse
+	17, // 42: agentflow.v1.RunService.CancelRun:output_type -> agentflow.v1.CancelRunResponse
+	19, // 43: agentflow.v1.RunService.DeleteRun:output_type -> agentflow.v1.DeleteRunResponse
+	21, // 44: agentflow.v1.RunService.ListRunEvents:output_type -> agentflow.v1.ListRunEventsResponse
+	23, // 45: agentflow.v1.RunService.GetContextUsage:output_type -> agentflow.v1.GetContextUsageResponse
+	25, // 46: agentflow.v1.RunService.GetContextSnapshot:output_type -> agentflow.v1.GetContextSnapshotResponse
+	27, // 47: agentflow.v1.RunService.ListConfirmations:output_type -> agentflow.v1.ListConfirmationsResponse
+	29, // 48: agentflow.v1.RunService.ResolveConfirmation:output_type -> agentflow.v1.ResolveConfirmationResponse
+	32, // 49: agentflow.v1.RunService.AnswerQuestion:output_type -> agentflow.v1.AnswerQuestionResponse
+	39, // [39:50] is the sub-list for method output_type
+	28, // [28:39] is the sub-list for method input_type
+	28, // [28:28] is the sub-list for extension type_name
+	28, // [28:28] is the sub-list for extension extendee
+	0,  // [0:28] is the sub-list for field type_name
 }
 
 func init() { file_agentflow_v1_run_proto_init() }

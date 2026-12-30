@@ -26,6 +26,7 @@ type conversationDoc struct {
 	Workspace      workspaceDoc  `bson:"workspace"`
 	MemoryWrite    bool          `bson:"memory_write"`
 	AvatarURL      string        `bson:"avatar_url"`
+	OriginID       string        `bson:"origin_id"`
 	Pinned         bool          `bson:"pinned"`
 	PinnedAt       clock.Seconds `bson:"pinned_at"`
 	Archived       bool          `bson:"archived"`
@@ -38,7 +39,7 @@ type conversationDoc struct {
 func newConversationDoc(c interfaces.ConversationRecord) conversationDoc {
 	return conversationDoc{
 		ID: c.ID, Title: c.Title, OwnerID: c.OwnerID, LeadAgentID: c.LeadAgentID, MemberAgentIDs: c.MemberAgentIDs,
-		Mode: c.Mode, Workspace: workspaceDoc(c.Workspace), MemoryWrite: c.MemoryWrite, AvatarURL: c.AvatarURL,
+		Mode: c.Mode, Workspace: workspaceDoc(c.Workspace), MemoryWrite: c.MemoryWrite, AvatarURL: c.AvatarURL, OriginID: c.OriginID,
 		Pinned: c.Pinned, PinnedAt: c.PinnedAt, Archived: c.Archived, ArchivedAt: c.ArchivedAt, Deleting: c.Deleting,
 		CreatedAt: c.CreatedAt, UpdatedAt: c.UpdatedAt,
 	}
@@ -47,7 +48,7 @@ func newConversationDoc(c interfaces.ConversationRecord) conversationDoc {
 func (d conversationDoc) item() interfaces.ConversationRecord {
 	return interfaces.ConversationRecord{
 		ID: d.ID, Title: d.Title, OwnerID: d.OwnerID, LeadAgentID: d.LeadAgentID, MemberAgentIDs: d.MemberAgentIDs,
-		Mode: d.Mode, Workspace: interfaces.DirectoryRecord(d.Workspace), MemoryWrite: d.MemoryWrite, AvatarURL: d.AvatarURL,
+		Mode: d.Mode, Workspace: interfaces.DirectoryRecord(d.Workspace), MemoryWrite: d.MemoryWrite, AvatarURL: d.AvatarURL, OriginID: d.OriginID,
 		Pinned: d.Pinned, PinnedAt: d.PinnedAt, Archived: d.Archived, ArchivedAt: d.ArchivedAt, Deleting: d.Deleting,
 		CreatedAt: d.CreatedAt, UpdatedAt: d.UpdatedAt,
 	}

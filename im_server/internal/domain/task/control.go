@@ -139,7 +139,8 @@ func (s *Service) Resolve(ctx context.Context, userID, id, confirmationID string
 	if _, err := s.Get(ctx, userID, id); err != nil {
 		return nil, err
 	}
-	item, err := s.deps.Confirmations.ResolveConfirmation(ctx, id, confirmationID, approved, reason)
+	item, err := s.deps.Confirmations.ResolveConfirmation(ctx, id, confirmationID,
+		interfaces.Decision{Approved: approved, Reason: reason})
 	return item, wrap("resolve confirmation", err)
 }
 

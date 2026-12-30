@@ -26,7 +26,7 @@ if _version_not_supported:
 
 
 class CatalogServiceStub:
-    """智能体、上下文、工具，以及用对话创建智能体的助手。
+    """智能体、上下文和工具。
     """
 
     def __init__(self, channel):
@@ -95,15 +95,10 @@ class CatalogServiceStub:
                 request_serializer=gen_dot_agentflow_dot_v1_dot_catalog__pb2.UpdateToolConfigRequest.SerializeToString,
                 response_deserializer=gen_dot_agentflow_dot_v1_dot_catalog__pb2.UpdateToolConfigResponse.FromString,
                 _registered_method=True)
-        self.BuildAgent = channel.unary_unary(
-                '/agentflow.v1.CatalogService/BuildAgent',
-                request_serializer=gen_dot_agentflow_dot_v1_dot_catalog__pb2.BuildAgentRequest.SerializeToString,
-                response_deserializer=gen_dot_agentflow_dot_v1_dot_catalog__pb2.BuildAgentResponse.FromString,
-                _registered_method=True)
 
 
 class CatalogServiceServicer:
-    """智能体、上下文、工具，以及用对话创建智能体的助手。
+    """智能体、上下文和工具。
     """
 
     def ListAgents(self, request, context):
@@ -178,12 +173,6 @@ class CatalogServiceServicer:
         context.set_details('Method not implemented!')
         raise NotImplementedError('Method not implemented!')
 
-    def BuildAgent(self, request, context):
-        """Missing associated documentation comment in .proto file."""
-        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
-        context.set_details('Method not implemented!')
-        raise NotImplementedError('Method not implemented!')
-
 
 def add_CatalogServiceServicer_to_server(servicer, server):
     rpc_method_handlers = {
@@ -247,11 +236,6 @@ def add_CatalogServiceServicer_to_server(servicer, server):
                     request_deserializer=gen_dot_agentflow_dot_v1_dot_catalog__pb2.UpdateToolConfigRequest.FromString,
                     response_serializer=gen_dot_agentflow_dot_v1_dot_catalog__pb2.UpdateToolConfigResponse.SerializeToString,
             ),
-            'BuildAgent': grpc.unary_unary_rpc_method_handler(
-                    servicer.BuildAgent,
-                    request_deserializer=gen_dot_agentflow_dot_v1_dot_catalog__pb2.BuildAgentRequest.FromString,
-                    response_serializer=gen_dot_agentflow_dot_v1_dot_catalog__pb2.BuildAgentResponse.SerializeToString,
-            ),
     }
     generic_handler = grpc.method_handlers_generic_handler(
             'agentflow.v1.CatalogService', rpc_method_handlers)
@@ -261,7 +245,7 @@ def add_CatalogServiceServicer_to_server(servicer, server):
 
  # This class is part of an EXPERIMENTAL API.
 class CatalogService:
-    """智能体、上下文、工具，以及用对话创建智能体的助手。
+    """智能体、上下文和工具。
     """
 
     @staticmethod
@@ -578,33 +562,6 @@ class CatalogService:
             '/agentflow.v1.CatalogService/UpdateToolConfig',
             gen_dot_agentflow_dot_v1_dot_catalog__pb2.UpdateToolConfigRequest.SerializeToString,
             gen_dot_agentflow_dot_v1_dot_catalog__pb2.UpdateToolConfigResponse.FromString,
-            options,
-            channel_credentials,
-            insecure,
-            call_credentials,
-            compression,
-            wait_for_ready,
-            timeout,
-            metadata,
-            _registered_method=True)
-
-    @staticmethod
-    def BuildAgent(request,
-            target,
-            options=(),
-            channel_credentials=None,
-            call_credentials=None,
-            insecure=False,
-            compression=None,
-            wait_for_ready=None,
-            timeout=None,
-            metadata=None):
-        return grpc.experimental.unary_unary(
-            request,
-            target,
-            '/agentflow.v1.CatalogService/BuildAgent',
-            gen_dot_agentflow_dot_v1_dot_catalog__pb2.BuildAgentRequest.SerializeToString,
-            gen_dot_agentflow_dot_v1_dot_catalog__pb2.BuildAgentResponse.FromString,
             options,
             channel_credentials,
             insecure,

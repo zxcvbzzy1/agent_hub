@@ -70,7 +70,10 @@ class ConfirmationStore(Protocol):
     async def retry(self, operation: Callable[[], Awaitable[Any]], *, revalidate: bool = False) -> Any: ...
 
     async def resolve_confirmation(self, run_id: str, confirmation_id: str, approved: bool, reason: str,
-                                   *, answer: State | None = None) -> tuple[State, bool]: ...
+                                   *, answer: State | None = None,
+                                   result: State | None = None) -> tuple[State, bool]:
+        """answer 是提问的回答，只有原来的执行还有效时才保存；result 是按方案创建的结果。"""
+        ...
 
 
 class EventLog(Protocol):

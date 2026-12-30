@@ -182,7 +182,7 @@ def echo_tool() -> ToolBinding:
 - 缓存命中率按 token 总数计算，读取模型服务返回的 `usage`。没有返回命中数量时记为空，不当作 0。
 - 时区与 UTC 相差不是整小时时，分组边界上的调用按整点归入相邻的一组。
 - 记录包含模型、用途、状态、耗时和 token 数，不包含提示词和回复，90 天后自动删除。删除会话不会删除记录。
-- 记忆提取和智能体创建助手的调用不统计。
+- 记忆提取的调用不统计。
 
 增加指标时，在 `application/metrics/definitions.py` 的 `METRICS` 里加一项，接口和前端都不用改。增加指标或修改 `version` 后，下次启动会用 `model_calls` 重新累计，以前的数据也会显示。需要新的测量内容时，再修改 `application/ports/metrics.py` 的 `CallMetrics`。
 

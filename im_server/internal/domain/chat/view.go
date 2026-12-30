@@ -23,6 +23,7 @@ type ConversationView struct {
 	Workspace      DirectoryView `json:"workspace"`
 	MemoryWrite    bool          `json:"memory_write_enabled"`
 	AvatarURL      string        `json:"avatar_url"`
+	OriginID       string        `json:"origin_conversation_id"`
 	Pinned         bool          `json:"pinned"`
 	PinnedAt       clock.Seconds `json:"pinned_at"`
 	Archived       bool          `json:"archived"`
@@ -36,7 +37,7 @@ func (c *Conversation) View() ConversationView {
 	d := c.data
 	return ConversationView{ID: d.ID, Title: d.Title, OwnerID: d.OwnerID, LeadAgentID: d.LeadAgentID,
 		MemberAgentIDs: d.MemberAgentIDs, Mode: d.Mode, Workspace: DirectoryView{Path: d.Workspace.Path},
-		MemoryWrite: d.MemoryWrite, AvatarURL: d.AvatarURL, Pinned: d.Pinned, PinnedAt: d.PinnedAt, Archived: d.Archived,
+		MemoryWrite: d.MemoryWrite, AvatarURL: d.AvatarURL, OriginID: d.OriginID, Pinned: d.Pinned, PinnedAt: d.PinnedAt, Archived: d.Archived,
 		ArchivedAt: d.ArchivedAt, CreatedAt: d.CreatedAt, UpdatedAt: d.UpdatedAt}
 }
 
