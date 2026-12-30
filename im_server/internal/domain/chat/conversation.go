@@ -1,0 +1,208 @@
+// Package chat 是会话业务：会话、消息和收藏。
+package chat
+
+import (
+	"slices"
+	"strings"
+
+	"agenthub/internal/domain"
+	"agenthub/internal/infra/interfaces"
+	"agenthub/internal/shared/clock"
+	"agenthub/internal/shared/fault"
+)
+
+// DefaultTitle 是没有填写标题时使用的名称。
+const DefaultTitle = "新对话"
+
+const maxTitle = 200
+
+// Conversation 是一个用户的会话。没有指定主智能体时使用默认主智能体；
+// 没有指定成员时，主智能体可以请用户能看到的全部智能体。
+type Conversation struct{ data interfaces.ConversationRecord }
+
+// ConversationDraft 是新建会话的内容。CopyFrom 不为空时，没有填写的设置和收藏从那个会话复制。
+type ConversationDraft struct {
+	Title          string
+	LeadAgentID    string
+	MemberAgentIDs []string
+	Mode           string
+	WorkspacePath  string
+	MemoryWrite    *bool
+	AvatarURL      string
+	CopyFrom       string
+}
+
+// ConversationChanges 是对会话的修改，nil 表示不变。WorkspacePath 为空字符串时恢复成系统创建的目录。
+type ConversationChanges struct {
+	Title          *string
+	LeadAgentID    *string
+	MemberAgentIDs *[]string
+	Mode           *string
+	WorkspacePath  *string
+	MemoryWrite    *bool
+	AvatarURL      *string
+	Pinned         *bool
+	Archived       *bool
+}
+
+// newConversation 新建会话。source 是被复制的会话，可以为空；它的工作目录只有用户指定的会沿用。
+func newConversation(id, ownerID string, draft ConversationDraft, source *Conversation, defaultMode string,
+	now clock.Seconds) (*Conversation, error) {
+	title, err := cleanTitle(draft.Title)
+	if err != nil {
+		return nil, err
+	}
+	c := &Conversation{data: interfaces.ConversationRecord{
+		ID: id, OwnerID: ownerID, Title: title, LeadAgentID: draft.LeadAgentID, MemberAgentIDs: draft.MemberAgentIDs,
+		Mode: draft.Mode, AvatarURL: draft.AvatarURL, CreatedAt: now, UpdatedAt: now,
+	}}
+	if source != nil {
+		c.inherit(source)
+	}
+	if draft.MemoryWrite != nil {
+		c.data.MemoryWrite = *draft.MemoryWrite
+	}
+	if c.data.MemberAgentIDs == nil {
+		c.data.MemberAgentIDs = []string{}
+	}
+	if c.data.Mode == "" {
+		c.data.Mode = defaultMode
+	}
+	return c, nil
+}
+
+func (c *Conversation) inherit(source *Conversation) {
+	if c.data.LeadAgentID == "" {
+		c.data.LeadAgentID = source.data.LeadAgentID
+	}
+	if c.data.MemberAgentIDs == nil {
+		c.data.MemberAgentIDs = slices.Clone(source.data.MemberAgentIDs)
+	}
+	if c.data.Mode == "" {
+		c.data.Mode = source.data.Mode
+	}
+	c.data.MemoryWrite = source.data.MemoryWrite
+	c.useDirectory(source.data.Workspace.Path, source.data.Workspace.CustomID)
+}
+
+func cleanTitle(title string) (string, error) {
+	title = strings.TrimSpace(title)
+	if title == "" {
+		return DefaultTitle, nil
+	}
+	if len([]rune(title)) > maxTitle {
+		return "", fault.Invalid("标题不能超过 200 个字")
+	}
+	return title, nil
+}
+
+// ID 返回编号。
+func (c *Conversation) ID() string { return c.data.ID }
+
+// OwnerID 返回创建者。
+func (c *Conversation) OwnerID() string { return c.data.OwnerID }
+
+// LeadAgentID 返回主智能体，空表示使用默认的。
+func (c *Conversation) LeadAgentID() string { return c.data.LeadAgentID }
+
+// MemberAgentIDs 返回可以参与的智能体，空表示不限制。
+func (c *Conversation) MemberAgentIDs() []string { return slices.Clone(c.data.MemberAgentIDs) }
+
+// Mode 返回默认的执行方式。
+func (c *Conversation) Mode() string { return c.data.Mode }
+
+// MemoryWrite 表示是否把内容写入长期记忆。
+func (c *Conversation) MemoryWrite() bool { return c.data.MemoryWrite }
+
+// WorkspacePath 返回用户指定的已有目录。
+func (c *Conversation) WorkspacePath() string { return c.data.Workspace.Path }
+
+// ManagedID 返回系统创建的工作目录，没有创建时为空。
+func (c *Conversation) ManagedID() string { return c.data.Workspace.ManagedID }
+
+// WorkspaceID 返回当前使用的工作目录，用户指定的优先。
+func (c *Conversation) WorkspaceID() string {
+	if c.data.Workspace.CustomID != "" {
+		return c.data.Workspace.CustomID
+	}
+	return c.data.Workspace.ManagedID
+}
+
+// change 合并修改。归档时自动取消置顶。工作目录要先登记，由 useDirectory 修改。
+func (c *Conversation) change(changes ConversationChanges, now clock.Seconds) error {
+	if changes.Title != nil {
+		title, err := cleanTitle(*changes.Title)
+		if err != nil {
+			return err
+		}
+		c.data.Title = title
+	}
+	set(&c.data.Mode, changes.Mode)
+	set(&c.data.LeadAgentID, changes.LeadAgentID)
+	set(&c.data.MemberAgentIDs, changes.MemberAgentIDs)
+	set(&c.data.MemoryWrite, changes.MemoryWrite)
+	set(&c.data.AvatarURL, changes.AvatarURL)
+	if changes.Archived != nil {
+		c.archive(*changes.Archived, now)
+	}
+	if changes.Pinned != nil {
+		c.pin(*changes.Pinned, now)
+	}
+	return nil
+}
+
+func set[T any](target, value *T) {
+	if value != nil {
+		*target = *value
+	}
+}
+
+func (c *Conversation) archive(on bool, now clock.Seconds) {
+	c.data.Archived, c.data.ArchivedAt = on, stamp(on, now)
+	if on {
+		c.pin(false, now)
+	}
+}
+
+func (c *Conversation) pin(on bool, now clock.Seconds) {
+	c.data.Pinned, c.data.PinnedAt = on, stamp(on, now)
+}
+
+func stamp(on bool, now clock.Seconds) clock.Seconds {
+	if on {
+		return now
+	}
+	return 0
+}
+
+// useDirectory 改用用户指定的目录，path 为空时恢复成系统创建的目录。
+func (c *Conversation) useDirectory(path, id string) {
+	c.data.Workspace.Path, c.data.Workspace.CustomID = path, id
+}
+
+// agentIDs 返回设置里用到的智能体。
+func (c *Conversation) agentIDs() []string {
+	ids := c.MemberAgentIDs()
+	if c.data.LeadAgentID != "" {
+		ids = append(ids, c.data.LeadAgentID)
+	}
+	return ids
+}
+
+// checkAgents 确认设置里的智能体用户都能使用。
+func (c *Conversation) checkAgents(visible []domain.VisibleAgent) error {
+	if id := firstHidden(c.agentIDs(), visible); id != "" {
+		return fault.NotFound("智能体不存在: " + id)
+	}
+	return nil
+}
+
+// firstHidden 返回第一个用户看不到的智能体。
+func firstHidden(ids []string, visible []domain.VisibleAgent) string {
+	for _, id := range ids {
+		if !slices.ContainsFunc(visible, func(one domain.VisibleAgent) bool { return one.ID == id }) {
+			return id
+		}
+	}
+	return ""
+}

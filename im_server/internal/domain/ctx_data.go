@@ -12,8 +12,6 @@ type Request struct {
 	RunID          string
 	// Mode 是用户指定的执行方式，为空时使用会话的设置。
 	Mode string
-	// FileIDs 是不随消息提交的附件，例如回答提问时附带的文件。
-	FileIDs []string
 }
 
 // ChatData 由 chat 写入。
@@ -36,13 +34,13 @@ type ChatData struct {
 // TaskData 由 task 写入。
 type TaskData struct {
 	Run Run
-	// Event 是正在处理的运行事件；StatusChanged 表示它改变了任务的状态。
-	Event         RunEvent
+	// Event 是正在处理的运行事件。
+	Event RunEvent
+	// StatusChanged 表示任务的状态刚刚改变；Changed 表示界面上的任务需要更新。
 	StatusChanged bool
+	Changed       bool
 	// Artifacts 是运行过程中展示过的产物。
 	Artifacts []Artifact
-	// ToDelete 是正在删除的上一次任务编号。
-	ToDelete string
 	// Item 是 agent_flow 返回的提问或审批记录。
 	Item map[string]any
 }
@@ -50,6 +48,8 @@ type TaskData struct {
 // AssetData 由 asset 写入。
 type AssetData struct {
 	Files []File
+	// Held 表示附件已经占用，但消息还没有保存。
+	Held bool
 	// Inputs 是已经传给 agent_flow 的附件。
 	Inputs []InputFile
 	// MessageIDs 是需要确认是否已经保存的消息，清理附件时使用。
