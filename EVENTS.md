@@ -34,7 +34,9 @@
 保存方式：
 
 - 会话事件先写入 MongoDB 的 `im_events`，再推送到 Redis Stream。没有推送成功的由后台任务补发。`task.updated` 只推送，不保存。
-- 运行事件先写入 Redis Stream，再由后台归档到 `agent_flow` 的 `events` 集合。`llm.delta` 不归档。
+- 运行事件先写入 Redis，再由后台归档到 `agent_flow` 的 `events` 集合，流程见 [agent_flow 说明](agent_flow/README.md#运行事件的保存)。`llm.delta` 不保存，丢失一段不影响结果。
+- 重新打开已经结束的运行时，只有保存过的事件。运行还在进行时，只补发还没有输出完的 `llm.delta`，输出完的内容以 `llm.completed` 为准。
+- 浏览器不保存事件。打开页面时重新接收历史，页面内断线时用内存里的游标续传。
 
 ## 事件格式
 
@@ -85,7 +87,7 @@
 | 名称 | 会话流 | 时机和 `payload` |
 | --- | --- | --- |
 | `llm.started`、`llm.completed` | 否 | 一次模型调用的开始和结束。`call_id`、`call_role`、`model`；结束时带 `content` |
-| `llm.delta` | 否 | 正文片段。`call_id`、`delta`、`sequence` |
+| `llm.delta` | 否 | 正文片段，约 50 毫秒合并成一条。`call_id`、`attempt`、`delta`、`sequence` |
 | `llm.call.updated` | 是 | 等待输出、重试或失败。`status`、`attempt`、`max_attempts`、`retry_delay`、`reason`，不含正文 |
 | `agent.think` | 否 | 模型的思考内容。`think` |
 | `agent.tool.reasoning` | 否 | 调用工具的理由。`tool_name`、`reasoning`、`arguments` |
