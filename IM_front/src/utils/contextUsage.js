@@ -20,7 +20,7 @@ export function preferredContextAgent(items, current = '') {
 
 const names = {
   system_prompt: '系统指令', available_tools: '工具定义', pinned_context: '固定上下文',
-  long_term_memory: '长期记忆', skill: '技能', history: '对话历史', user_prompt: '当前任务',
+  long_term_memory: '长期记忆', skill: '技能', knowledge: '知识库', history: '对话历史', user_prompt: '当前任务',
   tool_output: '工具反馈', tool_feedback: '工具反馈', plan_observations: '计划观察',
   user: '当前任务', task: '当前状态', executors: '执行者状态', delegates: '可以委派的智能体',
   executor_status: '执行者状态', available_executors: '执行者定义', state: '当前状态',

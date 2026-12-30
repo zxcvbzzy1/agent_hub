@@ -7,6 +7,7 @@ import { useConversationStore } from '@/stores/conversations'
 import { handleChatEvent } from '@/stores/chatEvents'
 import { EventStream } from '@/utils/eventStream'
 import { redirectToLogin, sessionToken } from '@/utils/session'
+import { allKnowledge } from '@/utils/knowledge'
 import { latestRun, mergeRun, pendingConfirmations } from '@/utils/runs'
 
 // 内置助手，新会话默认由它接收消息
@@ -16,7 +17,7 @@ const byTime = (a, b) => a.created_at - b.created_at || a.message_id.localeCompa
 
 const newDraft = (leadAgentId = ASSISTANT_ID) => ({
   lead_agent_id: leadAgentId, member_agent_ids: [], mode: 'react', memory_write_enabled: false,
-  workspace: { path: '' },
+  workspace: { path: '' }, knowledge: allKnowledge(),
 })
 
 const emptyView = () => ({

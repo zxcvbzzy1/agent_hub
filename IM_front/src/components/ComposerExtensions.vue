@@ -2,14 +2,16 @@
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { CheckOutlined, CloseOutlined, PlusOutlined, RightOutlined } from '@ant-design/icons-vue'
 import ChatAttachments from './ChatAttachments.vue'
+import KnowledgeScope from './knowledge/KnowledgeScope.vue'
 
 const props = defineProps({
   items: { type: Array, default: () => [] }, targetKey: String, disabled: Boolean,
   active: { type: Boolean, default: true },
   mode: { type: String, default: 'react' }, memoryEnabled: Boolean, saving: Boolean, workspacePath: { type: String, default: '' },
+  knowledge: { type: Object, default: undefined },
   importing: Boolean, importProgress: { type: Number, default: 0 },
 })
-defineEmits(['upload', 'reuse', 'remove', 'retry', 'mode-change', 'memory-change', 'save-path', 'import-drop', 'import-files', 'cancel-import'])
+defineEmits(['upload', 'reuse', 'remove', 'retry', 'mode-change', 'memory-change', 'save-path', 'knowledge-change', 'import-drop', 'import-files', 'cancel-import'])
 // “直接处理”是默认方式，选了“先做计划”才在“+”旁边显示标签。
 const modes = [
   { value: 'react', label: '直接处理', hint: '边做边决定，需要时请其他智能体参与' },
@@ -81,6 +83,7 @@ onUnmounted(() => document.removeEventListener('keydown', escape, true))
               <input ref="folderPicker" hidden type="file" webkitdirectory multiple :disabled="locked" @change="$emit('import-files', $event.target.files); $event.target.value = ''" />
               <template v-if="importing"><a-progress :percent="importProgress" size="small" /><a-button size="small" @click="$emit('cancel-import')">取消导入</a-button></template>
             </div>
+            <KnowledgeScope :key="targetKey" :scope="knowledge" :disabled="locked" @change="$emit('knowledge-change', $event)" @navigate="open = false" />
             <div class="menu-row memory-row">
               <span class="menu-main">写入长期记忆<small>关闭后仍会读取已有记忆；明确要求记住、更正或忘记时仍会修改。</small></span>
               <a-switch size="small" :checked="memoryEnabled" :disabled="locked" aria-label="写入长期记忆" @change="$emit('memory-change', $event)" />

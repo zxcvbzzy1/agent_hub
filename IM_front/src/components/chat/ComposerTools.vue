@@ -13,7 +13,7 @@ defineEmits(['inspect-context'])
 const chat = useChatStore()
 const extension = computed(() => ({
   items: props.files.draft.value.items, targetKey: chat.scopeKey, active: props.active, disabled: props.composer.sending.value,
-  mode: chat.settings.mode, memoryEnabled: chat.settings.memory_write_enabled, saving: props.settings.saving.value,
+  mode: chat.settings.mode, memoryEnabled: chat.settings.memory_write_enabled, knowledge: chat.settings.knowledge, saving: props.settings.saving.value,
   workspacePath: props.settings.workspacePath.value, importing: props.settings.importing.value,
   importProgress: props.settings.progress.value,
 }))
@@ -21,7 +21,7 @@ const extension = computed(() => ({
 
 <template>
   <ComposerExtensions v-bind="extension" @upload="files.uploadFiles" @reuse="files.addExisting" @remove="files.removeItem" @retry="files.retry"
-    @mode-change="mode => settings.save({ mode })" @memory-change="value => settings.save({ memory_write_enabled: value })" @save-path="settings.saveWorkspacePath"
+    @mode-change="mode => settings.save({ mode })" @memory-change="value => settings.save({ memory_write_enabled: value })" @save-path="settings.saveWorkspacePath" @knowledge-change="knowledge => settings.save({ knowledge })"
     @import-drop="settings.importDrop" @import-files="settings.importFiles" @cancel-import="settings.cancelImport" />
   <ContextUsage :items="usage.items.value" :loading="usage.loading.value" :scope-key="chat.run?.run_id || chat.scopeKey" @refresh="usage.refresh"
     @inspect="agentId => $emit('inspect-context', agentId)" />
