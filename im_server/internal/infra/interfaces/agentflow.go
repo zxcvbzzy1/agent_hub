@@ -251,6 +251,12 @@ type DeploymentGateway interface {
 	DownloadDeployment(ctx context.Context, ownerID, id string) (io.ReadCloser, error)
 }
 
+// ModelMetrics 查询模型性能。结果由 agent_flow 定义，原样返回。
+type ModelMetrics interface {
+	// GetModelPerformance 的 period 是 24h、7d 或 30d，时间分组从 utcOffsetMinutes 对应时区的整点或零点开始。
+	GetModelPerformance(ctx context.Context, userID, period string, utcOffsetMinutes int) (map[string]any, error)
+}
+
 // MemoryFilter 是记忆列表的筛选条件。
 type MemoryFilter struct {
 	Query          string

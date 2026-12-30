@@ -16,6 +16,7 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/status"
+	"google.golang.org/protobuf/types/known/structpb"
 
 	pb "agenthub/gen/agentflow/v1"
 	"agenthub/internal/infra/interfaces"
@@ -110,6 +111,17 @@ func (f *fakeWorkspaces) DownloadDeployment(_ *pb.DownloadDeploymentRequest, str
 	return stream.Send(&pb.DownloadDeploymentResponse{Item: &pb.DownloadDeploymentResponse_Sha256{Sha256: hex.EncodeToString(sum[:])}})
 }
 
+type fakeMetrics struct {
+	pb.UnimplementedMetricsServiceServer
+}
+
+// GetModelPerformance 把收到的参数原样返回。
+func (fakeMetrics) GetModelPerformance(_ context.Context, request *pb.GetModelPerformanceRequest) (*pb.GetModelPerformanceResponse, error) {
+	item, err := structpb.NewStruct(map[string]any{"user": request.GetUserId(), "range": request.GetRange(),
+		"offset": request.GetUtcOffsetMinutes()})
+	return &pb.GetModelPerformanceResponse{Item: item}, err
+}
+
 func connect(t *testing.T, runs *fakeRuns, workspaces *fakeWorkspaces) *Client {
 	t.Helper()
 	listener, err := (&net.ListenConfig{}).Listen(t.Context(), "tcp", "127.0.0.1:0")
@@ -117,6 +129,7 @@ func connect(t *testing.T, runs *fakeRuns, workspaces *fakeWorkspaces) *Client {
 	server := grpc.NewServer()
 	pb.RegisterRunServiceServer(server, runs)
 	pb.RegisterWorkspaceServiceServer(server, workspaces)
+	pb.RegisterMetricsServiceServer(server, fakeMetrics{})
 	go func() { _ = server.Serve(listener) }()
 	t.Cleanup(server.Stop)
 	client, err := Dial(Options{Address: listener.Addr().String(), Token: "secret"})
@@ -217,4 +230,14 @@ func TestRemoteAddressNeedsTLS(t *testing.T) {
 	for _, address := range []string{"127.0.0.1:1", "localhost:1", "[::1]:1"} {
 		assert.True(t, isLoopback(address), address)
 	}
+}
+
+// 西半球的时区是负数，不能被截成 0。
+func TestModelPerformanceKeepsNegativeOffset(t *testing.T) {
+	client := connect(t, &fakeRuns{}, &fakeWorkspaces{})
+	item, err := client.GetModelPerformance(t.Context(), "u", "7d", -300)
+	require.NoError(t, err)
+	assert.EqualValues(t, "u", item["user"])
+	assert.EqualValues(t, "7d", item["range"])
+	assert.EqualValues(t, -300, item["offset"])
 }

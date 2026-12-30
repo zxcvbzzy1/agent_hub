@@ -43,7 +43,7 @@ cmd → api、worker → flow → domain → infra/interfaces ← infra 的各�
 | `chat` | 会话、消息、收藏 |
 | `task` | 启动、取消和跟踪任务，智能体卡片 |
 | `asset` | 附件、上传的产物和打包下载 |
-| `agent` | 智能体、技能、部署、工作目录和记忆，数据都在 `agent_flow` |
+| `agent` | 智能体、技能、部署、工作目录、记忆和模型性能，数据都在 `agent_flow` |
 | `notification` | 事件的保存、推送和补发 |
 
 业务之间不互相导入。只涉及一个业务的请求，`api` 直接调用这个业务；涉及多个业务的请求走 `flow`。

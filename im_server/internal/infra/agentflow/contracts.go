@@ -14,5 +14,6 @@ var (
 	_ interfaces.MemoryStore         = (*Client)(nil)
 	_ interfaces.MemoryBatches       = (*Client)(nil)
 	_ interfaces.MemorySettings      = (*Client)(nil)
+	_ interfaces.ModelMetrics        = (*Client)(nil)
 	_ interfaces.InputFileGateway    = (*InputFiles)(nil)
 )

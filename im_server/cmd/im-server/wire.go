@@ -53,7 +53,7 @@ func wire(cfg config.Config, c connections, logger *slog.Logger) (*worker.Worker
 		Artifacts: asset.NewArtifactService(asset.ArtifactDeps{Artifacts: mongo.NewArtifacts(c.mongo), Blobs: c.artifacts,
 			Deployments: c.flow, IDs: ids, Registry: registry, Now: now, Logger: logger}),
 		Agents: services.Agents, Skills: agent.NewSkillService(c.flow), Deployments: agent.NewDeploymentService(c.flow),
-		Memory: services.Memories, Logger: logger,
+		Memory: services.Memories, Performance: agent.NewPerformanceService(c.flow), Logger: logger,
 		Checks: map[string]api.Pinger{"mongo": c.mongo, "redis": c.redis, "agent_flow": c.flow},
 	}, nil
 }

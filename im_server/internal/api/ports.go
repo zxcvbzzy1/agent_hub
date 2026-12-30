@@ -158,6 +158,11 @@ type DeploymentService interface {
 	Download(ctx context.Context, ownerID, id string) (io.ReadCloser, error)
 }
 
+// PerformanceService 查询模型性能。
+type PerformanceService interface {
+	GetModelPerformance(ctx context.Context, userID, period string, utcOffsetMinutes int) (map[string]any, error)
+}
+
 // MemoryService 管理长期记忆、整理批次和设置。
 type MemoryService interface {
 	DeleteMemory(ctx context.Context, userID, blockID string) (map[string]any, error)

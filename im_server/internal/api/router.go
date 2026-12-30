@@ -28,6 +28,7 @@ type Deps struct {
 	Skills         SkillService
 	Deployments    DeploymentService
 	Memory         MemoryService
+	Performance    PerformanceService
 	Checks         map[string]Pinger
 	Logger         *slog.Logger
 	AllowedOrigins []string
@@ -141,6 +142,7 @@ func (h handler) catalogRoutes(r *gin.RouterGroup) {
 	r.PATCH("/agents/:id/tool-config", h.updateToolConfig)
 	r.GET("/contexts", h.listContexts)
 	r.GET("/tools", h.listTools)
+	r.GET("/model-performance", h.modelPerformance)
 
 	r.GET("/skills", h.listSkills)
 	r.POST("/skills", h.createSkill)

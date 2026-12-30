@@ -54,6 +54,7 @@ const retryPolicy = `{"methodConfig":[{"name":[
 {"service":"agentflow.v1.CatalogService","method":"ListContexts"},
 {"service":"agentflow.v1.CatalogService","method":"ListTools"},
 {"service":"agentflow.v1.CatalogService","method":"GetToolConfig"},
+{"service":"agentflow.v1.MetricsService","method":"GetModelPerformance"},
 {"service":"agentflow.v1.SkillService","method":"ListSkills"},
 {"service":"agentflow.v1.SkillService","method":"GetSkill"},
 {"service":"agentflow.v1.WorkspaceService","method":"ListMissingInputFiles"},
@@ -74,6 +75,7 @@ type Client struct {
 	runs       pb.RunServiceClient
 	catalog    pb.CatalogServiceClient
 	memories   pb.MemoryServiceClient
+	metrics    pb.MetricsServiceClient
 	skills     pb.SkillServiceClient
 	workspaces pb.WorkspaceServiceClient
 	health     healthpb.HealthClient
@@ -98,8 +100,9 @@ func Dial(options Options) (*Client, error) {
 	}
 	return &Client{
 		conn: conn, runs: pb.NewRunServiceClient(conn), catalog: pb.NewCatalogServiceClient(conn),
-		memories: pb.NewMemoryServiceClient(conn), skills: pb.NewSkillServiceClient(conn),
-		workspaces: pb.NewWorkspaceServiceClient(conn), health: healthpb.NewHealthClient(conn),
+		memories: pb.NewMemoryServiceClient(conn), metrics: pb.NewMetricsServiceClient(conn),
+		skills: pb.NewSkillServiceClient(conn), workspaces: pb.NewWorkspaceServiceClient(conn),
+		health: healthpb.NewHealthClient(conn),
 	}, nil
 }
 
