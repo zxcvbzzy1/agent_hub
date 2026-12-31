@@ -182,19 +182,3 @@ class MongoContextSnapshots:
 
     def delete_run(self, run_id: str) -> int:
         return self._store.delete_many(self.collection, {"run_id": run_id})
-
-
-class MongoMemoryPages:
-    """记忆管理界面的分页查询。"""
-
-    collection = "long_memory_blocks"
-
-    def __init__(self, store: DocumentStore):
-        self._store = store
-        store.ensure_index(self.collection, [("user_id", 1), ("updated_at", -1), ("block_id", 1)])
-
-    def page_blocks(self, query: Record, *, page: int, page_size: int) -> tuple[list[Record], int]:
-        rows = self._store.find_many(
-            self.collection, query, sort=[("updated_at", -1), ("block_id", 1)], skip=(page - 1) * page_size,
-            limit=page_size, projection={"_usage_run_ids": False})
-        return rows, self._store.count(self.collection, query)

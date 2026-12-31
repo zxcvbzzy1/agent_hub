@@ -3,55 +3,45 @@ from __future__ import annotations
 
 import json
 from collections.abc import Callable
-from dataclasses import dataclass, field
-from typing import Any
+from dataclasses import replace
+from typing import Any, Protocol
 
 from domain.agent.definition import AgentDefinition
 from domain.agent.delegation import DelegationScope
 from domain.agent.images import ImageReference
 from domain.agent.prompts import executor_prompt, planner_role
-from domain.context.context import ContextEngine
-from domain.knowledge.models import KnowledgeSource
-from domain.memory.long.document import MemoryDocumentSnapshot
+from domain.ctx import ContextProvider, Ctx
+from domain.ctx_data import RunScope, TaskData
 
 
-def initial_state() -> dict[str, Any]:
-    return {"prompt": "", "final": "", "think": "", "is_finished": False, "finish_reason": "",
-            "tool_history": [], "last_tool_ok": True, "retry": 0, "plan": {}}
+class AgentMemory(Protocol):
+    """智能体用到的短期记忆。"""
+
+    def store(self, field: str, key: str, raw: str) -> int: ...
+
+    def count(self, field: str, key: str) -> int: ...
+
+    def clear_field(self, field: str) -> None: ...
 
 
-@dataclass(frozen=True)
-class RunScope:
-    """同一次运行里所有智能体共用的信息。"""
+class AgentContext(Protocol):
+    """智能体用到的上下文引擎。"""
 
-    run_id: str
-    work_path: str
-    pinned_context: tuple[str, ...] = ()
-    memory: MemoryDocumentSnapshot = field(default_factory=MemoryDocumentSnapshot)
-    memory_enabled: bool = False
-    owner_id: str = ""
-    workspace_id: str = ""
-    # 这次可以查的知识库，为空时不提供查资料的工具。
-    knowledge: tuple[KnowledgeSource, ...] = ()
-    # 所属的会话，用来查找会话里已经允许的操作。
-    conversation_id: str = ""
+    providers: list[ContextProvider]
 
-    def __post_init__(self):
-        if not self.run_id or not self.work_path:
-            raise ValueError("必须指定运行编号和工作目录")
+    def get_memory(self) -> AgentMemory: ...
 
 
 class Agent:
     """一次运行专用的实例，不在运行之间共享。"""
 
-    def __init__(self, definition: AgentDefinition, context: ContextEngine, run: RunScope, *,
+    def __init__(self, definition: AgentDefinition, context: AgentContext, run: RunScope, *,
                  parent_agent_id: str = "", temporary: bool = False):
         self.definition = definition
         self.context_engine = context
-        self.run = run
+        self.ctx = Ctx(run)
         self.parent_agent_id = parent_agent_id
         self.temporary = temporary
-        self.states = initial_state()
         # 附加在角色提示词后面的规则。
         self.guides: list[str] = []
         self.delegation: DelegationScope | None = None
@@ -62,6 +52,10 @@ class Agent:
         self.completion_check: Callable[[], str | None] | None = None
         # 运行中收到并且已经读到的消息，同一次运行后面的推理也要看到。None 表示不接收，只有主智能体接收。
         self.guidance: list[str] | None = None
+
+    @property
+    def run(self) -> RunScope:
+        return self.ctx.run
 
     @property
     def run_id(self) -> str:
@@ -92,7 +86,7 @@ class Agent:
         return self.definition.model_kind == "vlm"
 
     @property
-    def memory(self):
+    def memory(self) -> AgentMemory:
         return self.context_engine.get_memory()
 
     def identity(self) -> dict[str, Any]:
@@ -119,10 +113,10 @@ class Agent:
         if not keep_history:
             self.memory.clear_field("agent_history")
         self.image_files.clear()
-        self.states.update(initial_state(), prompt=prompt)
+        self.ctx.task = TaskData(prompt=prompt)
 
     def finish(self, final: str, reason: str = "") -> None:
-        self.states.update(is_finished=True, final=final or reason, finish_reason=reason)
+        self.ctx.task = replace(self.ctx.task, is_finished=True, final=final or reason, finish_reason=reason)
 
     def remember_dialogue(self, prompt: str, final: str) -> None:
         if prompt or final:
@@ -140,9 +134,9 @@ class Agent:
         self.memory.store("tool_respond", tool_name,
             f"[Thought] {think.strip()}\n[Action] {tool_name}  | 理由: {reasoning}\n"
             f"[Args] {args_text}\n[Observation] {respond}")
-        self.states["tool_history"].append(tool_name)
-        self.states["last_tool_ok"] = success
-        self.states["retry"] = 0 if success else self.states["retry"] + 1
+        task = self.ctx.task
+        self.ctx.task = replace(task, tool_history=(*task.tool_history, tool_name), last_tool_ok=success,
+                                retry=0 if success else task.retry + 1)
 
     def record_error(self, key: str, text: str) -> None:
         self.memory.store("error", key, text)

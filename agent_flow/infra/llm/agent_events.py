@@ -28,7 +28,7 @@ class AgentEvents:
     async def finish(self, agent: Agent, final: str, reason: str) -> None:
         agent.finish(final, reason)
         await self._calls.publish(agent, "agent.final", {
-            "finish_reason": reason, "final": agent.states["final"]})
+            "finish_reason": reason, "final": agent.ctx.task.final})
 
     async def plan_generated(self, planner: Agent, data: dict[str, Any]) -> None:
         await self._calls.publish(planner, "planner.plan.generated", {

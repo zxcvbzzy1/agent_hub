@@ -10,7 +10,7 @@ from typing import Any
 from application.ports.agents import GUIDANCE_TITLE, TOOL_SUMMARY_TITLE, ModelLimits
 from domain.agent.agent import Agent
 from domain.execution import current_execution_id
-from domain.memory.long.chunking import EstimatedTokenCounter
+from domain.text import EstimatedTokenCounter
 from domain.tool import Tool
 
 IMAGE_TOKENS = 1024

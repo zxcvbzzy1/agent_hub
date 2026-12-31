@@ -8,7 +8,7 @@ from application.events import RunEvents
 from application.ports.agents import AgentTextModel
 from domain.agent.agent import Agent
 from domain.execution import ensure_execution_active
-from domain.memory.long.chunking import EstimatedTokenCounter
+from domain.text import EstimatedTokenCounter
 
 log = logging.getLogger(__name__)
 COMPACTION_ROLE = "context_compaction"

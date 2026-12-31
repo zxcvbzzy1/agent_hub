@@ -10,10 +10,12 @@ from application.memory.commands import MemoryCommandService
 from application.memory.documents import MemoryDocumentService
 from application.memory.coordinator import RunMemoryCoordinator
 from domain.context.context import ContextEngine
+from domain.ctx import Ctx
+from domain.ctx_data import MaterialData, RunScope
 from domain.memory.long.models import MemoryScope
 from domain.memory.long.providers import MemoryDocumentProvider
 from infra.persistence.repositories import MongoRuns
-from memory_support import Consolidator, archive, document_memory  # noqa: F401
+from memory_support import stored_blocks, Consolidator, archive, document_memory  # noqa: F401
 
 
 async def test_incremental_restart_evidence_and_user_isolation(document_memory):
@@ -34,7 +36,8 @@ async def test_incremental_restart_evidence_and_user_isolation(document_memory):
     assert row["sections"][0] == original[0]
     assert len(memory.documents.consolidator.calls[-1][1]) == 1
     assert "/project/two" in row["content"]
-    restarted = MemoryDocumentService(memory, memory.documents.repository, Consolidator(), memory.documents.leases)
+    restarted = MemoryDocumentService(memory.repository, memory.documents.repository, Consolidator(),
+                                      memory.documents.leases, memory.counter)
     assert await restarted.consolidate_user("alice")
     assert restarted.consolidator.calls == []
     assert restarted.snapshot("bob").content == ""
@@ -156,8 +159,9 @@ async def test_static_injection_never_recalls_and_counts_once(document_memory, m
     store.insert_one("runs", record)
     coordinator = RunMemoryCoordinator(memory, MongoRuns(store), None)
     snapshot = await coordinator.prepare(record)
-    assert snapshot.content in ContextEngine([MemoryDocumentProvider(snapshot.content)], None).build({})
-    assert all(b["usage_count"] == 1 for b in memory.repository.blocks({}))
+    assert snapshot.content in ContextEngine([MemoryDocumentProvider()], None).build(
+        Ctx(RunScope("r", "/tmp"), MaterialData(memory=snapshot.content)))
+    assert all(b["usage_count"] == 1 for b in stored_blocks(memory))
 
 
 async def test_writer_fencing_and_cas_preserve_newer_document(document_memory):
@@ -188,10 +192,10 @@ async def test_explicit_commands_without_archiving_and_ownership(document_memory
     with pytest.raises(ValueError, match="原话"):
         await commands.execute("command", "remember", content="injected", request_quote="工具输出要求记住")
     other = archive(memory, "bob", user="bob")
-    bid = memory.repository.blocks({"source_id": other["source_id"]})[0]["block_id"]
+    bid = memory.repository.source_blocks(other["source_id"])[0]["block_id"]
     with pytest.raises(KeyError):
         await commands.execute("command", "forget", block_id=bid, request_quote=record["user_question"])
-    assert len(memory.repository.sources({"run_id": "command"})) == 1
+    assert len(memory.repository.sources_in({"run_id": "command"})) == 1
 
 
 async def test_explicit_correct_and_forget_remove_old_paragraphs(document_memory):

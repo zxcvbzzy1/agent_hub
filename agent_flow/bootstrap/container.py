@@ -21,7 +21,6 @@ from application.execution.questions import SystemQuestions
 from application.memory.commands import MemoryCommandService
 from application.memory.coordinator import RunMemoryCoordinator
 from application.memory.management import MemoryManagementService
-from application.memory.service import LongTermMemoryService
 from application.metrics.service import ModelPerformanceService
 from application.permissions import PermissionService
 from application.ports.agents import Observer
@@ -30,24 +29,7 @@ from application.runs.answers import QuestionAnswerService
 from application.runs.executor import RunExecutor, RunLimits
 from application.runs.service import RunService
 from application.runs.state import RunStates
-from application.tooling.agent_tools import (
-    ask_user_tool,
-    delegate_agent_tool,
-    load_images_tool,
-    manage_memory_tool,
-    recall_skill_tool,
-)
-from application.tooling.artifacts import inline_artifact_tool
-from application.tooling.conversations import (
-    create_conversation_tool,
-    read_conversation_tool,
-    send_conversation_message_tool,
-)
-from application.tooling.creation import create_agent_tool
-from application.tooling.deploy import deploy_tool
-from application.tooling.diff_editor import diff_editor_tool
 from application.tooling.invoker import ToolInvoker
-from application.tooling.knowledge import read_knowledge_tool, search_knowledge_tool
 from application.tooling.registry import ToolRegistry
 from application.training.recorder import TrainingRecorder
 from application.training.service import TrainingExportService
@@ -60,11 +42,14 @@ from bootstrap.long_memory import build_long_memory
 from bootstrap.models import build_models
 from bootstrap.observability import build_observer
 from bootstrap.settings import Settings
+from bootstrap.tools import register_tools
 from domain.skill.registry import SkillRegistry
 from domain.skill.retriever import BM25SkillRetriever
 from infra.deploy.manager import DeploymentManager
+from infra.files.work_files import LocalWorkFiles
 from infra.llm.images import ImageRuntime
 from infra.llm.text_model import ModelDirectory, StreamingTextModel
+from infra.memory.pages import MongoMemoryPages
 from infra.memory.settings import MongoMemorySettings
 from infra.observability.secrets import SecretMask
 from infra.persistence.model_calls import MongoModelCalls
@@ -75,19 +60,17 @@ from infra.persistence.repositories import (
     MongoContexts,
     MongoContextSnapshots,
     MongoInputFiles,
-    MongoMemoryPages,
     MongoPermissions,
     MongoRuns,
     MongoWorkspaces,
 )
 from infra.persistence.training_turns import MongoTrainingTurns
 from infra.runtime.redis_runtime import RedisRuntime
+from infra.shell.process import LocalShell
 from infra.skills.files import SkillFileStore
 from infra.storage.inputs import LocalFileStore
 from infra.storage.training import LocalTrainingImages
 from infra.storage.workspaces import LocalWorkspaceStorage
-from infra.tools.files import file_tool
-from infra.tools.shell import bash_tool
 from rpc.server import Services
 
 log = logging.getLogger(__name__)
@@ -110,7 +93,7 @@ class Container:
         self.registry = ToolRegistry()
         self.confirmations = HumanConfirmationService(self.runtime, self.events, self.runs)
         self.permissions = PermissionService(
-            MongoPermissions(self.store), self.confirmations, lambda name: self.registry.get(name) is not None)
+            MongoPermissions(self.store), self.confirmations, self.registry.approval_configurable)
         self.invoker = ToolInvoker(self.registry, self.events, self.confirmations, self.permissions, self.observer)
         self._build_catalog()
         self._build_workspaces()
@@ -138,9 +121,10 @@ class Container:
 
     def _build_memory(self) -> None:
         preferences = MongoMemorySettings(self.store)
-        self.memory: LongTermMemoryService = build_long_memory(self.settings, self.store, preferences,
-                                                               self._data / "long_memory")
-        self.memory_management = MemoryManagementService(self.memory, MongoMemoryPages(self.store), preferences)
+        self.long_memory = build_long_memory(self.settings, self.store, preferences, self._data / "long_memory")
+        self.memory = self.long_memory.service
+        self.memory_management = MemoryManagementService(self.memory, self.long_memory.processing,
+                                                         MongoMemoryPages(self.store), preferences)
 
     def _build_execution(self) -> None:
         limits, observer = self.settings.runner, self.observer
@@ -164,7 +148,11 @@ class Container:
                                     tracing=bool(self.settings.langfuse.base_url))
         executor = AgentExecutionService(runner, images, self.retriever)
         assembler = AgentAssembler(self.contexts, ContextCompactor(text, self.events))
-        self._register_tools(executor, DelegationService(assembler, executor, self.events, observer))
+        register_tools(
+            self.registry, shell=LocalShell(self.settings.workspace.root), files=LocalWorkFiles(), skills=self.retriever,
+            edits=self.edits, deployments=self.deployments, executor=executor, confirmations=self.confirmations,
+            memory=MemoryCommandService(self.memory, self.runs),
+            delegation=DelegationService(assembler, executor, self.events, observer), knowledge=self.knowledge.retriever)
         coordinator = RunMemoryCoordinator(self.memory, self.runs, self.events)
         states = RunStates(self.runs, self.runtime, coordinator, snapshots, self.recorder)
         self.run_service = RunService(
@@ -176,19 +164,6 @@ class Container:
                 questions=questions, observer=observer, knowledge=self.knowledge.service,
                 build_step_context=self.contexts.build_engine,
                 limits=RunLimits(limits.max_parallel_agents, limits.max_delegations, limits.max_replan_rounds)))
-
-    def _register_tools(self, executor: AgentExecutionService, delegation: DelegationService) -> None:
-        for binding in (
-                bash_tool(self.settings.workspace.root), file_tool(), recall_skill_tool(self.retriever), diff_editor_tool(self.edits),
-                deploy_tool(self.deployments), inline_artifact_tool(), load_images_tool(executor),
-                ask_user_tool(self.confirmations), manage_memory_tool(MemoryCommandService(self.memory, self.runs)),
-                delegate_agent_tool(delegation), search_knowledge_tool(self.knowledge.retriever),
-                read_knowledge_tool(self.knowledge.retriever)):
-            self.registry.add(binding)
-        # 可以分配给新智能体的工具从已经登记的工具里选，所以最后登记。
-        self.registry.add(create_agent_tool(self.confirmations, [tool.name for tool in self.registry.tools()]))
-        for create in (create_conversation_tool, send_conversation_message_tool, read_conversation_tool):
-            self.registry.add(create(self.confirmations))
 
     # ── 启动和停止 ───────────────────────────────────────────────
 
@@ -207,8 +182,8 @@ class Container:
         await self.performance.prepare()
         await self.runtime.start()
         await self.deployments.start()
-        await self.memory.processing.start()
-        await self.memory.documents.start()
+        await self.long_memory.processing.start()
+        await self.long_memory.documents.start()
         await asyncio.to_thread(self.knowledge.service.resume_deletions)
         await self.knowledge.processor.start()
 
@@ -216,8 +191,8 @@ class Container:
         """先停止运行中的任务，再关闭它们依赖的连接。某一步出错不影响后面的步骤。"""
         for name, step in (("runs", self.runtime.close), ("deployments", self.deployments.close),
                            ("knowledge", self.knowledge.processor.close),
-                           ("memory documents", self.memory.documents.close),
-                           ("memory processing", self.memory.processing.close), ("text model", self.models.text.close),
+                           ("memory documents", self.long_memory.documents.close),
+                           ("memory processing", self.long_memory.processing.close), ("text model", self.models.text.close),
                            ("vision model", self.models.vision.close), ("model calls", self.model_calls.close)):
             try:
                 await step()

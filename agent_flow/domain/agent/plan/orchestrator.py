@@ -3,25 +3,27 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import Awaitable, Callable
-from dataclasses import dataclass, field
+from dataclasses import replace
 from typing import Any, Protocol
 
 from domain.agent.agent import Agent
 from domain.agent.plan.model import Plan, PlanStep
 from domain.agent.plan.replan import apply_replan
-from domain.context.context import ContextEngine
+from domain.ctx import Ctx
+from domain.ctx_data import PlanData
 
+PLAN_FINISHED = "计划编排执行完成"
 InvalidReplanHandler = Callable[[Agent, str], Awaitable[str]]
 
 
 class PlanCrew(Protocol):
     """计划需要的智能体能力，由应用层提供。"""
 
-    async def generate_plan(self, planner: Agent, state: dict, executor_ids: list[str]) -> list[dict]: ...
+    async def generate_plan(self, planner: Agent, executor_ids: list[str]) -> list[dict]: ...
 
-    async def replan(self, planner: Agent, state: dict) -> dict[str, Any]: ...
+    async def replan(self, planner: Agent) -> dict[str, Any]: ...
 
-    async def summarize(self, planner: Agent, state: dict) -> str: ...
+    async def summarize(self, planner: Agent) -> str: ...
 
     async def execute(self, executor: Agent, prompt: str, step_id: str) -> None: ...
 
@@ -30,22 +32,14 @@ class PlanEvents(Protocol):
     async def publish(self, name: str, payload: dict[str, Any]) -> None: ...
 
 
-@dataclass
-class OrchestratorState:
-    prompt: str = ""
-    executors: dict[str, dict] = field(default_factory=dict)
-    plan: dict = field(default_factory=dict)
-    pinned_context: list[str] = field(default_factory=list)
-    final: str = ""
-    finish_reason: str = ""
+class StepContext(Protocol):
+    """按计划步骤生成交给执行者的任务说明。"""
 
-    def context(self, **extra: Any) -> dict[str, Any]:
-        return {"prompt": self.prompt, "executors": self.executors, "plan": self.plan, "final": self.final,
-                "finish_reason": self.finish_reason, "pinned_context": self.pinned_context, **extra}
+    def build(self, c: Ctx) -> str: ...
 
 
 class PlanOrchestrator:
-    def __init__(self, planner: Agent, executors: dict[str, Agent], step_context: ContextEngine, *,
+    def __init__(self, planner: Agent, executors: dict[str, Agent], step_context: StepContext, *,
                  crew: PlanCrew, events: PlanEvents, on_invalid_replan: InvalidReplanHandler,
                  max_replan_rounds: int = 5):
         self.planner, self.executors = planner, executors
@@ -53,23 +47,22 @@ class PlanOrchestrator:
         self.crew, self.events = crew, events
         self.on_invalid_replan = on_invalid_replan
         self.max_replan_rounds = max_replan_rounds
-        self.state = OrchestratorState(pinned_context=planner.states.get("pinned_context") or [])
         self._replan_rounds = 0
         self._reported_failures: set[str] = set()
         self._locks = {agent_id: asyncio.Lock() for agent_id in executors}
 
-    async def start(self, prompt: str) -> None:
-        self.state.prompt = prompt
-        self.state.executors = self._executor_status()
+    async def start(self, prompt: str) -> str:
+        """执行到计划结束，返回最终结果。计划的内容在 planner.ctx.plan 里。"""
+        self.planner.ctx.plan = PlanData(executors=self._executor_status())
         self.planner.begin(prompt, keep_history=True)
         await self.events.publish("workflow.started", {"prompt": prompt})
         plan = Plan()
-        plan.add_steps(await self.crew.generate_plan(self.planner, self.state.context(), list(self.executors)))
+        plan.add_steps(await self.crew.generate_plan(self.planner, list(self.executors)))
         await self._sync("plan.generated", plan)
         await self._execute(plan)
-        self.state.final = await self.crew.summarize(self.planner, self.state.context())
-        self.state.finish_reason = "计划编排执行完成"
-        self.planner.remember_dialogue(prompt, self.state.final)
+        final = await self.crew.summarize(self.planner)
+        self.planner.remember_dialogue(prompt, final)
+        return final
 
     async def _execute(self, plan: Plan) -> None:
         while True:
@@ -92,9 +85,8 @@ class PlanOrchestrator:
                 return
 
     async def _sync(self, event: str, plan: Plan) -> None:
-        self.state.plan = plan.to_dict()
-        self.state.executors = self._executor_status()
-        await self.events.publish(event, {"plan": self.state.plan})
+        self.planner.ctx.plan = PlanData(plan.to_dict(), self._executor_status())
+        await self.events.publish(event, {"plan": self.planner.ctx.plan.plan})
         for step in plan.steps:
             if step.status == "failed" and step.step_id not in self._reported_failures:
                 self._reported_failures.add(step.step_id)
@@ -111,7 +103,8 @@ class PlanOrchestrator:
 
     def _executor_status(self) -> dict[str, dict]:
         return {agent_id: {"name": agent.name, "description": agent.description,
-                           **{key: agent.states.get(key) for key in ("is_finished", "final", "finish_reason")}}
+                           "is_finished": agent.ctx.task.is_finished, "final": agent.ctx.task.final,
+                           "finish_reason": agent.ctx.task.finish_reason}
                 for agent_id, agent in self.executors.items()}
 
     @staticmethod
@@ -125,13 +118,14 @@ class PlanOrchestrator:
             executor = self.executors[step.executor_id]
             step.status = "in_progress"
             await self._publish_step("plan.step.started", step, plan)
-            prompt = self.step_context.build(self.state.context(
-                plan=plan.to_dict(), executors=self._executor_status(), current_step=step.to_dict()))
+            # 步骤会并行执行，各用一份副本，不修改编排者的 Ctx。
+            prompt = self.step_context.build(replace(self.planner.ctx, plan=PlanData(
+                plan.to_dict(), self._executor_status(), step.to_dict())))
             try:
                 await self.crew.execute(executor, prompt, step.step_id)
-                finished = executor.states["is_finished"]
+                finished = executor.ctx.task.is_finished
                 step.status = "done" if finished else "failed"
-                step.status_reason = executor.states["finish_reason"] or ("执行完成" if finished else "执行失败")
+                step.status_reason = executor.ctx.task.finish_reason or ("执行完成" if finished else "执行失败")
             except Exception as exc:
                 step.status, step.status_reason = "failed", f"执行异常: {exc}"
             step.result_observation = _observation(step, executor)
@@ -149,7 +143,7 @@ class PlanOrchestrator:
         self._replan_rounds += 1
         attempts = 0
         while True:
-            decision = await self.crew.replan(self.planner, self.state.context())
+            decision = await self.crew.replan(self.planner)
             try:
                 action = self._apply_decision(plan, decision)
                 break
@@ -184,10 +178,10 @@ class PlanOrchestrator:
 
 
 def _observation(step: PlanStep, executor: Agent) -> str:
-    states = executor.states
+    task = executor.ctx.task
     return "\n".join([f"executor_id={step.executor_id}", f"status={step.status}",
-                      f"finish_reason={states['finish_reason'] or step.status_reason}",
-                      f"last_tool_ok={states['last_tool_ok']}", f"final={states['final']}"])
+                      f"finish_reason={task.finish_reason or step.status_reason}",
+                      f"last_tool_ok={task.last_tool_ok}", f"final={task.final}"])
 
 
 def _fail_blocked(pending: list[PlanStep], plan: Plan) -> None:

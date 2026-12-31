@@ -5,7 +5,7 @@ import re
 from collections.abc import Iterable, Iterator
 
 from domain.knowledge.models import Chunk, Section
-from domain.memory.long.chunking import EstimatedTokenCounter, LineChunker
+from domain.text import EstimatedTokenCounter, LineChunker
 
 TARGET_TOKENS = 500
 # 一个字符最多算 1 个 token，所以不超过这个长度的行不需要再切。

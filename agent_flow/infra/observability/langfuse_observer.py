@@ -70,7 +70,7 @@ class LangfuseObserver:
             yield span
 
     def agent(self, agent: Agent, phase: str) -> AbstractContextManager[Any]:
-        return self._manual(name=agent.name, as_type="agent", input=agent.states.get("prompt"),
+        return self._manual(name=agent.name, as_type="agent", input=agent.ctx.task.prompt,
                             metadata={**agent.identity(), "phase": phase})
 
     def tool(self, agent: Agent, name: str, arguments: dict[str, Any]) -> AbstractContextManager[Any]:

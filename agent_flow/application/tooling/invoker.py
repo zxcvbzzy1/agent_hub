@@ -9,11 +9,12 @@ from typing import Any
 
 from application.events import HumanConfirmationService, RunEvents
 from application.permissions import PermissionService
-from application.ports.agents import Observer, ToolBinding
+from application.ports.agents import Observer
+from application.tooling.binding import ToolBinding, ToolContext
 from application.tooling.registry import ToolRegistry
 from domain.agent.agent import Agent
 from domain.execution import ensure_execution_active
-from domain.tool import ReviewDecision, Tool, ToolContext, ToolError, ToolResult
+from domain.tool import ReviewDecision, Tool, ToolError, ToolResult
 
 log = logging.getLogger(__name__)
 

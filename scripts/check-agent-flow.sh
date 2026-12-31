@@ -6,6 +6,7 @@ python="${PYTHON:-python3}"
 bin="$(dirname "$("$python" -c 'import sys; print(sys.executable)')")"
 
 PYTHONPATH=. "$bin/lint-imports"
+"$python" ../scripts/check_agent_flow_rules.py
 "$bin/ruff" check .
 # 函数不超过 80 行，文件不超过 800 行，生成的代码除外。
 "$python" -m lizard -l python -L 80 -C 1000 -a 1000 -w -x "./gen/*" .

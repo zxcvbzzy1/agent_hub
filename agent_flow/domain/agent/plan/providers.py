@@ -1,15 +1,15 @@
 """计划相关的上下文来源。"""
 from __future__ import annotations
 
-from domain.context.providers import ContextProvider
+from domain.ctx import ContextProvider, Ctx
 
 
 class AvailableExecutorsProvider(ContextProvider):
     """可用执行者能力说明，供 PlanAgent 选择合适 executor。"""
     name = "available_executors"
 
-    def get(self, state: dict) -> list[str]:
-        executors = state.get("executors", {})
+    def get(self, c: Ctx) -> list[str]:
+        executors = c.plan.executors
         if not executors:
             return ["## 可用执行者\n当前没有可用执行者。"]
 
@@ -30,8 +30,8 @@ class ExecutorStatusProvider(ContextProvider):
     """当前可用执行者状态，供 PlanAgent 规划和编排。"""
     name = "executors"
 
-    def get(self, state: dict) -> list[str]:
-        executors = state.get("executors", {})
+    def get(self, c: Ctx) -> list[str]:
+        executors = c.plan.executors
         if not executors:
             return ["## 执行者状态\n当前没有可用执行者。"]
 
@@ -53,8 +53,8 @@ class PlanObservationProvider(ContextProvider):
     """输出当前计划和已完成/失败步骤的 result_observation，供 replan 和 summary 使用。"""
     name = "plan_observations"
 
-    def get(self, state: dict) -> list[str]:
-        steps = state.get("plan", {}).get("steps", [])
+    def get(self, c: Ctx) -> list[str]:
+        steps = c.plan.plan.get("steps", [])
         observed_steps = [
             step for step in steps
             if step.get("status") in {"done", "failed", "skipped"}
@@ -96,8 +96,8 @@ class PlanStepPromptProvider(ContextProvider):
     """构造发送给 ReACT executor 的单步任务上下文。"""
     name = "plan_step_prompt"
 
-    def get(self, state: dict) -> list[str]:
-        step = state.get("current_step")
+    def get(self, c: Ctx) -> list[str]:
+        step = c.plan.current_step
         if not step:
             return []
 
@@ -105,7 +105,7 @@ class PlanStepPromptProvider(ContextProvider):
         instruction, depends_on = step.get("instruction", ""), step.get("depends_on", [])
 
         dependency_observations = []
-        for plan_step in state.get("plan", {}).get("steps", []):
+        for plan_step in c.plan.plan.get("steps", []):
             result_observation = plan_step.get("result_observation", "")
             if plan_step.get("step_id") in depends_on and result_observation:
                 dependency_observations.append(
@@ -134,16 +134,15 @@ class DelegatesProvider(ContextProvider):
     """主智能体可以请来协助的智能体。没有可选对象时不输出。"""
     name = "delegates"
 
-    def get(self, state: dict) -> list[str]:
-        delegates = state.get("delegates") or []
-        if not delegates:
+    def get(self, c: Ctx) -> list[str]:
+        if not c.material.delegates:
             return []
         parts = ["## 可以请来协助的智能体"]
-        for item in delegates:
-            line = f"- agent_id: {item['agent_id']}; name: {item['name']}"
-            if item.get("description"):
-                line += f"; description: {item['description']}"
-            if item.get("required"):
+        for item in c.material.delegates:
+            line = f"- agent_id: {item.agent_id}; name: {item.name}"
+            if item.description:
+                line += f"; description: {item.description}"
+            if item.required:
                 line += "; 用户点名，必须请它参与"
             parts.append(line)
         return ["\n".join(parts)]
@@ -153,12 +152,11 @@ class ChildConversationsProvider(ContextProvider):
     """当前会话已经派发的子会话。没有时不输出。"""
     name = "child_conversations"
 
-    def get(self, state: dict) -> list[str]:
-        children = state.get("child_conversations") or []
-        if not children:
+    def get(self, c: Ctx) -> list[str]:
+        if not c.material.children:
             return []
         parts = ["## 已经派发的子会话"]
-        for item in children:
-            status = "running" if item.get("running") else "idle"
-            parts.append(f"- conversation_id: {item['conversation_id']}; title: {item['title']}; status: {status}")
+        for item in c.material.children:
+            status = "running" if item.running else "idle"
+            parts.append(f"- conversation_id: {item.conversation_id}; title: {item.title}; status: {status}")
         return ["\n".join(parts)]

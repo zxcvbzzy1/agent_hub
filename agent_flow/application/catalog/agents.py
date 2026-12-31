@@ -16,7 +16,7 @@ from domain.agent.definition import (
     AgentDefinition,
 )
 from domain.agent.prompts import ASSISTANT_ROLE
-from domain.context.providers import ToolCatalog
+from domain.tool import ToolCatalog
 
 AGENT_HISTORY_LIMIT = 35
 _BUILTINS = (AgentDefinition(DEFAULT_PLANNER_ID, "默认任务编排者", "planner", "default_planner"),

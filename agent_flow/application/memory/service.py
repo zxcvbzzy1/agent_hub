@@ -1,36 +1,25 @@
 """Coordinates immutable L3, L2 lifecycle, diagnostic retrieval and L1 documents."""
 from __future__ import annotations
 
-import hashlib
 import json
+import logging
 import time
 import uuid
 from collections.abc import Callable
 from urllib.parse import quote
 
+from application.memory.documents import MemoryDocumentService
+from application.memory.hashing import digest, stable_id
 from application.memory.records import user_words
-from domain.memory.long.chunking import EstimatedTokenCounter, LineChunker
+from application.ports.memory import MemoryRepository, SourceFiles
 from domain.memory.long.models import MemoryBlock, MemoryScope, MemorySource
-from domain.memory.long.ports import (
-    AcceptAllRouter,
-    MemoryRepository,
-    MemoryRetriever,
-    MemoryRouter,
-    SourceFiles,
-    TokenCounter,
-)
-from domain.memory.long.providers import LongTermMemoryProvider
+from domain.memory.long.policies import AcceptAllRouter, MemoryRetriever, MemoryRouter
+from domain.memory.long.providers import render_recalled
 from domain.memory.long.retrieval import BM25Retriever, RecallOptions, RecallResult, effective_status
+from domain.text import EstimatedTokenCounter, LineChunker, TokenCounter
 
+logger = logging.getLogger(__name__)
 _UNSET = object()
-
-
-def digest(text: str) -> str:
-    return hashlib.sha256(text.encode("utf-8")).hexdigest()
-
-
-def stable_id(value: str) -> str:
-    return str(uuid.uuid5(uuid.NAMESPACE_URL, "agent-flow-memory:" + value))
 
 
 def component(value: str) -> str:
@@ -43,7 +32,9 @@ class LongTermMemoryService:
                  router: MemoryRouter | None = None, retriever: MemoryRetriever | None = None,
                  counter: TokenCounter | None = None, chunk_tokens: int = 1000,
                  retriever_factory: Callable[[RecallOptions], MemoryRetriever] | None = None,
-                 settings_loader: Callable[[str], dict | None] | None = None):
+                 settings_loader: Callable[[str], dict | None] | None = None,
+                 processing_settings: Callable[[str], dict] | None = None,
+                 documents: MemoryDocumentService | None = None):
         self.repository, self.files = repository, files
         self.router = router or AcceptAllRouter()
         self.retriever = retriever
@@ -51,11 +42,10 @@ class LongTermMemoryService:
         self.settings_loader = settings_loader
         self.counter = counter or EstimatedTokenCounter()
         self.chunker = LineChunker(self.counter, chunk_tokens)
-        self.provider = LongTermMemoryProvider()
         # The low-level service also supports rules-only hosts. The production
-        # factory installs processing and defaults newly archived runs to JEV.
-        self.processing = None
-        self.documents = None
+        # factory passes processing settings and defaults newly archived runs to JEV.
+        self.processing_settings = processing_settings
+        self.documents = documents
 
     def source_path(self, scope: MemoryScope, folder: str, name: str) -> str:
         if not scope.user_id or not scope.conversation_id:
@@ -112,8 +102,8 @@ class LongTermMemoryService:
             run_status=record["status"], sections=sections).to_dict()
         source.update(project_path=record.get("project_path", ""),
                       started_at=record.get("started_at"), finished_at=record.get("finished_at"))
-        if self.processing:
-            snapshot = self.processing.repository.settings(scope.user_id)
+        if self.processing_settings:
+            snapshot = self.processing_settings(scope.user_id)
             source.update(processing_config=snapshot["config"], processing_revision=snapshot["revision"])
             if snapshot["config"]["mode"] == "jev":
                 source["index_status"] = "queued"
@@ -147,7 +137,7 @@ class LongTermMemoryService:
             for index, candidate in enumerate(candidates):
                 block_id = stable_id(f"{source_id}:{index}")
                 # Reindex is insert-only; never revive lifecycle changes or overwrite metadata.
-                if self.repository.blocks({"block_id": block_id}):
+                if self.repository.get_block(block_id):
                     continue
                 decision = self.router.route(source, candidate)
                 if not decision.include:
@@ -164,12 +154,12 @@ class LongTermMemoryService:
                 block.update(source.get("block_defaults", {}))
                 self.repository.put_block(block)
             # A retry also completes a derived operation interrupted after inserting its block.
-            new_ids = [b["block_id"] for b in self.repository.blocks({"source_id": source_id})]
+            new_ids = [b["block_id"] for b in self.repository.source_blocks(source_id)]
             if source["source_kind"] in {"update", "aggregate"} and new_ids:
                 status = "superseded" if source["source_kind"] == "update" else "merged"
                 for parent_id in source["block_defaults"].get("derived_from_block_ids", []):
-                    parents = self.repository.blocks({"block_id": parent_id})
-                    if parents and parents[0]["status"] == "active":
+                    parent = self.repository.get_block(parent_id)
+                    if parent and parent["status"] == "active":
                         self.repository.update_block(parent_id, {"status": status, "superseded_by_block_ids": new_ids})
             self.repository.update_source(source_id, {"index_status": "ready", "error": ""})
         except Exception as exc:
@@ -202,9 +192,9 @@ class LongTermMemoryService:
         result = RecallResult(config={**effective.to_dict(), "limit": selection_limit, "token_budget": budget},
                               token_count_method=self.counter.name)
         now = time.time()
-        sources = {s["source_id"]: s for s in self.repository.sources({"user_id": scope.user_id})} if scope.user_id else {}
+        sources = {s["source_id"]: s for s in self.repository.user_sources(scope.user_id)} if scope.user_id else {}
         completed = self.repository.completed_batches(scope.user_id) if scope.user_id else set()
-        blocks = [b for b in self.repository.blocks({"user_id": scope.user_id, "status": "active"})
+        blocks = [b for b in self.repository.active_blocks(scope.user_id)
                   if effective_status(b, sources.get(b["source_id"]), now, sources=sources,
                                       completed_batches=completed) == "active"] if scope.user_id else []
         result.corpus_count = len(blocks)
@@ -214,7 +204,7 @@ class LongTermMemoryService:
         result.diagnostics_truncated = len(ranked) > 100
         for rank, block in enumerate(ranked, 1):
             candidate = result.selected + [block]
-            rendered = "\n\n".join(self.provider.get({"long_term_memory": candidate}))
+            rendered = render_recalled(candidate)
             if len(result.selected) >= selection_limit:
                 reason = "limit"
             elif self.counter.count(rendered) > budget:
@@ -233,12 +223,11 @@ class LongTermMemoryService:
         return result
 
     def owned_block(self, user_id: str, block_id: str, *, active: bool = False) -> dict:
-        blocks = self.repository.blocks({"user_id": user_id, "block_id": block_id})
-        if not blocks:
+        block = self.repository.get_block(block_id)
+        if not block or block["user_id"] != user_id:
             raise KeyError(block_id)
-        block = blocks[0]
         source = self.repository.get_source(block["source_id"])
-        sources = {s["source_id"]: s for s in self.repository.sources({"user_id": user_id})}
+        sources = {s["source_id"]: s for s in self.repository.user_sources(user_id)}
         if active and effective_status(block, source, time.time(), sources=sources,
                 completed_batches=self.repository.completed_batches(user_id)) != "active":
             raise ValueError("只能更新或合并有效记忆")
@@ -292,7 +281,7 @@ class LongTermMemoryService:
             run_status=", ".join(statuses), block_defaults=defaults,
             sections=[{"start_line": 1, "end_line": len(lines), "section_kind": "derived"}]).to_dict()
         self._store_source(source, content + "\n")
-        blocks = self.repository.blocks({"source_id": source_id})
+        blocks = self.repository.source_blocks(source_id)
         if not blocks:
             raise ValueError("路由未接纳派生记忆")
         return blocks[0]
@@ -314,10 +303,9 @@ class LongTermMemoryService:
             if block_id in visited:
                 continue
             visited.add(block_id)
-            rows = self.repository.blocks({"block_id": block_id})
-            if not rows:
+            block = self.repository.get_block(block_id)
+            if not block:
                 continue
-            block = rows[0]
             users.add(block["user_id"])
             changes = {"status": status, "deleted_at": now} if status == "deleted" else {
                 "status": "expired", "expires_at": now}
@@ -326,7 +314,7 @@ class LongTermMemoryService:
             source = self.repository.get_source(block["source_id"])
             if source and source["source_kind"] != "run":
                 self.repository.update_source(source["source_id"], {"deleted_at": now})
-            pending.extend(b["block_id"] for b in self.repository.blocks({"derived_from_block_ids": block_id}))
+            pending.extend(b["block_id"] for b in self.repository.derived_blocks(block_id))
         if self.documents:
             for user in users:
                 # Lifecycle changes are durable even if file cleanup must retry.
@@ -336,8 +324,7 @@ class LongTermMemoryService:
                 except Exception:
                     if purge:
                         raise
-                    import logging
-                    logging.getLogger(__name__).exception("L1 删除同步失败，将在读取或后台扫描时重试")
+                    logger.exception("L1 删除同步失败，将在读取或后台扫描时重试")
         if purge:
             self.repository.delete_blocks(list(visited))
         return len(visited)
@@ -350,9 +337,7 @@ class LongTermMemoryService:
                 continue
             self.repository.update_source(sid, {"deleted_at": source.get("deleted_at") or time.time(),
                                                 "index_status": "deleted"})
-        blocks = self.repository.blocks({"user_id": user_id, "$or": [
-            {"batch_id": batch_id}, {"source_id": {"$in": source_ids}},
-            {"evidence_source_ids": {"$in": source_ids}}]})
+        blocks = self.repository.batch_blocks(user_id, batch_id, source_ids)
         count = self._invalidate([b["block_id"] for b in blocks], "deleted", purge=purge)
         # Also retry cleanup for batches with no L2 left after a partial cleanup.
         if self.documents:
@@ -364,8 +349,8 @@ class LongTermMemoryService:
         if not scope_filters or not set(scope_filters) <= {"user_id", "room_id", "conversation_id", "message_id", "run_id"}:
             raise ValueError("删除记忆来源需要明确范围")
         count = 0
-        for source in self.repository.sources(scope_filters):
+        for source in self.repository.sources_in(scope_filters):
             self.repository.update_source(source["source_id"], {"deleted_at": time.time()})
-            count += self._invalidate([b["block_id"] for b in self.repository.blocks({"$or": [
-                {"source_id": source["source_id"]}, {"evidence_source_ids": source["source_id"]}]})], "deleted")
+            count += self._invalidate(
+                [b["block_id"] for b in self.repository.evidence_blocks(source["source_id"])], "deleted")
         return count

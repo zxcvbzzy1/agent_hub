@@ -3,12 +3,12 @@ from __future__ import annotations
 
 from typing import Any
 
-from application.ports.agents import ToolBinding
 from application.ports.files import Deployments
-from application.tooling.artifacts import publish_artifact
+from application.tooling.binding import ToolBinding, ToolContext
+from application.tooling.builtin.artifacts import publish_artifact
 from domain.agent.agent import Agent
 from domain.permission import Permission
-from domain.tool import ReviewDecision, Tool, ToolContext, ToolError
+from domain.tool import ReviewDecision, Tool, ToolError
 
 DEPLOY = Tool(
     name="deploy",

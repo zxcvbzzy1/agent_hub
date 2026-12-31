@@ -8,7 +8,12 @@ from pymongo.errors import DuplicateKeyError
 from redis import Redis
 from redis.exceptions import WatchError
 
-from domain.memory.long.processing import ProcessingConfig, ProcessingLeaseLost, validate_batch_transition
+from domain.memory.long.processing import (
+    UNFINISHED_BATCHES,
+    ProcessingConfig,
+    ProcessingLeaseLost,
+    validate_batch_transition,
+)
 from infra.memory.settings import MongoMemorySettings
 
 BATCHES = "long_memory_batches"
@@ -20,11 +25,6 @@ RUNTIME_FIELDS = {"owner", "steps", "extraction_groups", "publication_blocks", "
 
 def encode(value):
     return json.dumps(value, ensure_ascii=False)
-
-
-def matches(row, query):
-    return all(row.get(key) in value["$in"] if isinstance(value, dict) and "$in" in value
-               else row.get(key) == value for key, value in query.items())
 
 
 class MemoryProcessingRepository:
@@ -132,8 +132,17 @@ class MemoryProcessingRepository:
                 except WatchError:
                     continue
 
-    def batches(self, query):
-        persisted_query = {"user_id": query["user_id"]} if "user_id" in query else {}
+    def user_batches(self, user_id):
+        return [row for row in self._batches({"user_id": user_id}) if row["user_id"] == user_id]
+
+    def unfinished_batches(self):
+        return [row for row in self._batches({}) if row["status"] in UNFINISHED_BATCHES]
+
+    def get_batch(self, user_id, batch_id):
+        return next((row for row in self.user_batches(user_id) if row["batch_id"] == batch_id), None)
+
+    def _batches(self, persisted_query):
+        """Merge terminal results with live checkpoints, oldest first."""
         rows = {b["batch_id"]: b for b in self.store.find_many(BATCHES, persisted_query)}
         for raw in self.redis.hvals(self.live_key):
             row = json.loads(raw)
@@ -146,8 +155,7 @@ class MemoryProcessingRepository:
                 rows.pop(bid, None)
             elif bid in rows:
                 rows[bid].update(status="deleted", deleted_at=deleted["deleted_at"], cleanup_pending=True)
-        return sorted((row for row in rows.values() if matches(row, query)),
-                      key=lambda row: (row["created_at"], row["batch_id"]))
+        return sorted(rows.values(), key=lambda row: (row["created_at"], row["batch_id"]))
 
     def check_not_deleted(self, batch_id):
         if self.store.find_one(DELETIONS, {"batch_id": batch_id}):
@@ -157,10 +165,9 @@ class MemoryProcessingRepository:
         previous = self.store.find_one(DELETIONS, {"user_id": user_id, "batch_id": batch_id})
         if previous:
             return previous
-        rows = self.batches({"user_id": user_id, "batch_id": batch_id})
-        if not rows:
+        batch = self.get_batch(user_id, batch_id)
+        if not batch:
             raise KeyError(batch_id)
-        batch = rows[0]
         marker = {"batch_id": batch_id, "user_id": user_id, "source_ids": batch["source_ids"],
                   "deleted_at": time.time(), "cleanup_pending": True, "status": "deleted"}
         # Write the durable, absorbing state first. No user lease is required:
@@ -204,7 +211,7 @@ class MemoryProcessingRepository:
             "$set": {"cleanup_pending": False, "cleaned_at": time.time()}, "$unset": {"source_ids": ""}})
 
     def page_batches(self, user_id, page, page_size):
-        rows = sorted(self.batches({"user_id": user_id}), key=lambda b: (-b["created_at"], b["batch_id"]))
+        rows = sorted(self.user_batches(user_id), key=lambda b: (-b["created_at"], b["batch_id"]))
         return {"items": [{k: v for k, v in row.items() if k not in RUNTIME_FIELDS}
                           for row in rows[(page - 1) * page_size:page * page_size]],
                 "total": len(rows), "page": page, "page_size": page_size}
@@ -280,16 +287,16 @@ class MemoryProcessingRepository:
         self._change(batch_id, owner, {"status": outcome, "publication_blocks": [], "outcome": ""}, acknowledge=True)
 
     def retry(self, user_id, batch_id):
-        rows = self.batches({"user_id": user_id, "batch_id": batch_id})
-        if not rows:
+        batch = self.get_batch(user_id, batch_id)
+        if not batch:
             raise KeyError(batch_id)
-        if rows[0]["status"] == "deleted":
+        if batch["status"] == "deleted":
             raise ValueError("已删除批次不能重试")
         owner = str(uuid.uuid4())
         if not self.acquire(user_id, owner):
             raise ValueError("当前用户已有处理任务，请稍后重试")
         try:
-            row = self.batches({"user_id": user_id, "batch_id": batch_id})[0]
+            row = self.get_batch(user_id, batch_id)
             if row["status"] != "failed":
                 raise ValueError("只有失败批次可以重试；运行中或已完成批次不能重复触发")
             return self._change(batch_id, owner, {"status": "pending", "error": "", "outcome": "",

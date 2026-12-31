@@ -1,8 +1,28 @@
-"""识别会推送，或者会丢失代码的 git 命令。查看、暂存、提交和切换分支不算。"""
+"""判断哪些命令算高危，只处理已经拆好的词。
+
+git 命令里，会推送或者会丢失代码的算高危，查看、暂存、提交和切换分支不算。
+"""
 from __future__ import annotations
+
+from collections.abc import Iterable, Sequence
+
+HIGH_RISK_COMMANDS = frozenset({"rm", "sudo", "chmod", "chown", "dd", "mkfs", "shutdown", "reboot", "kill", "killall",
+                                "pkill"})
 
 # 这些全局选项的值写在下一个词里。
 _VALUE_OPTIONS = {"-C", "-c", "--git-dir", "--work-tree", "--namespace", "--exec-path", "--super-prefix", "--config-env"}
+
+
+def high_risk_commands(commands: Iterable[Sequence[str]]) -> list[str]:
+    """返回全部高危指令的名称，不重复。commands 里每条命令的第一个词是命令名。"""
+    return list(dict.fromkeys(name for words in commands if words and (name := _high_risk_command(words))))
+
+
+def _high_risk_command(words: Sequence[str]) -> str | None:
+    name = words[0].rsplit("/", 1)[-1].lower()
+    if name in HIGH_RISK_COMMANDS:
+        return name
+    return high_risk_git_command(list(words[1:])) if name == "git" else None
 
 
 def high_risk_git_command(words: list[str]) -> str | None:

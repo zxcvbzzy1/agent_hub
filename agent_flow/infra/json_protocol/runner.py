@@ -23,7 +23,7 @@ class JsonAgentRunner:
     async def run(self, agent: Agent) -> None:
         system = f"{agent.system_prompt()}\n\n{REACT_FORMAT}"
         for _ in range(self._max_turns):
-            decision = parse_decision(agent, await self._infer(agent, EXECUTOR_ROLE, system, agent.states))
+            decision = parse_decision(agent, await self._infer(agent, EXECUTOR_ROLE, system))
             await self._report(agent, decision)
             if decision.tools:
                 await self._run_tools(agent, decision)
@@ -35,22 +35,21 @@ class JsonAgentRunner:
                 agent.record_error("completion_check", pending)
         raise RuntimeError(f"推理超过 {self._max_turns} 轮仍未完成")
 
-    async def generate_plan(self, planner: Agent, state: dict[str, Any], executor_ids: list[str]) -> list[dict]:
-        data = await self._explore(planner, PLAN_ROLE, f"{plan_task(executor_ids)}\n\n{PLAN_FORMAT}", state, "steps")
+    async def generate_plan(self, planner: Agent, executor_ids: list[str]) -> list[dict]:
+        data = await self._explore(planner, PLAN_ROLE, f"{plan_task(executor_ids)}\n\n{PLAN_FORMAT}", "steps")
         await self._events.plan_generated(planner, data)
         return data["steps"]
 
-    async def replan(self, planner: Agent, state: dict[str, Any]) -> dict[str, Any]:
-        data = await self._explore(planner, REPLAN_ROLE, f"{REPLAN_TASK}\n\n{REPLAN_FORMAT}", state, "action")
+    async def replan(self, planner: Agent) -> dict[str, Any]:
+        data = await self._explore(planner, REPLAN_ROLE, f"{REPLAN_TASK}\n\n{REPLAN_FORMAT}", "action")
         await self._events.replan_decided(planner, data)
         return data
 
-    async def _explore(self, planner: Agent, role: str, task: str, state: dict[str, Any],
-                       result_key: str) -> dict[str, Any]:
+    async def _explore(self, planner: Agent, role: str, task: str, result_key: str) -> dict[str, Any]:
         """先用工具查找信息，再返回包含 result_key 的规划结果。"""
         system = "\n\n".join([planner.system_prompt(), task, PLAN_EXPLORATION, EXPLORATION_FORMAT])
         for _ in range(self._max_turns):
-            raw = await self._infer(planner, role, system, {**planner.states, **state})
+            raw = await self._infer(planner, role, system)
             decision = parse_decision(planner, raw)
             data = decision.data
             if not data:
@@ -71,8 +70,6 @@ class JsonAgentRunner:
         raise RuntimeError(f"规划超过 {self._max_turns} 轮仍未完成")
 
     async def _report(self, agent: Agent, decision: Decision) -> None:
-        if decision.think:
-            agent.states["think"] += decision.think + "\n"
         await self._events.think(agent, decision.think)
         for tool in decision.tools:
             await self._events.tool_reasoning(agent, tool.name, tool.arguments, tool.reasoning)
@@ -88,9 +85,9 @@ class JsonAgentRunner:
                 task.cancel()
             await asyncio.gather(*tasks, return_exceptions=True)
 
-    async def _infer(self, agent: Agent, role: str, system: str, state: dict[str, Any]) -> str:
+    async def _infer(self, agent: Agent, role: str, system: str) -> str:
         gateway = self._models.gateway(agent)
-        messages = await self._messages(agent, role, system, state)
+        messages = await self._messages(agent, role, system)
         with self._observer.generation(agent, role, gateway.model, messages) as span:
             async with self._calls.call(agent, role, gateway, messages) as call:
                 parts: list[str] = []
@@ -104,11 +101,11 @@ class JsonAgentRunner:
             span.finish(text)
         return text
 
-    async def _messages(self, agent: Agent, role: str, system: str, state: dict[str, Any]) -> list[dict[str, Any]]:
+    async def _messages(self, agent: Agent, role: str, system: str) -> list[dict[str, Any]]:
         engine, gateway = agent.context_engine, self._models.gateway(agent)
         await self._guidance.collect(agent)
-        await engine.prepare(state)
-        text = engine.build(state)
+        await engine.prepare(agent.ctx)
+        text = engine.build(agent.ctx)
         while True:
             images = image_blocks(agent)
             content = [{"type": "text", "text": text}, *images] if images else text
@@ -117,5 +114,5 @@ class JsonAgentRunner:
             if not self._calls.over_capacity(agent, role, gateway, messages):
                 return messages
             await self._calls.confirm_retry(agent)
-            await engine.prepare(state)
+            await engine.prepare(agent.ctx)
             text = engine.refresh_tool_sections()

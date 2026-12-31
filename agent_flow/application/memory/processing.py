@@ -9,17 +9,16 @@ import time
 import uuid
 from functools import partial
 
-from application.memory.service import digest, stable_id
+from application.memory.hashing import digest, stable_id
+from application.memory.service import LongTermMemoryService
+from application.ports.memory import MemoryClassifier, MemoryExtractor, ProcessingRepository
 from domain.memory.long.models import MemoryBlock
 from domain.memory.long.processing import (
     CATEGORIES,
     ChoiceResult,
     MemoryCandidate,
-    MemoryClassifier,
-    MemoryExtractor,
     NoulResult,
     ProcessingLeaseLost,
-    ProcessingRepository,
     validate_memories,
 )
 from domain.memory.long.prompts import MERGE_VERSION
@@ -28,8 +27,8 @@ logger = logging.getLogger(__name__)
 
 
 class MemoryProcessingService:
-    def __init__(self, memory, repository: ProcessingRepository, classifier: MemoryClassifier,
-                 extractor: MemoryExtractor, *, input_budget=12000, concurrency=4, interval=30):
+    def __init__(self, memory: LongTermMemoryService, repository: ProcessingRepository,
+                 classifier: MemoryClassifier, extractor: MemoryExtractor, *, input_budget=12000, concurrency=4, interval=30):
         self.memory, self.repository = memory, repository
         self.classifier, self.extractor = classifier, extractor
         self.input_budget, self.concurrency, self.interval = input_budget, concurrency, interval
@@ -81,9 +80,8 @@ class MemoryProcessingService:
     async def tick(self, *, now=None):
         async with self._tick_lock:
             now = time.time() if now is None else now
-            sources = await asyncio.to_thread(self.memory.repository.sources, {"index_status": "queued"})
-            batches = await asyncio.to_thread(self.repository.batches,
-                {"status": {"$in": ["waiting", "pending", "classifying", "extracting", "publishing", "finalizing"]}})
+            sources = await asyncio.to_thread(self.memory.repository.queued_sources)
+            batches = await asyncio.to_thread(self.repository.unfinished_batches)
             deletions = await asyncio.to_thread(self.repository.pending_deletions)
             users = sorted({s["user_id"] for s in sources} | {b["user_id"] for b in batches}
                            | {d["user_id"] for d in deletions})
@@ -146,9 +144,9 @@ class MemoryProcessingService:
                     logger.warning("长期记忆租约释放失败，将由 Redis TTL 回收")
 
     def _form_batches(self, user, owner, now):
-        existing = self.repository.batches({"user_id": user})
+        existing = self.repository.user_batches(user)
         assigned = {sid for b in existing for sid in b["source_ids"]}
-        queued = sorted(self.memory.repository.sources({"user_id": user, "index_status": "queued"}),
+        queued = sorted(self.memory.repository.queued_sources(user),
                         key=lambda s: (s["created_at"], s["source_id"]))
         # A crash after the terminal marker but before updating source readiness
         # must not leave successfully archived memories permanently unavailable.
@@ -182,7 +180,7 @@ class MemoryProcessingService:
         for batch in waiting:
             if len(batch["source_ids"]) >= batch["config"]["run_batch_size"] or now - batch["created_at"] >= 86400:
                 self.repository.update_batch(batch["batch_id"], owner, {"status": "pending", "started_at": now})
-        batches = self.repository.batches({"user_id": user})
+        batches = self.repository.user_batches(user)
         for batch in batches:
             if batch["status"] not in {"failed", "completed", "waiting", "deleted"}:
                 self.repository.claim_batch(batch["batch_id"], owner)

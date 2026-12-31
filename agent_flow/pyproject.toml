@@ -23,6 +23,17 @@ source_modules = ["domain"]
 forbidden_modules = ["agents", "bashlex", "docx", "grpc", "httpx", "langfuse", "numpy", "openai", "PIL", "pymongo", "pypdf", "redis", "yaml", "gen"]
 
 [[tool.importlinter.contracts]]
+name = "领域层的各个包互不依赖，共用的信息放在 Ctx"
+type = "independence"
+modules = ["domain.agent", "domain.context", "domain.knowledge", "domain.memory", "domain.skill", "domain.tool"]
+
+[[tool.importlinter.contracts]]
+name = "Ctx 不依赖任何业务包"
+type = "forbidden"
+source_modules = ["domain.ctx", "domain.ctx_data", "domain.text"]
+forbidden_modules = ["domain.agent", "domain.context", "domain.knowledge", "domain.memory", "domain.skill", "domain.tool"]
+
+[[tool.importlinter.contracts]]
 name = "应用层不使用第三方客户端"
 type = "forbidden"
 source_modules = ["application"]
@@ -47,7 +58,7 @@ modules = ["infra.agents_sdk", "infra.json_protocol"]
 name = "Langfuse 只在 infra.observability 使用"
 type = "forbidden"
 source_modules = [
-    "infra.agents_sdk", "infra.deploy", "infra.jev", "infra.json_protocol", "infra.knowledge", "infra.llm",
-    "infra.memory", "infra.persistence", "infra.runtime", "infra.skills", "infra.storage", "infra.tools", "rpc"]
+    "infra.agents_sdk", "infra.deploy", "infra.files", "infra.jev", "infra.json_protocol", "infra.knowledge", "infra.llm",
+    "infra.memory", "infra.persistence", "infra.runtime", "infra.shell", "infra.skills", "infra.storage", "rpc"]
 forbidden_modules = ["langfuse", "openinference"]
 allow_indirect_imports = true

@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 
-from application.ports.agents import ToolBinding
+from application.tooling.binding import ToolBinding
 from domain.tool import Tool
 
 
@@ -25,3 +25,8 @@ class ToolRegistry:
 
     def get(self, name: str) -> ToolBinding | None:
         return self._bindings.get(name)
+
+    def approval_configurable(self, name: str) -> bool:
+        """能不能放进会话的审批名单。"""
+        binding = self.get(name)
+        return binding is not None and binding.tool.approval_configurable

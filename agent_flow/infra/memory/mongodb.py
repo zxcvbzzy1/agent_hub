@@ -33,8 +33,18 @@ class MongoMemoryRepository:
         return {b["batch_id"] for b in self.store.find_many("long_memory_batches",
                 {"user_id": user_id, "status": "completed"}, projection={"steps": False})} - deleted
 
-    def sources(self, query: dict) -> list[dict]:
+    def users_with_sources(self) -> list[str]:
+        return sorted({row["user_id"] for row in self.store.find_many(SOURCES, projection={"user_id": True})})
+
+    def user_sources(self, user_id: str) -> list[dict]:
+        return self.store.find_many(SOURCES, {"user_id": user_id})
+
+    def queued_sources(self, user_id: str | None = None) -> list[dict]:
+        query = {"index_status": "queued"} if user_id is None else {"user_id": user_id, "index_status": "queued"}
         return self.store.find_many(SOURCES, query)
+
+    def sources_in(self, scope: dict[str, str]) -> list[dict]:
+        return self.store.find_many(SOURCES, scope)
 
     def put_source(self, document: dict) -> dict:
         return self.store.update_operators(SOURCES, {"source_id": document["source_id"]},
@@ -43,8 +53,30 @@ class MongoMemoryRepository:
     def update_source(self, source_id: str, changes: dict) -> None:
         self.store.update_one(SOURCES, {"source_id": source_id}, changes)
 
-    def blocks(self, query: dict) -> list[dict]:
+    def _blocks(self, query: dict) -> list[dict]:
         return self.store.find_many(BLOCKS, query, projection={"_usage_run_ids": False})
+
+    def get_block(self, block_id: str) -> dict | None:
+        return next(iter(self._blocks({"block_id": block_id})), None)
+
+    def active_blocks(self, user_id: str) -> list[dict]:
+        return self._blocks({"user_id": user_id, "status": "active"})
+
+    def source_blocks(self, source_id: str) -> list[dict]:
+        return self._blocks({"source_id": source_id})
+
+    def evidence_blocks(self, source_id: str) -> list[dict]:
+        return self._blocks({"$or": [{"source_id": source_id}, {"evidence_source_ids": source_id}]})
+
+    def derived_blocks(self, block_id: str) -> list[dict]:
+        return self._blocks({"derived_from_block_ids": block_id})
+
+    def related_blocks(self, user_id: str, memory_id: str, block_ids: list[str]) -> list[dict]:
+        return self._blocks({"user_id": user_id, "$or": [{"memory_id": memory_id}, {"block_id": {"$in": block_ids}}]})
+
+    def batch_blocks(self, user_id: str, batch_id: str, source_ids: list[str]) -> list[dict]:
+        return self._blocks({"user_id": user_id, "$or": [
+            {"batch_id": batch_id}, {"source_id": {"$in": source_ids}}, {"evidence_source_ids": {"$in": source_ids}}]})
 
     def put_block(self, document: dict) -> dict:
         def deleted():

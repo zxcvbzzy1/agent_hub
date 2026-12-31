@@ -4,6 +4,8 @@ from __future__ import annotations
 import copy
 from typing import Any
 
+from domain.tool import ASK_USER_TOOL
+
 DEFAULT_FIELDS = ["system", "search", "memory", "write_agent", "human"]
 AGENT_FIELDS = ["system", "human"]
 # 达到 100 条时归纳较早的反馈，完整保留最新 10 条。
@@ -35,7 +37,7 @@ def context_template(kind: str, *, fields: list[str] | None = None, tools: list[
         extra = [_provider("available_tools", available_fields=list(DEFAULT_FIELDS if fields is None else fields),
                            available_tools=list(tools or []))]
     elif kind == "planner":
-        extra = [_provider("available_tools", available_fields=[], available_tools=["ask_user"]),
+        extra = [_provider("available_tools", available_fields=[], available_tools=[ASK_USER_TOOL]),
                  _provider("available_executors"), _provider("executor_status"), _provider("plan_observations")]
     else:
         raise ValueError(f"未知上下文类型: {kind}")
@@ -52,7 +54,7 @@ def normalize_providers(config: list[dict[str, Any]]) -> list[dict[str, Any]]:
     params = tools.get("params") or {}
     if params.get("available_fields") is None and not params.get("available_tools"):
         params["available_fields"] = list(DEFAULT_FIELDS)
-    params["available_tools"] = list(dict.fromkeys([*(params.get("available_tools") or []), "ask_user"]))
+    params["available_tools"] = list(dict.fromkeys([*(params.get("available_tools") or []), ASK_USER_TOOL]))
     tools.update(enabled=True, params=params)
     feedback = [item for item in providers if item.get("provider_id") == "tool_output"]
     if not feedback:

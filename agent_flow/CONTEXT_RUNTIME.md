@@ -4,6 +4,8 @@
 
 `application/contexts/` 按配置为每次执行创建独立的 `ContextEngine`，依次拼接各个来源：用户需求、长期记忆、计划状态、可以请的智能体、历史消息和工具反馈等。来源的顺序决定它们在提示词里的顺序。
 
+每个来源是一个 `ContextProvider`，只实现 `get(c: Ctx)`，从 `Ctx` 和短期记忆读取内容并格式化。来源的代码放在它所属的包里，例如知识库的说明在 `domain/knowledge/providers.py`，可用工具在 `domain/tool.py`。`Ctx` 的内容和写入方见 [README](README.md#代码组织)。
+
 ### 顺序和开关
 
 用户可以调整来源的顺序，关闭不需要的来源。设置按“用户 + 智能体”保存在 `context_layouts`，在组装智能体时套用到默认配置上，从下一次运行开始生效。规则在 `application/contexts/layout.py`：
@@ -13,7 +15,7 @@
 - 设置只记录顺序和开关，来源的参数仍在 `contexts` 里。以后新增的来源不在用户的设置里时，按默认位置插入。
 - 临时智能体和计划步骤始终使用默认配置。
 
-`domain/context/` 只负责拼接和策略，不依赖模型、Redis 或数据库。压缩需要的模型调用由 `application/execution/compaction.py` 在组装智能体时传入。
+`domain/context/` 只负责拼接、策略和短期记忆，不依赖模型、Redis 或数据库。压缩需要的模型调用由 `application/execution/compaction.py` 在组装智能体时传入。
 
 ## 工具反馈的压缩
 

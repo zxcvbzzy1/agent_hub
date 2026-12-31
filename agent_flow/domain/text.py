@@ -1,9 +1,14 @@
+"""按行切分文字和估算 token。记忆和知识库共用。"""
 from __future__ import annotations
 
 import math
 import re
+from typing import Protocol
 
-from .ports import TokenCounter
+
+class TokenCounter(Protocol):
+    name: str
+    def count(self, text: str) -> int: ...
 
 
 class EstimatedTokenCounter:

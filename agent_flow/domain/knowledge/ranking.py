@@ -4,7 +4,7 @@ from __future__ import annotations
 from collections.abc import Hashable, Iterable, Sequence
 from typing import TypeVar
 
-from domain.memory.long.chunking import EstimatedTokenCounter
+from domain.text import EstimatedTokenCounter
 
 # 倒数排名融合的常用取值，减小前几名之间的差距。
 RANK_OFFSET = 60
