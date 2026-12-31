@@ -1,6 +1,7 @@
 package chat
 
 import (
+	"maps"
 	"slices"
 	"strings"
 
@@ -33,6 +34,11 @@ const (
 	SourceCreation = "creation"
 	// SourceAssistant 是用户确认创建会话后，以用户的名义发出的第一条消息。
 	SourceAssistant = "assistant"
+	// SourceLead 是主智能体发给子会话的消息；SourceResult 是子会话送回来源会话的结果；
+	// SourceDispatch 是来源会话里的子会话卡片。
+	SourceLead     = "lead_agent"
+	SourceResult   = "conversation_result"
+	SourceDispatch = "dispatch"
 )
 
 // Message 是会话里的一条消息。
@@ -42,7 +48,7 @@ type Message struct {
 }
 
 // MessageDraft 是用户提交的消息。ClientID 由前端生成，重复提交时返回已有的消息。
-// Source 是系统以用户的名义发送时的来源，用户自己发送的为空。
+// Source 是系统以用户的名义发送时的来源，用户自己发送的为空；Extra 是随它保存的附加信息。
 type MessageDraft struct {
 	ConversationID string
 	Parts          []Part
@@ -51,6 +57,7 @@ type MessageDraft struct {
 	QuoteOf        string
 	ClientID       string
 	Source         string
+	Extra          map[string]any
 }
 
 // SystemDraft 是系统写入的消息，例如智能体的回复。ID 由来源推导，重复写入时使用已有的消息。
@@ -73,6 +80,7 @@ func newMessage(id, senderID string, draft MessageDraft, types contents, now clo
 		Mentions: draft.Mentions, ReplyTo: draft.ReplyTo, QuoteOf: draft.QuoteOf, Status: StatusSent,
 		ClientID: draft.ClientID, Metadata: map[string]any{}, CreatedAt: now, UpdatedAt: now,
 	}}
+	maps.Copy(m.data.Metadata, draft.Extra)
 	if draft.Source != "" {
 		m.data.Metadata["source"] = draft.Source
 	}
@@ -227,9 +235,11 @@ func (m *Message) senderName() string {
 }
 
 // turn 返回作为历史发给智能体的内容。取消的、没有送达的和没有文字的消息不发送。
+// 子会话的结果没有送达时仍然发送，主智能体在用户下一次发消息时看到它。
 func (m *Message) turn() (domain.Turn, bool) {
 	text := m.contextText()
-	if text == "" || m.data.Status == interfaces.RunCancelled || m.waiting() {
+	saved := m.Source() == SourceResult && m.data.Status == StatusUndelivered
+	if text == "" || m.data.Status == interfaces.RunCancelled || m.waiting() && !saved {
 		return domain.Turn{}, false
 	}
 	role := "user"

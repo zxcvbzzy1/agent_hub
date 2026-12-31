@@ -54,9 +54,17 @@ npm run build     # 生产构建，输出到 dist/
 - 页面标题左侧放 `<SubSidebarToggle />`，二级边栏收起后可以从这里展开。
 - 宽度不超过 760px 时，两级边栏一起放进抽屉。在二级边栏里选好内容后，调用 `useLayoutStore().setDrawer(false)` 收起。
 
-## 通过对话创建智能体和会话
+## 通过对话创建智能体
 
 新会话默认交给内置的 AgentHub 助手。它提出的方案是一条 `metadata.source` 为 `creation` 的消息，由 `CreationCard.vue` 显示。用户可以先修改，确认后调用 `POST /api/im/runs/:id/confirmations/:confirmation_id/create`，由 `im_server` 创建。
+
+## 子会话
+
+主智能体可以派发子会话，不需要用户确认。子会话是普通的会话，用户可以打开它继续发消息。
+
+- 来源会话里有两种消息：`metadata.source` 为 `dispatch` 的是子会话卡片，由 `DispatchCard.vue` 显示，状态由后端更新；为 `conversation_result` 的是送回的结果，由 `ConversationResult.vue` 折叠显示。
+- 子会话的 `dispatched` 记录来源会话。边栏把子会话放在来源会话下面，来源会话删除后按普通会话显示。
+- 状态的文字和分组规则在 `utils/dispatch.js`。
 
 ## 审批和会话权限
 

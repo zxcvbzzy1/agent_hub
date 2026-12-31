@@ -25,6 +25,9 @@ class RunRequest:
     memory_write_enabled: bool = False
     # {"all": 是否全部, "base_ids": 指定的知识库}，为 None 时不能查知识库。
     knowledge_scope: dict[str, Any] | None = None
+    # 主智能体可以派发子会话；child_conversations 是已经派发的，每项包含 conversation_id、title、running。
+    allow_dispatch: bool = False
+    child_conversations: tuple[dict[str, Any], ...] = ()
 
     def __post_init__(self):
         for name in ("run_id", "lead_agent_id", "workspace_id", "owner_id"):
@@ -55,5 +58,6 @@ class RunRequest:
             "input_file_ids": list(self.input_file_ids), "workspace_id": self.workspace_id,
             "workspace_path": workspace_path, "project_path": project_path or workspace_path, "memory_scope": scope,
             "memory_write_enabled": self.memory_write_enabled, "knowledge_scope": self.knowledge_scope,
+            "allow_dispatch": self.allow_dispatch, "child_conversations": list(self.child_conversations),
             "status": "pending", "plan": {}, "final": "",
             "started_at": None, "finished_at": None}

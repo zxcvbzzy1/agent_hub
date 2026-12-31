@@ -15,12 +15,13 @@ const chat = useChatStore()
 const conversations = useConversationStore()
 const leadId = computed(() => chat.settings.lead_agent_id || 'default_executor')
 const title = computed(() => chat.conversation?.title || '新会话')
-// 由助手创建的会话可以回到提出创建的那个会话，已经删除时不显示链接。
+// 派发或由助手创建的会话可以回到来源会话，已经删除时不显示链接。
 const originId = computed(() => chat.conversation?.origin_conversation_id || '')
 const origin = computed(() => conversations.items.find(item => item.conversation_id === originId.value))
 const subtitle = computed(() => {
   const members = chat.settings.member_agent_ids.length
   const receiver = `由「${agents.name(leadId.value)}」接收消息`
+  if (chat.conversation?.dispatched) return `${receiver} · 由「${origin.value?.title || '来源会话'}」派发`
   if (originId.value) return `${receiver} · 由 AgentHub 助手创建`
   return `${receiver} · ${members ? `可以请 ${members} 个指定的智能体参与` : '可以请任意智能体参与'}`
 })

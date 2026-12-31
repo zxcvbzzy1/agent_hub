@@ -31,6 +31,10 @@ type ChatData struct {
 	Directory string
 	// Saved 是已经保存的消息编号。
 	Saved map[string]bool
+	// Children 是当前会话派发的子会话。
+	Children []Child
+	// Unused 是删除会话以后没有会话再使用的工作目录。
+	Unused []string
 }
 
 // TaskData 由 task 写入。
@@ -80,6 +84,14 @@ type Conversation interface {
 	// WorkspaceID 是当前使用的工作目录；ManagedID 是系统创建的目录，没有创建时为空。
 	WorkspaceID() string
 	ManagedID() string
+	// Dispatched 表示由来源会话的主智能体派发，任务的结果要送回来源会话。
+	Dispatched() bool
+}
+
+// Child 是当前会话派发的一个子会话。
+type Child struct {
+	ID    string
+	Title string
 }
 
 // Message 是其他业务能看到的消息。

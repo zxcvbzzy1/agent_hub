@@ -1,4 +1,5 @@
 import { isActive } from './runs.js'
+import { conversationResult } from './dispatch.js'
 import { clip, plainText } from './messages.js'
 
 /** 说明排队的消息什么时候送达。智能体在等用户处理时，不会往下执行，也就读不到新消息。 */
@@ -14,8 +15,14 @@ export function queueHint(run, confirmations) {
 
 /** 排队的消息只显示一行：文字，以及附件的数量。 */
 export function queueSummary(message) {
+  const result = conversationResult(message)
+  if (result) return `子会话「${result.title}」的结果`
   const files = message.content_parts.filter(part => part.type === 'file')
   const text = plainText({ content_parts: message.content_parts.filter(part => part.type !== 'file') }).replace(/\s+/g, ' ')
   if (!text) return files.map(file => file.name).join('、')
-  return clip(text, 200) + (files.length ? `（${files.length} 个附件）` : '')
+  const sender = message.metadata?.source === 'lead_agent' ? '主智能体：' : ''
+  return sender + clip(text, 200) + (files.length ? `（${files.length} 个附件）` : '')
 }
+
+/** 主智能体发来的消息和子会话的结果不是用户写的，不能撤回。 */
+export function canWithdraw(message) { return !['lead_agent', 'conversation_result'].includes(message.metadata?.source) }

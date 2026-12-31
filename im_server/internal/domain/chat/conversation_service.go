@@ -138,8 +138,8 @@ func (s *ConversationService) Load(c *domain.Ctx) error {
 // Draft 准备新会话。智能体和工作目录检查完以后由 Create 保存。
 func (s *ConversationService) Draft(c *domain.Ctx, draft ConversationDraft) error {
 	var source *Conversation
-	if draft.CopyFrom != "" {
-		found, err := s.deps.owned(c, c.User.ID, draft.CopyFrom)
+	if id := draft.CopyFrom + draft.DispatchedBy; id != "" { // 两者不会同时使用
+		found, err := s.deps.owned(c, c.User.ID, id)
 		if err != nil {
 			return fmt.Errorf("copy settings: %w", err)
 		}
@@ -152,6 +152,9 @@ func (s *ConversationService) Draft(c *domain.Ctx, draft ConversationDraft) erro
 	conversation, err := newConversation(id, c.User.ID, draft, source, s.deps.DefaultMode, s.deps.now())
 	if err != nil {
 		return err
+	}
+	if draft.DispatchedBy != "" {
+		conversation.attach(source)
 	}
 	c.Chat.Conversation, c.Chat.AgentIDs = conversation, conversation.agentIDs()
 	c.Chat.Directory = strings.TrimSpace(draft.WorkspacePath)

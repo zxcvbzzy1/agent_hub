@@ -150,6 +150,9 @@ func (s *MessageService) LoadWaiting(c *domain.Ctx) error {
 	if !message.waiting() {
 		return fault.Conflict("智能体已经读到这条消息，不能撤回")
 	}
+	if message.Source() == SourceLead || message.Source() == SourceResult {
+		return fault.Conflict("这条消息由智能体发送，不能撤回")
+	}
 	c.Chat.Message = message
 	return nil
 }

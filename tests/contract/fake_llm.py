@@ -28,6 +28,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 SCENARIO = re.compile(r"\[\[(echo|recall|cite|ask|bash|slow|linger|fail)\]\]")
 SCRIPT = re.compile(r"\[\[tool (\w+) (?={)")
 CURRENT = "\n用户需求："
+RESULT = "## 运行中收到的新消息（你派发的会话送回的结果）"
 MEMO = re.compile(r"MEMO-[0-9a-zA-Z]+")
 CITATION = re.compile(r"\[[^\[\]]+\]\(/knowledge/[^)\s]+\)")
 QUESTION = {"questions": [
@@ -59,7 +60,8 @@ def pick(messages: list[dict]) -> tuple[str, bool, str]:
 
 def scripts(messages: list[dict], offered: set[str]) -> tuple[list[dict], int]:
     """返回这次用户需求里写明的工具调用，以及已经执行过几个。"""
-    last = max((i for i, m in enumerate(messages) if m.get("role") == "user"), default=0)
+    # 执行中送回的子会话结果不打断脚本
+    last = max((i for i, m in enumerate(messages) if m.get("role") == "user" and not text_of(m).startswith(RESULT)), default=0)
     # 同一条消息里还有对话历史，历史里的脚本已经执行过
     text, calls, position = text_of(messages[last]).rpartition(CURRENT)[2] if messages else "", [], 0
     while found := SCRIPT.search(text, position):

@@ -1,4 +1,4 @@
-"""创建方案的整理和检查。方案由智能体提出，用户在卡片上确认后由 im_server 创建。"""
+"""创建方案和派发内容的整理和检查。智能体和会话都由 im_server 创建。"""
 from __future__ import annotations
 
 from collections.abc import Collection
@@ -38,18 +38,38 @@ def agent_draft(raw: dict[str, Any], tools: Collection[str]) -> dict[str, Any]:
             "tags": _strings(raw.get("tags"))[:MAX_TAGS]}
 
 
-def conversation_draft(raw: dict[str, Any], agents: Collection[str], *, lead: bool) -> dict[str, Any]:
-    """agents 是可以使用的已有智能体。lead 表示由方案里的 lead_agent_id 带队，否则由新建的智能体带队。"""
+def conversation_draft(raw: dict[str, Any], agents: Collection[str]) -> dict[str, Any]:
+    """和智能体一起新建的会话，由新智能体带队。agents 是可以使用的已有智能体。"""
+    members = _strings(raw.get("member_agent_ids"))
+    _check_agents(members, agents)
+    return {"title": _title(raw), "lead_agent_id": "", "member_agent_ids": members, "mode": _mode(raw),
+            "message": _text(raw.get("message"))}
+
+
+def dispatch_draft(raw: dict[str, Any], agents: Collection[str], default_lead: str) -> dict[str, Any]:
+    """主智能体派发的子会话。没有指定负责的智能体时使用 default_lead，其他设置沿用来源会话。"""
+    title, message = _title(raw), _text(raw.get("message"))
+    if not title or not message:
+        raise ValueError("title 和 message 必须填写")
+    leader = _text(raw.get("lead_agent_id")) or default_lead
+    _check_agents([leader], {default_lead, *agents})
+    return {"title": title, "lead_agent_id": leader, "mode": _mode(raw), "message": message}
+
+
+def _title(raw: dict[str, Any]) -> str:
     title = _text(raw.get("title"))
     if len(title) > MAX_TITLE:
         raise ValueError(f"会话标题不能超过 {MAX_TITLE} 个字")
+    return title
+
+
+def _mode(raw: dict[str, Any]) -> str:
     mode = raw.get("mode") or "react"
     if mode not in MODES:
         raise ValueError("mode 必须是 react 或 plan")
-    leader, members = _text(raw.get("lead_agent_id")) if lead else "", _strings(raw.get("member_agent_ids"))
-    if lead and not leader:
-        raise ValueError("缺少 lead_agent_id")
-    if unknown := [item for item in [leader, *members] if item and item not in agents]:
+    return mode
+
+
+def _check_agents(ids: Collection[str], agents: Collection[str]) -> None:
+    if unknown := [item for item in ids if item not in agents]:
         raise ValueError(f"智能体不存在: {'、'.join(unknown)}。只能使用上下文列出的智能体")
-    return {"title": title, "lead_agent_id": leader, "member_agent_ids": [item for item in members if item != leader],
-            "mode": mode, "message": _text(raw.get("message"))}

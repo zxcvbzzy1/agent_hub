@@ -76,6 +76,8 @@ func (f *Flows) purge(ctx context.Context, id string) error {
 		step("删除消息和收藏", f.Conversations.RemoveContent),
 		step("删除附件关系", f.Files.Unlink),
 		step("删除事件", f.Events.RemoveAll),
+		step("保留子会话", f.Conversations.DetachChildren),
+		step("检查工作目录", f.Conversations.FindUnusedDirectories),
 		step("删除工作目录", f.Workspaces.Remove),
 		step("删除会话", f.Conversations.Delete),
 	)

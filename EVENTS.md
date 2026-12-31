@@ -60,7 +60,7 @@
 | 名称 | 时机 | `payload` |
 | --- | --- | --- |
 | `conversation.created`、`conversation.updated` | 会话新建，或标题、成员、工作目录等变化 | `conversation` |
-| `message.created` | 用户消息、智能体回复或提问已经保存。任务进行中发送的消息，在读到、没有送达或成为下一轮时再发一次，内容是最新的 | `message` |
+| `message.created` | 用户消息、智能体回复、提问或子会话卡片已经保存。任务进行中发送的消息，在读到、没有送达或成为下一轮时再发一次；子会话卡片在状态变化时再发一次。内容都是最新的 | `message` |
 | `message.updated` | 用户评价了智能体的回复 | `message_id`、`metadata`，评价在 `metadata.rating` |
 | `message.deleted` | 用户撤回了还没有送达的消息 | `message_id` |
 | `message.regenerated` | 开始重新生成，旧的回复已经删除 | `message_id`、`previous_run_id` |
@@ -105,6 +105,7 @@
 | `tool.succeeded`、`tool.failed` | 否 | 工具结束，或被用户拒绝。`respond`、`success` |
 | `human.confirmation.requested` | 是 | 等待用户审批或回答。`confirmation_id`、`tool_name`、`status`；提问的 `kind` 为 `question` |
 | `human.confirmation.resolved` | 是 | 已处理，或随任务取消而关闭。`approved`、`reason` |
+| `conversation.requested`、`conversation.resolved` | 否 | 主智能体要求派发子会话、发消息或查看进展，由 `im_server` 处理，不需要用户操作。`confirmation_id`、`tool_name` |
 
 审批需要的 `arguments` 通过 `GET /api/im/runs/:id/confirmations` 读取。`tool.retrying` 前端可以接收，目前没有工具产生它。
 

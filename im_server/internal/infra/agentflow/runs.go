@@ -33,11 +33,15 @@ func (c *Client) StartRun(ctx context.Context, request interfaces.StartRequest) 
 		LeadAgentId: task.LeadAgentID, AvailableAgentIds: task.AvailableAgents, RequiredAgentIds: task.RequiredAgents,
 		PinnedContext: request.PinnedContext, InputFiles: inputFiles(request.Files),
 		Options: &pb.RunOptions{OwnerId: task.OwnerID, WorkspaceId: task.WorkspaceID, MemoryWrite: task.MemoryWrite,
-			Knowledge: knowledgeScope(task.Knowledge)},
+			Knowledge: knowledgeScope(task.Knowledge), AllowDispatch: request.AllowDispatch},
 		MemoryScope: &pb.MemoryScope{UserId: task.OwnerID, ConversationId: task.ConversationID},
 	}
 	for _, item := range request.History {
 		message.History = append(message.History, &pb.HistoryMessage{Role: item.Role, Content: item.Content})
+	}
+	for _, item := range request.Children {
+		message.ChildConversations = append(message.ChildConversations,
+			&pb.ChildConversation{ConversationId: item.ID, Title: item.Title, Running: item.Running})
 	}
 	_, err := c.runs.StartRun(ctx, message)
 	return err

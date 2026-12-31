@@ -25,6 +25,7 @@ type ConversationView struct {
 	Knowledge      KnowledgeScope `json:"knowledge"`
 	AvatarURL      string         `json:"avatar_url"`
 	OriginID       string         `json:"origin_conversation_id"`
+	Dispatched     bool           `json:"dispatched"`
 	Pinned         bool           `json:"pinned"`
 	PinnedAt       clock.Seconds  `json:"pinned_at"`
 	Archived       bool           `json:"archived"`
@@ -40,7 +41,7 @@ func (c *Conversation) View() ConversationView {
 	return ConversationView{ID: d.ID, Title: d.Title, OwnerID: d.OwnerID, LeadAgentID: d.LeadAgentID,
 		MemberAgentIDs: d.MemberAgentIDs, Mode: d.Mode, Workspace: DirectoryView{Path: d.Workspace.Path},
 		MemoryWrite: d.MemoryWrite, Knowledge: KnowledgeScope{Mode: mode, BaseIDs: bases},
-		AvatarURL: d.AvatarURL, OriginID: d.OriginID, Pinned: d.Pinned, PinnedAt: d.PinnedAt, Archived: d.Archived,
+		AvatarURL: d.AvatarURL, OriginID: d.OriginID, Dispatched: d.Dispatched, Pinned: d.Pinned, PinnedAt: d.PinnedAt, Archived: d.Archived,
 		ArchivedAt: d.ArchivedAt, CreatedAt: d.CreatedAt, UpdatedAt: d.UpdatedAt}
 }
 

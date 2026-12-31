@@ -48,7 +48,9 @@ class RunServicer(run_pb2_grpc.RunServiceServicer):
             pinned_context=tuple(request.pinned_context),
             input_file_ids=tuple(item.file_id for item in request.input_files),
             memory_scope=scope, memory_write_enabled=request.options.memory_write,
-            knowledge_scope=_knowledge_scope(request.options)))
+            knowledge_scope=_knowledge_scope(request.options), allow_dispatch=request.options.allow_dispatch,
+            child_conversations=tuple({"conversation_id": item.conversation_id, "title": item.title,
+                                       "running": item.running} for item in request.child_conversations)))
         return run_pb2.StartRunResponse(run=run_message(record))
 
     async def WatchRun(self, request: run_pb2.WatchRunRequest,

@@ -46,6 +46,7 @@ func (k KnowledgeScope) clean() (interfaces.KnowledgeScope, error) {
 
 // ConversationDraft 是新建会话的内容。CopyFrom 不为空时，没有填写的设置和收藏从那个会话复制。
 // ID 为空时自动生成；OriginID 是通过对话创建时的来源会话。
+// DispatchedBy 是派发这个子会话的来源会话，没有填写的设置和它一样，并且使用同一个工作目录。
 type ConversationDraft struct {
 	ID             string
 	OriginID       string
@@ -58,6 +59,7 @@ type ConversationDraft struct {
 	Knowledge      *KnowledgeScope
 	AvatarURL      string
 	CopyFrom       string
+	DispatchedBy   string
 }
 
 // ConversationChanges 是对会话的修改，nil 表示不变。WorkspacePath 为空字符串时恢复成系统创建的目录。
@@ -118,6 +120,12 @@ func (c *Conversation) inherit(source *Conversation) {
 	c.useDirectory(source.data.Workspace.Path, source.data.Workspace.CustomID)
 }
 
+// attach 标记为来源会话派发的子会话，并使用同一个工作目录，包括系统为来源会话创建的目录。
+func (c *Conversation) attach(origin *Conversation) {
+	c.data.OriginID, c.data.Dispatched = origin.ID(), true
+	c.useDirectory(origin.data.Workspace.Path, origin.WorkspaceID())
+}
+
 func cleanTitle(title string) (string, error) {
 	title = strings.TrimSpace(title)
 	if title == "" {
@@ -134,6 +142,15 @@ func (c *Conversation) ID() string { return c.data.ID }
 
 // OwnerID 返回创建者。
 func (c *Conversation) OwnerID() string { return c.data.OwnerID }
+
+// Title 返回标题。
+func (c *Conversation) Title() string { return c.data.Title }
+
+// OriginID 返回来源会话，用户自己新建的为空。
+func (c *Conversation) OriginID() string { return c.data.OriginID }
+
+// Dispatched 表示由来源会话的主智能体派发。
+func (c *Conversation) Dispatched() bool { return c.data.Dispatched }
 
 // LeadAgentID 返回主智能体，空表示使用默认的。
 func (c *Conversation) LeadAgentID() string { return c.data.LeadAgentID }
@@ -178,6 +195,18 @@ func (c *Conversation) WorkspaceID() string {
 		return c.data.Workspace.CustomID
 	}
 	return c.data.Workspace.ManagedID
+}
+
+// systemDirectories 返回会话用到的由系统创建的目录，包括来源会话共享的。用户指定的目录不包括在内。
+func (c *Conversation) systemDirectories() []string {
+	var ids []string
+	if c.data.Workspace.ManagedID != "" {
+		ids = append(ids, c.data.Workspace.ManagedID)
+	}
+	if c.data.Workspace.Path == "" && c.data.Workspace.CustomID != "" {
+		ids = append(ids, c.data.Workspace.CustomID)
+	}
+	return ids
 }
 
 // change 合并修改。归档时自动取消置顶。工作目录要先登记，由 useDirectory 修改。

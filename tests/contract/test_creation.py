@@ -1,4 +1,4 @@
-"""内置助手提出创建智能体和会话的方案，用户确认后由 im_server 创建。"""
+"""内置助手提出创建智能体的方案，可以同时新建会话，用户确认后由 im_server 创建。"""
 from concurrent.futures import ThreadPoolExecutor
 
 import pytest
@@ -15,9 +15,8 @@ def chat(user) -> str:
     return user.create_conversation(ASSISTANT)
 
 
-def propose(user, chat: str, name: str = "create_agent", **changes) -> tuple[str, dict]:
-    arguments = {**AGENT, "conversation": CONVERSATION, **changes} if name == "create_agent" else changes
-    _, run_id = user.ask(chat, script((name, arguments)))
+def propose(user, chat: str, **changes) -> tuple[str, dict]:
+    _, run_id = user.ask(chat, script(("create_agent", {**AGENT, "conversation": CONVERSATION, **changes})))
     return run_id, user.creation_card(chat)
 
 
@@ -58,14 +57,6 @@ def test_only_the_agent_can_be_kept(user, chat):
     item = user.ok(user.create_plan(card, {**card["proposal"], "conversation": None}))["item"]
     assert item["result"]["agent"] and item["result"]["conversation"] is None
     assert len(user.conversations()) == 1
-
-
-def test_conversation_with_an_existing_agent(user, chat, agent):
-    _, card = propose(user, chat, "create_conversation", lead_agent_id=agent, title="交给已有的智能体")
-    item = user.ok(user.create_plan(card, card["proposal"]))["item"]
-    opened = item["result"]["conversation"]
-    assert item["result"]["agent"] is None and not opened["run_id"]
-    assert user.messages(opened["conversation_id"])["items"] == []
 
 
 def test_reject_creates_nothing_and_the_run_continues(user, chat):

@@ -57,6 +57,7 @@ func (t *Tracker) start(c *domain.Ctx) (settled bool, err error) {
 		step("保存工作目录", t.Conversations.SaveWorkspace),
 		step("整理内容", t.Messages.Prepare),
 		step("读取固定上下文", t.Tasks.LoadContext),
+		step("读取子会话", t.Conversations.LoadChildren),
 		step("上传附件", func(c *domain.Ctx) error { return t.Files.Send(c, c.Chat.FileIDs) }),
 		step("启动任务", t.Tasks.Launch),
 	)
@@ -75,6 +76,8 @@ func (t *Tracker) handle(c *domain.Ctx) error {
 		step("更新消息状态", t.Messages.FollowRun),
 		step("更新排队的消息", func(c *domain.Ctx) error { return t.Messages.Delivered(c, c.Task.Event) }),
 		step("同步提问", t.Tasks.SyncInteraction),
+		step("处理派发请求", t.serveDispatch),
+		step("更新子会话卡片", t.followDispatch),
 		step("转发事件", t.Tasks.Report),
 		step("发布事件", t.Events.Publish),
 	)
@@ -92,6 +95,8 @@ func (t *Tracker) finish(c *domain.Ctx) error {
 		publish,
 		step("更新消息状态", t.Messages.FollowRun),
 		step("通知任务结束", t.Tasks.Closed),
+		publish,
+		step("送回结果", t.returnResult),
 		publish,
 		step("保存任务", t.Tasks.Save),
 		step("推送任务状态", t.Tasks.Broadcast),

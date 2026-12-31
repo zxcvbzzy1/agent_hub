@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { queueHint, queueSummary } from './queue.js'
+import { canWithdraw, queueHint, queueSummary } from './queue.js'
 import { isStale, regenerateTarget } from './messages.js'
 
 const run = { run_id: 'r', status: 'running' }
@@ -18,6 +18,17 @@ test('排队的消息显示成一行', () => {
   const file = { type: 'file', name: 'a.txt' }
   assert.equal(queueSummary({ content_parts: [{ type: 'text', text: '用中文\n写' }, file] }), '用中文 写（1 个附件）')
   assert.equal(queueSummary({ content_parts: [file, { ...file, name: 'b.txt' }] }), 'a.txt、b.txt')
+})
+
+test('智能体发来的消息说明来源，不能撤回', () => {
+  const content_parts = [{ type: 'text', text: '【子会话结果】查资料\n正文' }]
+  const result = { content_parts, metadata: { source: 'conversation_result', result: { title: '查资料' } } }
+  assert.equal(queueSummary(result), '子会话「查资料」的结果')
+  assert.equal(canWithdraw(result), false)
+  const lead = { content_parts: [{ type: 'text', text: '补充例子' }], metadata: { source: 'lead_agent' } }
+  assert.equal(queueSummary(lead), '主智能体：补充例子')
+  assert.equal(canWithdraw(lead), false)
+  assert.equal(canWithdraw({ content_parts, metadata: {} }), true)
 })
 
 test('晚到的排队状态不覆盖新状态，重新发送的可以', () => {

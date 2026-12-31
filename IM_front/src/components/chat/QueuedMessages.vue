@@ -2,7 +2,7 @@
 import { computed, ref } from 'vue'
 import { RollbackOutlined } from '@ant-design/icons-vue'
 import { useChatStore } from '@/stores/chat'
-import { queueHint, queueSummary } from '@/utils/queue'
+import { canWithdraw, queueHint, queueSummary } from '@/utils/queue'
 
 // 任务进行中发送、智能体还没有读到的消息，显示在输入框上方。读到以后进入对话。
 const emit = defineEmits(['withdrawn'])
@@ -24,7 +24,7 @@ async function withdraw(message) {
     <ul>
       <li v-for="message in chat.queued" :key="message.message_id">
         <span :title="queueSummary(message)">{{ queueSummary(message) }}</span>
-        <a-button type="text" size="small" title="撤回并修改" :aria-label="`撤回：${queueSummary(message)}`"
+        <a-button v-if="canWithdraw(message)" type="text" size="small" title="撤回并修改" :aria-label="`撤回：${queueSummary(message)}`"
           :loading="withdrawing === message.message_id" @click="withdraw(message)"><template #icon><RollbackOutlined /></template>撤回</a-button>
       </li>
     </ul>

@@ -9,8 +9,8 @@ from typing import Any, Protocol
 from application.execution.compaction import ContextCompactor
 from domain.agent.agent import Agent, RunScope
 from domain.agent.definition import DEFAULT_EXECUTOR_ID, AgentDefinition
-from domain.agent.plan.providers import DelegatesProvider
-from domain.agent.prompts import DELEGATION_GUIDE, TEMPORARY_ROLE
+from domain.agent.plan.providers import ChildConversationsProvider, DelegatesProvider
+from domain.agent.prompts import DELEGATION_GUIDE, DISPATCH_GUIDE, TEMPORARY_ROLE
 from domain.context.context import ContextEngine
 from domain.context.providers import ContextProvider
 from domain.knowledge.providers import KnowledgeProvider
@@ -19,7 +19,8 @@ from domain.memory.long.providers import MemoryDocumentProvider
 DELEGATE_TOOL = "delegate_agent"
 LOAD_IMAGES_TOOL = "load_images"
 MEMORY_TOOL = "manage_memory"
-CREATION_TOOLS = ("create_agent", "create_conversation")
+CREATION_TOOL = "create_agent"
+CONVERSATION_TOOLS = ("create_conversation", "send_conversation_message", "read_conversation")
 KNOWLEDGE_TOOLS = ("search_knowledge", "read_knowledge")
 MAX_REQUIRED_REMINDERS = 2
 TEMPORARY_KINDS = {"react": "llm", "vlm": "vlm"}
@@ -72,7 +73,9 @@ class AgentAssembler:
 
     def _finish(self, agent: Agent, *, creation: bool = False) -> None:
         """创建工具只留给带队的智能体。默认执行者的工具范围包含所有分类，所以要单独排除。"""
-        excluded = {DELEGATE_TOOL, LOAD_IMAGES_TOOL, *KNOWLEDGE_TOOLS} | (set() if creation else set(CREATION_TOOLS))
+        excluded = {DELEGATE_TOOL, LOAD_IMAGES_TOOL, *KNOWLEDGE_TOOLS, *CONVERSATION_TOOLS}
+        if not creation:
+            excluded.add(CREATION_TOOL)
         agent.restrict_tools(set(agent.tool_names()) - excluded)
         if agent.run.knowledge and agent.agent_type == "executor":
             self._allow_knowledge(agent)
@@ -86,6 +89,14 @@ class AgentAssembler:
         agent.grant_tools(*KNOWLEDGE_TOOLS)
         agent.states["knowledge"] = [asdict(item) for item in agent.run.knowledge]
         _insert_after_tools(agent, KnowledgeProvider())
+
+    @staticmethod
+    def allow_dispatch(agent: Agent, children: Sequence[dict[str, Any]]) -> None:
+        """只给主智能体开放。children 是当前会话已经派发的子会话。"""
+        agent.grant_tools(*CONVERSATION_TOOLS)
+        agent.states["child_conversations"] = [dict(item) for item in children]
+        _insert_after_tools(agent, ChildConversationsProvider())
+        agent.guides.append(DISPATCH_GUIDE)
 
     @staticmethod
     def allow_delegation(agent: Agent) -> None:
