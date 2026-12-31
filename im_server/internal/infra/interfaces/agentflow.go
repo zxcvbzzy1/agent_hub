@@ -63,10 +63,11 @@ type InputFile struct {
 	SHA256 string
 }
 
-// ChildConversation 是主智能体派发的一个子会话。
-type ChildConversation struct {
+// PeerConversation 是同一组里的另一个会话。Lead 表示它是派发当前会话的来源会话。
+type PeerConversation struct {
 	ID      string
 	Title   string
+	Lead    bool
 	Running bool
 }
 
@@ -78,9 +79,9 @@ type StartRequest struct {
 	History       []HistoryItem
 	PinnedContext []string
 	Files         []InputFile
-	// AllowDispatch 表示主智能体可以派发子会话；Children 是当前会话已经派发的。
+	// AllowDispatch 表示主智能体可以派发子会话；Peers 是可以互相发消息的其他会话。
 	AllowDispatch bool
-	Children      []ChildConversation
+	Peers         []PeerConversation
 }
 
 // RunMessage 是运行中发给主智能体的消息。Source 是系统代发时的来源，用户自己发送的为空。

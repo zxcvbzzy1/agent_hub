@@ -1,4 +1,4 @@
-"""主智能体派发子会话：独立执行、结果送回、继续追问、权限和工作目录，以及用户停止和删除。"""
+"""主智能体派发子会话：独立执行、结果送回、继续追问、同组会话互相发消息、权限和工作目录，以及用户停止和删除。"""
 import json
 
 import pytest
@@ -98,6 +98,56 @@ def test_child_shares_the_directory_but_cannot_dispatch(user, chat):
     assert not [item for item in user.conversations() if item["origin_conversation_id"] == card["conversation_id"]]
 
 
+def send(conversation_id: str, message: str, **values) -> tuple[str, dict]:
+    return "send_conversation_message", {"conversation_id": conversation_id, "message": message, **values}
+
+
+def test_child_asks_the_origin(user, chat):
+    dispatch(user, chat, create(message=script(send(chat, "[[recall]] MEMO-question"))))
+    child = user.dispatch_cards(chat)[0]["conversation_id"]
+    [answer] = user.wait_results(child, 1)
+    assert answer["content_parts"][0]["text"].startswith("【主智能体的答复】")
+    question = next(m for m in user.messages(chat)["items"] if m["metadata"].get("source") == "peer_agent")
+    assert question["metadata"]["sender"]["conversation_id"] == child
+    # 子会话读到答复后，结果仍然送给主智能体，之后不再来回送。
+    handled(user, child, 1)
+    wait_until(lambda: any(m["run_id"] and m["metadata"]["result"]["conversation_id"] == child for m in user.wait_results(chat, 1)),
+               "主智能体收到结果")
+    settled(user, chat, child)
+    assert len(user.wait_results(child, 1)) == 1
+
+
+def test_siblings_talk_to_each_other(user, chat):
+    _, cards = dispatch(user, chat, create(title="甲"), create(title="乙"))
+    handled(user, chat, 2)
+    first, second = (card["conversation_id"] for card in cards)
+    dispatch(user, chat, send(first, script(send(second, "[[echo]] 接口定了吗"), send(second, "[[echo]] 知会一下", notify_only=True))))
+    [answer] = user.wait_results(first, 1)
+    assert answer["content_parts"][0]["text"].startswith("【子会话结果】乙")
+    settled(user, chat, first, second)
+    assert len(user.wait_results(first, 1)) == 1, "通知没有单独的答复"
+    texts = [m["content_parts"][0]["text"] for m in user.messages(second)["items"] if m["metadata"].get("source") == "peer_agent"]
+    assert ["自动送回" in text for text in texts] == [True, False]
+
+
+def test_sending_can_require_approval(user, chat):
+    _, [card] = dispatch(user, chat)
+    handled(user, chat, 1)
+    user.ok(user.update_permissions(chat, tools={"send_conversation_message": "ask"}))
+    _, run_id = user.ask(chat, script(send(card["conversation_id"], "[[echo]] 再补充")))
+    [item] = wait_until(lambda: user.questions(run_id), "等用户审批")
+    assert item["tool_name"] == "send_conversation_message"
+    user.ok(user.cancel_run(run_id))
+    assert len(user.messages(card["conversation_id"])["items"]) == 2, "没有同意之前不会发出"
+
+
+def settled(user, *conversations: str) -> None:
+    """等这几个会话都没有进行中的任务和排队的消息。"""
+    def idle() -> bool:
+        return all(m["status"] not in {"queued", "pending", "running"} for one in conversations for m in user.messages(one)["items"])
+    wait_until(idle, "会话全部空闲")
+
+
 def test_waiting_child_can_be_stopped(user, chat):
     dispatch(user, chat, create(message="[[ask]]"))
     card = wait_until(lambda: next((c for c in user.dispatch_cards(chat) if c["status"] == "waiting"), None), "卡片显示等你处理")
@@ -112,7 +162,7 @@ def test_only_own_children_can_be_used(user, other, chat):
     calls = [("read_conversation", {"conversation_id": item}) for item in (outside, foreign)]
     run_id, _ = dispatch(user, chat, *calls, create(lead_agent_id="missing"))
     results = tool_results(user, run_id)
-    assert all("没有这个子会话" in text for text in results[:2]) and "智能体不存在" in results[2]
+    assert all("没有这个会话" in text for text in results[:2]) and "智能体不存在" in results[2]
 
 
 def test_deleting_the_origin_keeps_the_child(user, chat):

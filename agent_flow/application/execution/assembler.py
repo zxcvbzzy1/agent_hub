@@ -9,14 +9,15 @@ from typing import Any, Protocol
 from application.execution.compaction import ContextCompactor
 from domain.agent.agent import Agent
 from domain.agent.definition import DEFAULT_EXECUTOR_ID, AgentDefinition
-from domain.agent.plan.providers import ChildConversationsProvider, DelegatesProvider
-from domain.agent.prompts import DELEGATION_GUIDE, DISPATCH_GUIDE, TEMPORARY_ROLE
+from domain.agent.plan.providers import DelegatesProvider, PeerConversationsProvider
+from domain.agent.prompts import DELEGATION_GUIDE, DISPATCH_GUIDE, PEER_GUIDE, TEMPORARY_ROLE
 from domain.context.context import ContextEngine
 from domain.ctx import ContextProvider
-from domain.ctx_data import ChildConversation, Delegate, MaterialData, RunScope
+from domain.ctx_data import Delegate, MaterialData, PeerConversation, RunScope
 from domain.knowledge.providers import KnowledgeProvider
 from domain.tool import (
     CONVERSATION_TOOLS,
+    CREATE_CONVERSATION_TOOL,
     CREATION_TOOL,
     DELEGATE_TOOL,
     KNOWLEDGE_TOOLS,
@@ -89,13 +90,14 @@ class AgentAssembler:
         _insert_after_tools(agent, KnowledgeProvider())
 
     @staticmethod
-    def allow_dispatch(agent: Agent, children: Sequence[dict[str, Any]]) -> None:
-        """只给主智能体开放。children 是当前会话已经派发的子会话。"""
-        agent.grant_tools(*CONVERSATION_TOOLS)
-        agent.ctx.material = replace(agent.ctx.material, children=tuple(
-            ChildConversation(item["conversation_id"], item["title"], bool(item.get("running"))) for item in children))
-        _insert_after_tools(agent, ChildConversationsProvider())
-        agent.guides.append(DISPATCH_GUIDE)
+    def allow_conversations(agent: Agent, peers: Sequence[dict[str, Any]], *, dispatch: bool) -> None:
+        """只给主智能体开放。peers 是同一组里的其他会话；子会话可以和它们互相发消息，但不能再派发。"""
+        agent.grant_tools(*(name for name in CONVERSATION_TOOLS if dispatch or name != CREATE_CONVERSATION_TOOL))
+        agent.ctx.material = replace(agent.ctx.material, peers=tuple(
+            PeerConversation(item["conversation_id"], item["title"], bool(item.get("running")), bool(item.get("lead")))
+            for item in peers))
+        _insert_after_tools(agent, PeerConversationsProvider())
+        agent.guides.append(DISPATCH_GUIDE if dispatch else PEER_GUIDE)
 
     @staticmethod
     def allow_delegation(agent: Agent) -> None:

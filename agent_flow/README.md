@@ -34,7 +34,7 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 | 数据 | 内容 | 写入方 |
 | --- | --- | --- |
 | `c.run` | 运行编号、工作目录、用户、可以查的知识库。所有智能体共用，创建后不变 | `application/runs/` |
-| `c.material` | 固定上下文、长期记忆正文、可以请的智能体、子会话。临时智能体没有 | `application/execution/` |
+| `c.material` | 固定上下文、长期记忆正文、可以请的智能体、同一组的其他会话。临时智能体没有 | `application/execution/` |
 | `c.task` | 这一轮的问题、结果、工具调用次数和失败次数 | `domain/agent/agent.py` |
 | `c.plan` | 计划、执行者状态和当前步骤，只有编排者有 | `domain/agent/plan/` |
 
@@ -133,9 +133,11 @@ TOOL_CALL_MODE = ToolCallMode.JSON
 
 主智能体用 `create_conversation` 把任务交给一个新会话，马上返回，不等待结果。多个子会话同时执行，完成后结果作为消息送回来源会话。
 
-- 只有普通模式的主智能体可以派发。被请来的智能体、计划模式和子会话都没有这三个工具，由请求里的 `options.allow_dispatch` 决定。
-- `agent_flow` 不能创建会话。工具登记一条 `kind` 为 `conversation` 的请求，由 `im_server` 处理后写回结果，不需要用户确认。
-- 已有的子会话通过 `child_conversations` 传入，写进主智能体的提示词。
+来源会话和它派发的子会话是一组，可以用 `send_conversation_message` 互相发消息，用 `read_conversation` 查看进展。对方处理完以后结果自动送回，设置 `notify_only` 的除外。
+
+- 只有普通模式的主智能体有这些工具，被请来的智能体和计划模式都没有。能不能派发由请求里的 `options.allow_dispatch` 决定，子会话不能再派发，只有后两个工具。
+- `agent_flow` 不能创建会话。工具登记一条 `kind` 为 `conversation` 的请求，由 `im_server` 处理后写回结果，默认不需要用户确认。想每次确认时，在会话的工具名单里把它设为每次审批。
+- 同一组里的其他会话通过 `peer_conversations` 传入，写进主智能体的提示词。
 
 ## 工具
 
@@ -149,7 +151,7 @@ TOOL_CALL_MODE = ToolCallMode.JSON
 | `ask_user`、`delegate_agent`、`load_images`、`recall_skill`、`manage_memory` | 提问、委派、加载图片、召回技能、修改记忆 | `application/tooling/builtin/agent_tools.py` |
 | `search_knowledge`、`read_knowledge` | 查找资料、阅读前后的内容。只有这次运行有可以查的知识库时才提供 | `application/tooling/builtin/knowledge.py` |
 | `create_agent` | 提出新建智能体的方案，用户确认后由 `im_server` 创建。只提供给内置助手 | `application/tooling/builtin/creation.py` |
-| `create_conversation`、`send_conversation_message`、`read_conversation` | 派发子会话、继续发消息、查看进展，见[子会话](#子会话) | `application/tooling/builtin/conversations.py` |
+| `create_conversation`、`send_conversation_message`、`read_conversation` | 派发子会话、和同一组的会话互相发消息、查看进展，见[子会话](#子会话) | `application/tooling/builtin/conversations.py` |
 
 工具失败时，错误作为结果返回给智能体，不会自动重跑，也不会中断运行。
 

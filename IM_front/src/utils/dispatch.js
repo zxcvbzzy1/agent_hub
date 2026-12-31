@@ -12,11 +12,20 @@ export function dispatchStatus(status) { return { label: labels[status] || statu
 /** 有任务并且还没有结束时可以停止。 */
 export function canStop(card) { return Boolean(card.run_id) && ['pending', 'running', 'waiting'].includes(card.status) }
 
-/** 子会话送回的结果。第一行是给智能体看的来源说明，界面用标题代替。 */
+/** 同一组里的子会话发来的消息。第一行是给智能体看的来源说明，message 去掉了这一行。不是这种消息时返回 null。 */
+export function peerMessage(message) {
+  if (message.metadata?.source !== 'peer_agent') return null
+  const [first, ...rest] = message.content_parts || []
+  const text = (first?.text || '').replace(/^【子会话消息】[^\n]*\n/, '')
+  return { ...message.metadata.sender, message: { ...message, content_parts: [{ ...first, text }, ...rest] } }
+}
+
+/** 其他会话送回的结果，lead 表示是主智能体的答复。第一行是给智能体看的来源说明，界面用标题代替。 */
 export function conversationResult(message) {
   if (message.metadata?.source !== 'conversation_result') return null
   const text = (message.content_parts || []).map(part => part.text || '').join('\n')
-  return { ...message.metadata.result, text: text.replace(/^【子会话结果】[^\n]*\n/, '') }
+  const result = message.metadata.result
+  return { ...result, name: result.lead ? '主智能体' : `子会话「${result.title}」`, text: text.replace(/^【(?:子会话结果|主智能体的答复)】[^\n]*\n/, '') }
 }
 
 /** 把子会话放到来源会话下面。来源会话不在这一组里时，子会话单独显示。 */

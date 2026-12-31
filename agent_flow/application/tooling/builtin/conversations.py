@@ -1,7 +1,7 @@
-"""主智能体派发子会话的工具。
+"""主智能体派发子会话，以及同一组会话互相发消息的工具。来源会话和它派发的子会话是一组。
 
 会话由 im_server 管理。工具登记一个请求，im_server 从运行事件里收到后马上处理，不需要用户确认。
-子会话的结果不在这里等待，完成后作为新消息送回来源会话。
+对方的结果不在这里等待，完成后作为新消息送回当前会话。
 """
 from __future__ import annotations
 
@@ -14,7 +14,7 @@ from domain.agent.agent import Agent
 from domain.tool import CREATE_CONVERSATION_TOOL, READ_CONVERSATION_TOOL, SEND_MESSAGE_TOOL, Tool, ToolError
 
 MAX_READ = 20
-_CONVERSATION_ID = {"type": "string", "description": "子会话的 conversation_id，只能是当前会话派发的子会话"}
+_CONVERSATION_ID = {"type": "string", "description": "对方的 conversation_id，只能从上下文列出的会话里选"}
 
 CREATE_CONVERSATION = Tool(
     name=CREATE_CONVERSATION_TOOL, assignable=False, field="conversation",
@@ -30,15 +30,16 @@ CREATE_CONVERSATION = Tool(
 
 SEND_MESSAGE = Tool(
     name=SEND_MESSAGE_TOOL, assignable=False, field="conversation",
-    description="往已经派发的子会话继续发消息，例如补充要求或根据结果追问。子会话空闲时开始新任务，正在运行时会在它下一步之前读到。"
-                "立即返回，结果同样会送回当前会话。",
+    description="给已经派发的子会话、派发当前会话的主智能体，或者并行的其他子会话发消息，例如补充要求、提问或通知。"
+                "对方空闲时开始新任务，正在运行时会在它下一步之前读到。立即返回，对方处理完以后，结果会作为新消息送回当前会话。",
     input_schema={"type": "object", "properties": {
-        "conversation_id": _CONVERSATION_ID, "message": {"type": "string", "minLength": 1}},
+        "conversation_id": _CONVERSATION_ID, "message": {"type": "string", "minLength": 1},
+        "notify_only": {"type": "boolean", "description": "只是通知，不需要对方答复。默认 false"}},
         "required": ["conversation_id", "message"]})
 
 READ_CONVERSATION = Tool(
     name=READ_CONVERSATION_TOOL, assignable=False, field="conversation",
-    description="查看子会话的状态和最近的消息。用户可能直接在子会话里发过消息，需要最新情况时调用。"
+    description="查看其他会话的状态和最近的消息。用户可能直接在那里发过消息，需要最新情况时调用。"
                 "结果会自动送回，不要为了等待结果反复调用。内容被截断时，用 message_id 和 offset 继续读这一条消息。",
     input_schema={"type": "object", "properties": {
         "conversation_id": _CONVERSATION_ID,
@@ -54,7 +55,7 @@ class ConversationRequests(Protocol):
 
 async def _request(requests: ConversationRequests, context: ToolContext, tool: Tool, request: dict[str, Any]) -> dict[str, Any]:
     if context.agent.delegation is None:
-        raise ToolError("只有主智能体可以派发子会话")
+        raise ToolError("只有主智能体可以使用")
     answer = await requests.request(context.agent, tool, request)
     if not answer["approved"]:
         raise ToolError(answer["reason"])
@@ -90,11 +91,12 @@ def create_conversation_tool(requests: ConversationRequests) -> ToolBinding:
 
 def send_conversation_message_tool(requests: ConversationRequests) -> ToolBinding:
     async def handle(context: ToolContext, arguments: dict[str, Any]) -> str:
+        notify_only = arguments.get("notify_only") is True
         result = await _request(requests, context, SEND_MESSAGE, {
             "operation": "send", "conversation_id": _required(arguments, "conversation_id"),
-            "message": _required(arguments, "message")})
-        state = "子会话正在运行，会在下一步之前读到" if result.get("queued") else "子会话已经开始处理"
-        return f"消息已发出，{state}。完成后结果会送回当前会话。"
+            "message": _required(arguments, "message"), "notify_only": notify_only})
+        state = "对方正在运行，会在下一步之前读到" if result.get("queued") else "对方已经开始处理"
+        return f"消息已发出，{state}。" + ("" if notify_only else "完成后结果会作为新消息送回当前会话，不要等待。")
     return ToolBinding(SEND_MESSAGE, handle)
 
 

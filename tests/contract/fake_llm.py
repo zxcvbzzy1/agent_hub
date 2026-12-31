@@ -28,7 +28,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 SCENARIO = re.compile(r"\[\[(echo|recall|cite|ask|bash|slow|linger|fail)\]\]")
 SCRIPT = re.compile(r"\[\[tool (\w+) (?={)")
 CURRENT = "\n用户需求："
-RESULT = "## 运行中收到的新消息（你派发的会话送回的结果）"
+RESULT = "## 运行中收到的新消息（其他会话送回的结果）"
 MEMO = re.compile(r"MEMO-[0-9a-zA-Z]+")
 CITATION = re.compile(r"\[[^\[\]]+\]\(/knowledge/[^)\s]+\)")
 QUESTION = {"questions": [

@@ -7,7 +7,7 @@ import { useChatStore } from '@/stores/chat'
 import { conversationResult, dispatchStatus } from '@/utils/dispatch'
 import { formatTime, regenerateTarget } from '@/utils/messages'
 
-// 子会话送回的结果，由主智能体处理，默认只显示一行。
+// 其他会话送回的结果，由当前会话的主智能体处理，默认只显示一行。
 const props = defineProps({ message: { type: Object, required: true } })
 const chat = useChatStore()
 const { state } = useChatItemState('conversation-result', () => ({ open: false }))
@@ -31,9 +31,9 @@ async function send() {
     <div class="result-head">
       <button type="button" class="result-toggle" :aria-expanded="open" @click="open = !open">
         <RightOutlined class="result-chevron" :class="{ open }" />
-        <strong>子会话「{{ result.title }}」</strong>
+        <strong>{{ result.name }}</strong>
         <a-tag :color="status.color">{{ status.label }}</a-tag>
-        <span>{{ held ? '结果会随你的下一条消息一起交给主智能体' : '结果已交给主智能体' }} · {{ formatTime(message.created_at) }}</span>
+        <span>{{ held ? '会随下一条消息一起交给智能体' : `${result.lead ? '答复' : '结果'}已交给智能体` }} · {{ formatTime(message.created_at) }}</span>
       </button>
       <a-button v-if="retry" type="link" size="small" :loading="sending" @click="send">{{ held ? '现在处理' : '重试' }}</a-button>
       <a-button type="link" size="small" @click="chat.reveal(result.conversation_id).catch(() => {})">打开</a-button>

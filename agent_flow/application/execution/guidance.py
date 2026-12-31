@@ -18,8 +18,11 @@ log = logging.getLogger(__name__)
 DELIVERED_EVENT = "user.message.delivered"
 _USER = "（用户发来）"
 # 来源由 im_server 填写，没有列出的按用户处理。
-_SENDERS = {"lead_agent": "（派发这个任务的主智能体发来）", "conversation_result": "（你派发的会话送回的结果）"}
+_SENDERS = {"lead_agent": "（派发这个任务的主智能体发来）", "peer_agent": "（同一组里的其他会话发来）",
+            "conversation_result": "（其他会话送回的结果）"}
 _USER_RULE = "请据此调整接下来的工作，和之前的要求冲突时以这条为准。不影响当前任务时，处理后继续完成原来的任务。"
+_PEER_RULE = "这不是用户的要求，和用户或主智能体的要求冲突时，以他们的为准。处理后继续完成原来的任务。"
+_RULES = {"peer_agent": _PEER_RULE, "conversation_result": ""}
 
 
 class MessageFiles(Protocol):
@@ -28,8 +31,8 @@ class MessageFiles(Protocol):
 
 def guidance_text(source: str, text: str) -> str:
     sender = _SENDERS.get(source, _USER)
-    rule = "" if source == "conversation_result" else f"\n\n{_USER_RULE}"
-    return f"{GUIDANCE_TITLE}{sender}\n{text}{rule}"
+    rule = _RULES.get(source, _USER_RULE)
+    return f"{GUIDANCE_TITLE}{sender}\n{text}" + (f"\n\n{rule}" if rule else "")
 
 
 class GuidanceService:

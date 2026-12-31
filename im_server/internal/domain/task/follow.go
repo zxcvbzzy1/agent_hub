@@ -77,15 +77,15 @@ func (s *Service) Launch(c *domain.Ctx) error {
 	if err := s.deps.Runs.MarkLaunched(c, run.ID(), run.data.WorkspaceID); err != nil {
 		return fmt.Errorf("mark launched: %w", err)
 	}
-	children, err := s.children(c)
+	peers, err := s.peers(c)
 	if err != nil {
 		return err
 	}
 	return wrap("start run", s.deps.Gateway.StartRun(c, interfaces.StartRequest{
 		Run: run.data, Prompt: c.Chat.Prompt, UserQuestion: c.Chat.Question, History: history,
 		PinnedContext: c.Pinned, Files: inputFiles(c.Asset.Inputs),
-		// 子会话不能再派发。
-		AllowDispatch: !c.Chat.Conversation.Dispatched(), Children: children,
+		// 子会话不能再派发，但可以和同一组的会话互相发消息。
+		AllowDispatch: !c.Chat.Conversation.Dispatched(), Peers: peers,
 	}))
 }
 

@@ -39,9 +39,9 @@ func (c *Client) StartRun(ctx context.Context, request interfaces.StartRequest) 
 	for _, item := range request.History {
 		message.History = append(message.History, &pb.HistoryMessage{Role: item.Role, Content: item.Content})
 	}
-	for _, item := range request.Children {
-		message.ChildConversations = append(message.ChildConversations,
-			&pb.ChildConversation{ConversationId: item.ID, Title: item.Title, Running: item.Running})
+	for _, item := range request.Peers {
+		message.PeerConversations = append(message.PeerConversations,
+			&pb.PeerConversation{ConversationId: item.ID, Title: item.Title, Running: item.Running, Lead: item.Lead})
 	}
 	_, err := c.runs.StartRun(ctx, message)
 	return err

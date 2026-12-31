@@ -105,7 +105,7 @@
 | `tool.succeeded`、`tool.failed` | 否 | 工具结束，或被用户拒绝。`respond`、`success` |
 | `human.confirmation.requested` | 是 | 等待用户审批或回答。`confirmation_id`、`tool_name`、`status`；提问的 `kind` 为 `question` |
 | `human.confirmation.resolved` | 是 | 已处理，或随任务取消而关闭。`approved`、`reason` |
-| `conversation.requested`、`conversation.resolved` | 否 | 主智能体要求派发子会话、发消息或查看进展，由 `im_server` 处理，不需要用户操作。`confirmation_id`、`tool_name` |
+| `conversation.requested`、`conversation.resolved` | 否 | 主智能体要求派发子会话、给同一组的会话发消息或查看进展，由 `im_server` 处理，不需要用户操作。`confirmation_id`、`tool_name` |
 
 审批需要的 `arguments` 通过 `GET /api/im/runs/:id/confirmations` 读取。`tool.retrying` 前端可以接收，目前没有工具产生它。
 

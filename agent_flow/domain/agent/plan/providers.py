@@ -148,15 +148,18 @@ class DelegatesProvider(ContextProvider):
         return ["\n".join(parts)]
 
 
-class ChildConversationsProvider(ContextProvider):
-    """当前会话已经派发的子会话。没有时不输出。"""
-    name = "child_conversations"
+class PeerConversationsProvider(ContextProvider):
+    """同一组里的其他会话。没有时不输出。"""
+    name = "peer_conversations"
 
     def get(self, c: Ctx) -> list[str]:
-        if not c.material.children:
+        if not c.material.peers:
             return []
-        parts = ["## 已经派发的子会话"]
-        for item in c.material.children:
+        # 有来源会话时，当前会话自己是子会话，名单里其余的是和它并行的子会话。
+        nested = any(item.lead for item in c.material.peers)
+        parts = ["## 可以联系的其他会话" if nested else "## 已经派发的子会话"]
+        for item in c.material.peers:
+            role = f"; role: {'主智能体' if item.lead else '并行的子会话'}" if nested else ""
             status = "running" if item.running else "idle"
-            parts.append(f"- conversation_id: {item.conversation_id}; title: {item.title}; status: {status}")
+            parts.append(f"- conversation_id: {item.conversation_id}; title: {item.title}{role}; status: {status}")
         return ["\n".join(parts)]

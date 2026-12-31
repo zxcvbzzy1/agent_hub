@@ -56,12 +56,13 @@ class Delegate:
 
 
 @dataclass(frozen=True)
-class ChildConversation:
-    """当前会话已经派发的子会话。"""
+class PeerConversation:
+    """同一组里的另一个会话。来源会话和它派发的子会话是一组，lead 表示它是派发当前会话的来源会话。"""
 
     conversation_id: str
     title: str
     running: bool = False
+    lead: bool = False
 
 
 @dataclass(frozen=True)
@@ -72,7 +73,7 @@ class MaterialData:
     # 长期记忆文件的正文。
     memory: str = ""
     delegates: tuple[Delegate, ...] = ()
-    children: tuple[ChildConversation, ...] = ()
+    peers: tuple[PeerConversation, ...] = ()
 
 
 @dataclass(frozen=True)

@@ -34,9 +34,10 @@ const (
 	SourceCreation = "creation"
 	// SourceAssistant 是用户确认创建会话后，以用户的名义发出的第一条消息。
 	SourceAssistant = "assistant"
-	// SourceLead 是主智能体发给子会话的消息；SourceResult 是子会话送回来源会话的结果；
-	// SourceDispatch 是来源会话里的子会话卡片。
+	// SourceLead 是主智能体发给子会话的消息；SourcePeer 是子会话发给来源会话或其他子会话的消息；
+	// SourceResult 是处理完以后自动送回的结果；SourceDispatch 是来源会话里的子会话卡片。
 	SourceLead     = "lead_agent"
+	SourcePeer     = "peer_agent"
 	SourceResult   = "conversation_result"
 	SourceDispatch = "dispatch"
 )
@@ -235,7 +236,7 @@ func (m *Message) senderName() string {
 }
 
 // turn 返回作为历史发给智能体的内容。取消的、没有送达的和没有文字的消息不发送。
-// 子会话的结果没有送达时仍然发送，主智能体在用户下一次发消息时看到它。
+// 送回的结果没有送达时仍然发送，智能体在下一次执行时看到它。
 func (m *Message) turn() (domain.Turn, bool) {
 	text := m.contextText()
 	saved := m.Source() == SourceResult && m.data.Status == StatusUndelivered
