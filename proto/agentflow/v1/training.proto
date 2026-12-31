@@ -29,14 +29,14 @@ message PreviewTrainingExportRequest {
 }
 
 message PreviewTrainingExportResponse {
-  google.protobuf.Struct item = 1;  // 任务数、行数、token 数，以及没有导出的原因和数量
+  google.protobuf.Struct item = 1;  // 任务数、行数、token 数、图片和文件的数量和大小，以及没有导出的原因和数量
 }
 
 message ExportTrainingDataRequest {
   TrainingQuery query = 1;
 }
 
-// ZIP 压缩包。
+// ZIP 压缩包，包括数据，以及数据引用的图片和文件。
 message ExportTrainingDataResponse {
   oneof item {
     bytes chunk = 1;

@@ -32,15 +32,18 @@ class LocalFileStore:
             os.replace(source, target)
         return target
 
+    def exposed_name(self, sha256: str, name: str) -> str:
+        """名称来自用户，只取最后一段。"""
+        safe = Path(name.replace("\\", "/")).name.replace("\x00", "")
+        return safe if safe not in {"", ".", ".."} else sha256[:12]
+
     def expose(self, sha256: str, directory: Path, name: str) -> Path:
         """复制一份给智能体使用，它的修改不会影响原文件。"""
         source = self.path(sha256)
         if not source.is_file():
             raise ValueError(f"文件内容不存在: {name}")
-        # 名称来自用户，只取最后一段。
-        safe = Path(name.replace("\\", "/")).name.replace("\x00", "") or sha256[:12]
         directory.mkdir(parents=True, exist_ok=True)
-        target = directory / (safe if safe not in {".", ".."} else sha256[:12])
+        target = directory / self.exposed_name(sha256, name)
         if not target.exists():
             shutil.copyfile(source, target)
         return target

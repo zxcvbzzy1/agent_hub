@@ -11,9 +11,9 @@ import uuid
 from collections import deque
 
 from application.ports.metrics import CallMetrics
-from application.ports.training import Message, Record, TrainingTurnRepository, TurnRecording
+from application.ports.training import Message, Record, TrainingImages, TrainingTurnRepository, TurnRecording
 from domain.agent.agent import Agent
-from domain.execution import current_execution_id
+from domain.execution import current_execution_id, current_run_id
 
 log = logging.getLogger(__name__)
 FLUSH_SECONDS = 5
@@ -51,8 +51,8 @@ class _NoRecording:
 
 
 class TrainingRecorder:
-    def __init__(self, repository: TrainingTurnRepository, *, enabled: bool = True):
-        self._repository, self._enabled = repository, enabled
+    def __init__(self, repository: TrainingTurnRepository, images: TrainingImages, *, enabled: bool = True):
+        self._repository, self._images, self._enabled = repository, images, enabled
         self._waiting: dict[str, deque[Record]] = {}
         self._writers: dict[str, asyncio.Task] = {}
 
@@ -62,6 +62,16 @@ class TrainingRecorder:
         return _Recording(self, {
             **agent.identity(), "run_id": agent.run_id, "segment_id": uuid.uuid4().hex,
             "execution_id": current_execution_id.get(), "role": role, "model": model})
+
+    async def keep_image(self, file_id: str, suffix: str, content: bytes) -> None:
+        """保存发给模型的图片。失败时这段执行不能导出，不影响任务。"""
+        run_id = current_run_id.get()
+        if not self._enabled or not run_id:
+            return
+        try:
+            await asyncio.to_thread(self._images.save, run_id, file_id, suffix, content)
+        except Exception:
+            log.warning("Training image was not saved run=%s", run_id, exc_info=True)
 
     def add(self, record: Record) -> None:
         run_id = record["run_id"]
@@ -94,3 +104,4 @@ class TrainingRecorder:
 
     async def delete(self, run_id: str) -> None:
         await asyncio.to_thread(self._repository.delete_run, run_id)
+        await asyncio.to_thread(self._images.delete_run, run_id)

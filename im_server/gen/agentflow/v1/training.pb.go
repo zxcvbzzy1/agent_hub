@@ -161,7 +161,7 @@ func (x *PreviewTrainingExportRequest) GetQuery() *TrainingQuery {
 
 type PreviewTrainingExportResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	Item          *structpb.Struct       `protobuf:"bytes,1,opt,name=item,proto3" json:"item,omitempty"` // 任务数、行数、token 数，以及没有导出的原因和数量
+	Item          *structpb.Struct       `protobuf:"bytes,1,opt,name=item,proto3" json:"item,omitempty"` // 任务数、行数、token 数、图片和文件的数量和大小，以及没有导出的原因和数量
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }

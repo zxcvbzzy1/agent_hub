@@ -16,7 +16,7 @@
 | `test_cancel.py` | 取消、重复取消、取消后继续使用 |
 | `test_files.py` | 上传、附加、下载、删除、归属 |
 | `test_products.py` | 产物、文件修改、部署、会话设置、目录导入、收藏 |
-| `test_training.py` | 好评差评、两种格式的训练数据导出 |
+| `test_training.py` | 好评差评、两种格式的训练数据导出，包括图片和文件 |
 | `test_knowledge.py` | 知识库的上传、检索、下载、删除、归属，以及会话的范围 |
 | `test_library.py` | 智能体、技能、工具设置和审批、记忆 |
 

@@ -105,8 +105,15 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         self._json(200, {"status": "ok"})
 
+    def do_DELETE(self):
+        self._json(200, {"id": self.path.rpartition("/")[2], "object": "file", "deleted": True})
+
     def do_POST(self):
-        body = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))))
+        raw = self.rfile.read(int(self.headers.get("Content-Length", 0)))
+        if self.path.endswith("/files"):
+            return self._json(200, {"id": f"file-{time.time_ns()}", "object": "file", "bytes": len(raw), "created_at": 1,
+                                    "filename": "image", "purpose": "user_data", "status": "processed"})
+        body = json.loads(raw)
         if self.path.endswith("/embeddings"):
             rows = [{"object": "embedding", "index": i, "embedding": embedding(text)} for i, text in enumerate(body["input"])]
             return self._json(200, {"object": "list", "model": body.get("model", "fake"), "data": rows,

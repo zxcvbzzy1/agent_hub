@@ -1,6 +1,7 @@
 """模型调用完整过程的保存，用来导出训练数据。"""
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Any, Protocol
 
 from application.ports.metrics import CallMetrics
@@ -36,3 +37,17 @@ class TrainingTurnRepository(Protocol):
         ...
 
     def delete_run(self, run_id: str) -> int: ...
+
+
+class TrainingImages(Protocol):
+    """发给模型的图片。模型服务里的文件在任务结束后删除，工作目录里的图片也可能修改，所以另外保存。"""
+
+    def save(self, run_id: str, file_id: str, suffix: str, content: bytes) -> None:
+        """file_id 是图片在模型服务里的编号，消息里用它引用图片。"""
+        ...
+
+    def find(self, run_id: str, file_id: str) -> Path | None:
+        """返回保存的文件，文件名是内容的 sha256 加扩展名。"""
+        ...
+
+    def delete_run(self, run_id: str) -> None: ...

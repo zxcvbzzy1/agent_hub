@@ -221,10 +221,17 @@ def echo_tool() -> ToolBinding:
 
 - 同一段执行只保存新增的消息，内容压缩后保存。一次任务的大小大约是它的事件的三分之一。
 - 写入失败只记日志，不影响任务。缺少任何一次调用的执行不导出。
+- 发给模型的图片另外保存在 `storage.root` 的 `training` 目录，每个任务各存一份。模型服务里的图片在任务结束后就删除了，工作目录里的图片也可能修改。
 - 和任务一起删除。配置 `training.record` 设为 `false` 后不再保存，以后也不能导出这段时间的任务。
 - 只支持原生工具调用方式，JSON 方式不保存。规划智能体最后的汇总和历史压缩不使用工具，也不保存。
 
-**导出内容。** ZIP 里的 `train.jsonl` 是训练数据，`manifest.json` 写明每一行来自哪个任务和智能体，以及没有导出的内容和原因。
+**导出内容。** ZIP 里有：
+
+```
+train.jsonl                  训练数据
+files/<摘要>/<文件名>         数据引用的图片和文件，相同的内容只放一份
+manifest.json                每一行来自哪个任务和智能体、用到哪些文件，以及没有导出的内容和原因
+```
 
 | 格式 | 一行 | 字段 |
 | --- | --- | --- |
@@ -233,9 +240,31 @@ def echo_tool() -> ToolBinding:
 
 - `openai_sft` 里 `weight` 为 0 的回复不参与训练：参数不是 JSON 的工具调用、没有完成任务被系统提醒的回复，以及压缩前的行里已经出现过的回复。工具执行失败后改正的过程保留。
 - 默认只导出执行成功的任务。`include_failed` 包括失败的，`include_reasoning` 在回复里加上 `reasoning_content`，它不是 OpenAI 的字段，给开源的训练工具使用。
-- 含有图片的执行、工具超过 128 个的执行不导出。
+- 模型看到的图片写成 `{"type": "image_url", "image_url": {"url": "files/…/图.png"}}`。用户上传的附件在提示词、工具参数和结果里的位置，也换成 `files/` 开头的相对路径。
+- 没有保存图片内容的执行不导出，例如这个功能上线之前的任务。附件已经删除时，文字照常导出，保留它在工作目录里的位置。
+- 智能体自己创建的文件不单独导出，内容在它的工具调用里。
+- 工具超过 128 个的执行不导出。
 - 配置里的密钥，以及能识别的令牌和密码会遮盖，规则和 Langfuse 相同，在 `infra/observability/secrets.py`。
-- 一次最多 500 个任务。
+- 图片和文件原样导出，不遮盖。
+- 一次最多 500 个任务，图片和文件一共不超过 1 GB。
+
+**上传到 OpenAI。** OpenAI 只接受公网地址或 base64 的图片，不接受相对路径，每行最多 10 张，每张不超过 10 MB，不支持 GIF。上传前在解压后的目录里转换：
+
+```python
+import base64, json, mimetypes
+from pathlib import Path
+
+with open("upload.jsonl", "w", encoding="utf-8") as output:
+    for line in Path("train.jsonl").read_text(encoding="utf-8").splitlines():
+        row = json.loads(line)
+        for message in row["messages"] + row.get("trajectory", []):
+            for part in message["content"] if isinstance(message.get("content"), list) else []:
+                if part["type"] == "image_url":
+                    path = Path(part["image_url"]["url"])
+                    data = base64.b64encode(path.read_bytes()).decode()
+                    part["image_url"]["url"] = f"data:{mimetypes.guess_type(path.name)[0]};base64,{data}"
+        output.write(json.dumps(row, ensure_ascii=False) + "\n")
+```
 
 **调用方式。** 现在通过 `TrainingService` 导出，页面使用它。`application/training/service.py` 的 `TrainingExportService` 不依赖 gRPC 和 HTTP，命令行工具可以直接调用：
 

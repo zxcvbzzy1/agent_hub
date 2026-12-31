@@ -65,6 +65,10 @@ class FileStore(Protocol):
 
     def put(self, sha256: str, source: Path) -> Path: ...
 
+    def exposed_name(self, sha256: str, name: str) -> str:
+        """放进目录时使用的文件名。"""
+        ...
+
     def expose(self, sha256: str, directory: Path, name: str) -> Path:
         """把文件放进指定目录供智能体读取，返回实际路径。"""
         ...
