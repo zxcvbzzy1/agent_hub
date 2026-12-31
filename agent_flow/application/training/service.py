@@ -16,12 +16,13 @@ from application.training.files import ExportFile, SegmentFiles
 from application.training.formats import FORMATS, FormatOptions
 from application.training.trajectory import MaskText, Unusable, restore, segments
 from application.workspaces.inputs import InputFileService
+from domain.run import CANCELLED, FAILED, FINISHED
 
 MAX_RUNS = 500
 TOO_MANY = f"一次最多导出 {MAX_RUNS} 个任务，请缩小范围"
 MAX_FILE_BYTES = 1024 * 1024 * 1024
 TOO_LARGE = "图片和文件一共超过 1 GB，请缩小范围"
-EXPORTABLE = {"finished": "", "failed": "执行失败", "cancelled": "已取消"}
+EXPORTABLE = {FINISHED: "", FAILED: "执行失败", CANCELLED: "已取消"}
 NOT_RECORDED = "没有保存模型调用过程"
 
 LoadEvents = Callable[[str], Awaitable[list[Record]]]
@@ -162,7 +163,7 @@ class TrainingExportService:
         if run is None or query.owner_id not in (None, run["owner_id"]):
             return "任务不存在"
         reason = EXPORTABLE.get(run["status"], "任务还没有结束")
-        return "" if run["status"] == "failed" and query.include_failed else reason
+        return "" if run["status"] == FAILED and query.include_failed else reason
 
     def _convert(self, query: TrainingQuery, run: Record, events: list[Record]) -> _RunRows:
         run_id, result = run["run_id"], _RunRows()

@@ -8,7 +8,6 @@ from collections.abc import AsyncIterator
 from typing import Any, Protocol
 
 from application.events import HumanConfirmationService, RunEvents
-from application.events.stream import ACTIVE_STATUSES
 from application.execution.context_snapshot import ContextSnapshots
 from application.ports.repositories import RunRepository
 from application.ports.runtime import EventLog, ExecutionControl, StreamItem
@@ -16,6 +15,7 @@ from application.runs.executor import AgentDefinitions, RunExecutor
 from application.runs.request import RunRequest
 from application.runs.state import RunStates
 from domain.execution import ExecutionRevoked
+from domain.run import FAILED, PENDING, RUNNING, is_active
 
 RATINGS = frozenset({"good", "bad", ""})
 OWNER_LOST = "execution_owner_lost"
@@ -47,7 +47,7 @@ class RunService:
         elif existing["owner_id"] != request.owner_id:
             raise ValueError("run_id 已被使用")
         # 创建之后、开始之前中断过的运行也从这里继续，占用操作保证只有一个执行方。
-        if existing["status"] == "pending" and await self._control.claim(request.run_id):
+        if existing["status"] == PENDING and await self._control.claim(request.run_id):
             await self._launch(existing)
         return await self.get(request.run_id)
 
@@ -63,10 +63,10 @@ class RunService:
     async def _launch(self, record: dict[str, Any]) -> None:
         run_id = record["run_id"]
         try:
-            record = await self._states.update(run_id, {"status": "running", "started_at": time.time()})
-            await self._events.publish(run_id, "task.updated", {"status": "running"})
+            record = await self._states.update(run_id, {"status": RUNNING, "started_at": time.time()})
+            await self._events.publish(run_id, "task.updated", {"status": RUNNING})
         except Exception:
-            await self._control.put_state(run_id, {"status": "failed"})
+            await self._control.put_state(run_id, {"status": FAILED})
             raise
         self._control.track(run_id, asyncio.create_task(self._executor.run(record), name=f"run-{run_id}"))
 
@@ -109,7 +109,7 @@ class RunService:
         record = await self._states.load(run_id)
         if record is None:
             raise KeyError(f"Run 不存在: {run_id}")
-        if record["status"] not in ACTIVE_STATUSES:
+        if not is_active(record["status"]):
             return record
         control = await self._control.get_state(run_id)
         if control and control.get("owner_worker"):
@@ -132,7 +132,7 @@ class RunService:
 
     async def publish_health(self, state: dict[str, Any]) -> None:
         record = await self._states.load(state["run_id"])
-        if record and record["status"] in ACTIVE_STATUSES:
+        if record and is_active(record["status"]):
             await self._events.publish(state["run_id"], "task.updated", {
                 "status": record["status"], "execution_health": state["execution_health"]})
 
@@ -144,11 +144,11 @@ class RunService:
         if record is None:
             await self._control.delete_runtime(run_id)
             return
-        if record["status"] in ACTIVE_STATUSES:
+        if is_active(record["status"]):
             pending = await self._confirmations.list_pending(run_id)
             try:
                 record = await self._states.update(run_id, {
-                    "status": "failed", "error": OWNER_LOST_MESSAGE, "error_code": OWNER_LOST,
+                    "status": FAILED, "error": OWNER_LOST_MESSAGE, "error_code": OWNER_LOST,
                     "finished_at": time.time(),
                     "orphan_confirmation_ids": [item["confirmation_id"] for item in pending]})
             except ExecutionRevoked:
@@ -162,6 +162,6 @@ class RunService:
         """事件编号固定：在写库和发事件之间再次中断时，重试不会产生重复事件。"""
         def event_id(kind: str) -> str:
             return str(uuid.uuid5(uuid.NAMESPACE_URL, f"owner-lost:{run_id}:{token}:{kind}"))
-        await self._events.publish(run_id, "task.updated", {"status": "failed"}, event_id=event_id("task"))
+        await self._events.publish(run_id, "task.updated", {"status": FAILED}, event_id=event_id("task"))
         await self._events.publish(run_id, "workflow.failed", {
             "error": OWNER_LOST_MESSAGE, "error_code": OWNER_LOST}, event_id=event_id("workflow"))

@@ -1,14 +1,16 @@
 """业务数据的 MongoDB 实现。"""
 from __future__ import annotations
 
+from collections.abc import Collection
 from typing import Any
 
 from pymongo.errors import DuplicateKeyError
 
+from domain.run import ACTIVE_STATUSES
 from infra.persistence.mongodb import DocumentStore
 
 Record = dict[str, Any]
-ACTIVE = {"$in": ["pending", "running"]}
+ACTIVE = {"$in": sorted(ACTIVE_STATUSES)}
 
 
 class _Collection:
@@ -119,8 +121,8 @@ class MongoRuns(_Collection):
         except DuplicateKeyError:
             return self.get(record["run_id"]), False
 
-    def update_active(self, run_id: str, changes: Record) -> Record | None:
-        return self._store.update_one(self.collection, {"run_id": run_id, "status": ACTIVE}, changes)
+    def update_from(self, run_id: str, statuses: Collection[str], changes: Record) -> Record | None:
+        return self._store.update_one(self.collection, {"run_id": run_id, "status": {"$in": sorted(statuses)}}, changes)
 
     def annotate(self, run_id: str, changes: Record) -> None:
         self._store.update_one(self.collection, {"run_id": run_id}, changes)
