@@ -95,10 +95,12 @@
   display: inline-flex;
   gap: 2px;
   align-items: center;
-  margin-left: auto;
   opacity: 0;
-  transform: translateY(-1px);
   transition: opacity 0.16s ease;
+}
+
+.mine .message-actions {
+  margin-left: auto;
 }
 
 .message-bubble:hover .message-actions,

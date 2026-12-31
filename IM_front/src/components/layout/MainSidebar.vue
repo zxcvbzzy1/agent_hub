@@ -3,7 +3,7 @@ import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
   BookOutlined, DashboardOutlined, DatabaseOutlined, FolderOpenOutlined, MenuFoldOutlined, MenuUnfoldOutlined,
-  MessageOutlined, PlusOutlined, ToolOutlined,
+  MessageOutlined, PlusOutlined, RightOutlined, ToolOutlined,
 } from '@ant-design/icons-vue'
 import { useChatStore } from '@/stores/chat'
 import { useLayoutStore } from '@/stores/layout'
@@ -23,7 +23,18 @@ const items = [
   { name: 'memory', label: '记忆', icon: DatabaseOutlined },
   { name: 'tools', label: '工具', icon: ToolOutlined },
   { name: 'performance', label: '性能', icon: DashboardOutlined },
-]
+].map(item => ({ ...item, sub: Boolean(router.resolve({ name: item.name }).meta.sub) }))
+const isActive = item => route.name === item.name
+
+function select(event, item, navigate) {
+  const newTab = event.metaKey || event.ctrlKey || event.shiftKey
+  if (item.sub && !newTab) {
+    layout.selectMain(isActive(item))
+    // 再点当前页面只收起或展开二级，不离开正在看的内容。
+    if (isActive(item)) return event.preventDefault()
+  }
+  return navigate(event)
+}
 
 function startChat() {
   chat.openDraft()
@@ -45,9 +56,13 @@ function startChat() {
       <button type="button" class="main-item main-new" title="新会话" aria-label="新会话" @click="startChat">
         <PlusOutlined /><span class="main-label">新会话</span>
       </button>
-      <RouterLink v-for="item in items" :key="item.name" :to="{ name: item.name }" class="main-item" :class="{ active: route.name === item.name }"
-        :title="item.label" :aria-label="item.label" :aria-current="route.name === item.name ? 'page' : undefined">
-        <component :is="item.icon" /><span class="main-label">{{ item.label }}</span>
+      <RouterLink v-for="item in items" :key="item.name" v-slot="{ href, navigate }" :to="{ name: item.name }" custom>
+        <a :href="href" class="main-item" :class="{ active: isActive(item) }" :title="item.label" :aria-label="item.label"
+          :aria-current="isActive(item) ? 'page' : undefined" :aria-controls="item.sub ? 'sub-sidebar' : undefined"
+          :aria-expanded="item.sub ? isActive(item) && layout.subOpen : undefined" @click="select($event, item, navigate)">
+          <component :is="item.icon" /><span class="main-label">{{ item.label }}</span>
+          <RightOutlined v-if="item.sub && isActive(item)" class="main-label main-chevron" :class="{ open: layout.subOpen }" />
+        </a>
       </RouterLink>
     </div>
     <AccountMenu @logout="$emit('logout')" />
@@ -65,6 +80,9 @@ function startChat() {
 .main-item > :first-child { font-size: 18px; }
 .main-item:hover { background: var(--hover); }
 .main-item.active { font-weight: 600; background: var(--accent-soft); }
+/* 二级边栏在右侧，箭头朝右表示可以展开，朝左表示可以收起。 */
+.main-chevron { margin-left: auto; color: var(--muted); font-size: 11px; transition: transform 0.16s ease; }
+.main-chevron.open { transform: rotate(180deg); }
 .main-new { margin-bottom: 8px; color: #fff; background: var(--accent); }
 .main-new:hover { background: var(--accent-hover); }
 .main-item:focus-visible, .main-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
@@ -77,7 +95,7 @@ function startChat() {
 }
 @media (max-width: 760px) {
   .main-sidebar { width: 128px; }
-  .main-toggle, .app-mark { display: none; }
+  .main-toggle, .app-mark, .main-chevron { display: none; }
   .main-head { height: 52px; padding: 0 14px; }
   .main-item { gap: 10px; padding: 0 10px; }
 }

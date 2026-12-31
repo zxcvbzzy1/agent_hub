@@ -17,6 +17,10 @@ export const useLayoutStore = defineStore('layout', {
       this.subOpen = open
       write('sub-open', open)
     },
+    /** 点一级目录：换到别的页面时展开二级，再点当前页面时收起或展开。窄屏的抽屉里二级一直显示。 */
+    selectMain(current) {
+      if (!this.drawerOpen) this.setSubOpen(!current || !this.subOpen)
+    },
     setDrawer(open) { this.drawerOpen = open },
   },
 })

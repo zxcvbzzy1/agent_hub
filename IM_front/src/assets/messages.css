@@ -132,7 +132,7 @@
   display: grid;
   grid-template-columns: 32px minmax(0, 1fr);
   gap: 12px;
-  margin-bottom: 16px;
+  margin-bottom: 24px;
 }
 
 .message-row.mine {
@@ -149,29 +149,57 @@
   grid-column: 1;
   grid-row: 1;
   justify-self: end;
+  padding: 12px 14px;
   background: var(--accent-soft);
-  border-color: transparent;
+  border-radius: var(--radius-md);
 }
 
-.message-row.system .message-bubble {
-  background: var(--warning-soft);
-  border-color: transparent;
-}
-
+/* 智能体的回复没有边框和底色，正文直接排在页面上。自己发的消息才有气泡。 */
 .message-bubble {
   min-width: 0;
   max-width: 100%;
-  padding: 12px 14px;
+}
+
+/* 名字和左侧头像对齐 */
+.message-row:not(.mine) .message-meta {
+  min-height: 32px;
+  margin-bottom: 4px;
+}
+
+.message-row .text-part {
+  font-size: 15px;
+  line-height: 1.75;
+}
+
+/* 页面底色和代码块、表头原来的底色一样，换成白底加细线。 */
+.message-row:not(.mine) .text-part pre,
+.message-row:not(.mine) .code-part {
   background: var(--panel);
   border: 1px solid var(--line);
-  border-radius: var(--radius-md);
+}
+
+.message-row .text-part pre {
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.message-row:not(.mine) .text-part p {
+  margin-block: 0.7em;
+}
+
+.message-row:not(.mine) .text-part td {
+  background: var(--panel);
+}
+
+.message-row:not(.mine) .text-part th {
+  background: var(--hover);
 }
 
 .trace-card {
   display: flex;
   gap: 4px;
   align-items: center;
-  margin: 0 0 16px 44px;
+  margin: 0 0 24px 44px;
   padding-right: 6px;
   background: var(--panel);
   border: 1px solid var(--line);
