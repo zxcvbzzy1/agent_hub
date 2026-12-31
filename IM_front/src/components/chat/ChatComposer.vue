@@ -1,5 +1,6 @@
 <script setup>
 import { computed, nextTick, ref, watch } from 'vue'
+import { message as toast } from 'ant-design-vue'
 import { ExpandAltOutlined, SendOutlined } from '@ant-design/icons-vue'
 import ComposerPlan from '@/components/ComposerPlan.vue'
 import UserAvatar from '@/components/UserAvatar.vue'
@@ -10,6 +11,7 @@ import AgentCards from './AgentCards.vue'
 import ApprovalCard from './ApprovalCard.vue'
 import ComposerRefs from './ComposerRefs.vue'
 import ComposerTools from './ComposerTools.vue'
+import QueuedMessages from './QueuedMessages.vue'
 
 const props = defineProps({
   composer: { type: Object, required: true }, files: { type: Object, required: true },
@@ -26,7 +28,8 @@ const { draft, sending, candidates } = props.composer
 const plan = computed(() => planView(chat.run))
 const team = computed(() => isActive(chat.run) && hasTeam(chat.run))
 const blocked = computed(() => props.files.busy.value || props.settings.saving.value || props.settings.importing.value)
-const placeholder = '输入消息。输入 @ 可以指定智能体，Ctrl / ⌘ + Enter 发送'
+const placeholder = computed(() => isActive(chat.run)
+  ? '智能体正在工作，可以继续发消息补充要求。Ctrl / ⌘ + Enter 发送' : '输入消息。输入 @ 可以指定智能体，Ctrl / ⌘ + Enter 发送')
 const agentName = id => id ? agents.name(id, chat.run?.agents?.find(card => card.agent_id === id)?.agent_name) : '未指定'
 
 function focus() { nextTick(() => input.value?.focus()) }
@@ -35,6 +38,10 @@ async function send() {
   if (blocked.value || !await props.composer.send()) return
   expanded.value = false
   emit('sent')
+}
+function withdrawn(message) {
+  if (props.composer.restore(message)) focus()
+  else toast.success('已撤回')
 }
 function inspectContext(agentId) { expanded.value = false; emit('inspect-context', agentId) }
 function keydown(event) {
@@ -51,6 +58,7 @@ defineExpose({ focus })
     <AgentCards v-if="team" :run="chat.run" compact @select="card => $emit('select-agent', chat.run, card)" />
     <ComposerPlan :plan="plan" :target-key="chat.scopeKey" :agent-name="agentName" />
     <ApprovalCard />
+    <QueuedMessages @withdrawn="withdrawn" />
     <footer class="composer">
       <ComposerRefs :draft="draft" @remove="key => { draft[key] = null }" />
       <div class="mention-wrap">

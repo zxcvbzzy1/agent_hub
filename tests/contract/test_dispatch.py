@@ -23,6 +23,11 @@ def dispatch(user, chat: str, *calls: tuple[str, dict]) -> tuple[str, list[dict]
     return run_id, user.dispatch_cards(chat)
 
 
+def handled(user, chat: str, count: int) -> None:
+    """等主智能体处理完送回的结果，可能在当前任务里读到，也可能单独成为一轮。"""
+    wait_until(lambda: all(m["status"] in {"finished", "delivered"} for m in user.wait_results(chat, count)), "主智能体处理结果")
+
+
 def tool_results(user, run_id: str) -> list[str]:
     return [str(event["payload"].get("respond") or event["payload"].get("reason")) for event in user.run_events(run_id)
             if event["name"] in {"tool.succeeded", "tool.failed"}]
@@ -36,7 +41,7 @@ def test_children_run_in_parallel_and_report_back(user, chat):
     assert {item["metadata"]["result"]["title"] for item in results} == {"甲", "乙"}
     assert all("契约回复：echo" in item["content_parts"][0]["text"] for item in results)
     # 每个结果都由主智能体接着处理。
-    wait_until(lambda: all(m["status"] == "finished" for m in user.wait_results(chat, 2)), "主智能体处理结果")
+    handled(user, chat, 2)
     wait_until(lambda: {card["status"] for card in user.dispatch_cards(chat)} == {"finished"}, "卡片显示完成")
 
     child = cards[0]["conversation_id"]
@@ -44,6 +49,22 @@ def test_children_run_in_parallel_and_report_back(user, chat):
     assert (saved["dispatched"], saved["origin_conversation_id"], saved["lead_agent_id"]) == (True, chat, "default_executor")
     first = user.messages(child)["items"][0]
     assert first["metadata"]["source"] == "lead_agent"
+
+
+def test_result_is_read_during_the_run(user, chat):
+    run_id, _ = dispatch(user, chat, create(), ("bash", {"command": "sleep 3"}))
+    [result] = user.wait_results(chat, 1)
+    assert (result["status"], result["run_id"]) == ("delivered", run_id), "主智能体在同一个任务里读到"
+
+
+def test_message_to_a_running_child_is_queued(user, chat):
+    _, [card] = dispatch(user, chat, create(message=script(("bash", {"command": "sleep 3"}))))
+    child = card["conversation_id"]
+    run_id, _ = dispatch(user, chat, ("send_conversation_message", {"conversation_id": child, "message": "[[recall]] MEMO-more"}))
+    assert "会在下一步之前读到" in tool_results(user, run_id)[0]
+    [result] = user.wait_results(chat, 1)
+    assert "MEMO-more" in result["content_parts"][0]["text"]
+    assert [m["status"] for m in user.messages(child)["items"][:2]] == ["finished", "delivered"]
 
 
 def test_continue_and_read_the_child(user, chat):
@@ -98,7 +119,7 @@ def test_deleting_the_origin_keeps_the_child(user, chat):
     write = ("file", {"operation": "write", "write": {"path": "note.txt", "content": "共享的内容"}})
     _, [card] = dispatch(user, chat, write, create())
     child = card["conversation_id"]
-    wait_until(lambda: all(m["status"] == "finished" for m in user.wait_results(chat, 1)), "主智能体处理结果")
+    handled(user, chat, 1)
     user.ok(user.http.delete(f"{API}/conversations/{chat}"))
     saved = user.ok(user.http.get(f"{API}/conversations/{child}"))["item"]
     assert (saved["dispatched"], saved["origin_conversation_id"]) == (False, "")

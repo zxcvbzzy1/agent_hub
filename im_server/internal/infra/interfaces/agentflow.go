@@ -83,6 +83,14 @@ type StartRequest struct {
 	Children      []ChildConversation
 }
 
+// RunMessage 是运行中发给主智能体的消息。Source 是系统代发时的来源，用户自己发送的为空。
+type RunMessage struct {
+	ID     string
+	Text   string
+	Source string
+	Files  []InputFile
+}
+
 // RunGateway 控制 agent_flow 里的运行。
 type RunGateway interface {
 	// StartRun 启动运行，相同的编号只执行一次。
@@ -90,6 +98,10 @@ type RunGateway interface {
 	GetRun(ctx context.Context, runID string) (RunSnapshot, error)
 	CancelRun(ctx context.Context, runID string) error
 	DeleteRun(ctx context.Context, runID string) error
+	// SendRunMessage 把用户的消息交给运行，主智能体在下一次调用模型之前读取。编号相同的只接收一次。
+	SendRunMessage(ctx context.Context, runID string, message RunMessage) error
+	// WithdrawRunMessage 撤回还没有读到的消息，返回 false 表示智能体已经读到。
+	WithdrawRunMessage(ctx context.Context, runID, messageID string) (bool, error)
 	// RateRun 保存对结果的评价：good、bad，或者空表示取消。
 	RateRun(ctx context.Context, runID, ownerID, rating string) error
 	// WatchRun 先返回历史，再返回实时事件，运行结束后停止。
@@ -262,8 +274,6 @@ type WorkspaceGateway interface {
 	WriteFile(ctx context.Context, ref WorkspaceRef, path string, content io.Reader) error
 	ApplyEdit(ctx context.Context, ref WorkspaceRef, editID string) (map[string]any, error)
 	SaveText(ctx context.Context, ref WorkspaceRef, path, content, baseSHA string) (map[string]any, error)
-	FileHistory(ctx context.Context, ref WorkspaceRef, path string) (map[string]any, error)
-	RevertFile(ctx context.Context, ref WorkspaceRef, path string, version int) (map[string]any, error)
 }
 
 // DeploymentRecord 是智能体部署的网页或服务。

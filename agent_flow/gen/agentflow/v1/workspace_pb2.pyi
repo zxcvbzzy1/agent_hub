@@ -208,36 +208,6 @@ class SaveTextResponse(_message.Message):
     result: _struct_pb2.Struct
     def __init__(self, result: _Optional[_Union[_struct_pb2.Struct, _Mapping]] = ...) -> None: ...
 
-class GetFileHistoryRequest(_message.Message):
-    __slots__ = ("workspace", "path")
-    WORKSPACE_FIELD_NUMBER: _ClassVar[int]
-    PATH_FIELD_NUMBER: _ClassVar[int]
-    workspace: WorkspaceRef
-    path: str
-    def __init__(self, workspace: _Optional[_Union[WorkspaceRef, _Mapping]] = ..., path: _Optional[str] = ...) -> None: ...
-
-class GetFileHistoryResponse(_message.Message):
-    __slots__ = ("result",)
-    RESULT_FIELD_NUMBER: _ClassVar[int]
-    result: _struct_pb2.Struct
-    def __init__(self, result: _Optional[_Union[_struct_pb2.Struct, _Mapping]] = ...) -> None: ...
-
-class RevertFileRequest(_message.Message):
-    __slots__ = ("workspace", "path", "version")
-    WORKSPACE_FIELD_NUMBER: _ClassVar[int]
-    PATH_FIELD_NUMBER: _ClassVar[int]
-    VERSION_FIELD_NUMBER: _ClassVar[int]
-    workspace: WorkspaceRef
-    path: str
-    version: int
-    def __init__(self, workspace: _Optional[_Union[WorkspaceRef, _Mapping]] = ..., path: _Optional[str] = ..., version: _Optional[int] = ...) -> None: ...
-
-class RevertFileResponse(_message.Message):
-    __slots__ = ("result",)
-    RESULT_FIELD_NUMBER: _ClassVar[int]
-    result: _struct_pb2.Struct
-    def __init__(self, result: _Optional[_Union[_struct_pb2.Struct, _Mapping]] = ...) -> None: ...
-
 class Deployment(_message.Message):
     __slots__ = ("deployment_id", "workspace_id", "run_id", "agent_id", "kind", "title", "url", "port", "status", "command", "command_template", "entry", "error", "created_at", "last_seen")
     DEPLOYMENT_ID_FIELD_NUMBER: _ClassVar[int]

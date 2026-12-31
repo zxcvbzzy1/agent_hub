@@ -134,9 +134,16 @@ func (s *MessageService) FollowDispatch(c *domain.Ctx, conversationID, runID, st
 }
 
 // AskedByLead 判断任务有没有处理过主智能体发来的消息。只有这样的任务才把结果送回来源会话。
-func (s *MessageService) AskedByLead(ctx context.Context, runID string) (bool, error) {
-	messages, err := s.ListByRun(ctx, runID)
-	return slices.ContainsFunc(messages, func(one *Message) bool { return one.Source() == SourceLead }), err
+// 还在排队的消息会由下一轮处理；任务失败时没有下一轮，所以也算在内，否则主智能体不知道消息没有处理。
+func (s *MessageService) AskedByLead(c *domain.Ctx) (bool, error) {
+	if c.Task.Run == nil {
+		return false, domain.Missing("Task.Run")
+	}
+	finished := c.Task.Run.Status() == interfaces.RunFinished
+	messages, err := s.ListByRun(c, c.Task.Run.ID())
+	return slices.ContainsFunc(messages, func(one *Message) bool {
+		return one.Source() == SourceLead && (!finished || !one.Queued())
+	}), err
 }
 
 // ResultDraft 返回送回来源会话的结果。failure 不为空表示任务失败。

@@ -179,6 +179,61 @@ func (RunRating) EnumDescriptor() ([]byte, []int) {
 	return file_agentflow_v1_run_proto_rawDescGZIP(), []int{2}
 }
 
+type RunMessageStatus int32
+
+const (
+	RunMessageStatus_RUN_MESSAGE_STATUS_UNSPECIFIED RunMessageStatus = 0
+	RunMessageStatus_RUN_MESSAGE_STATUS_QUEUED      RunMessageStatus = 1
+	RunMessageStatus_RUN_MESSAGE_STATUS_DELIVERED   RunMessageStatus = 2 // 主智能体已经读到
+	RunMessageStatus_RUN_MESSAGE_STATUS_WITHDRAWN   RunMessageStatus = 3
+	RunMessageStatus_RUN_MESSAGE_STATUS_CLOSED      RunMessageStatus = 4 // 运行已经结束或正在取消，不再接收消息
+)
+
+// Enum value maps for RunMessageStatus.
+var (
+	RunMessageStatus_name = map[int32]string{
+		0: "RUN_MESSAGE_STATUS_UNSPECIFIED",
+		1: "RUN_MESSAGE_STATUS_QUEUED",
+		2: "RUN_MESSAGE_STATUS_DELIVERED",
+		3: "RUN_MESSAGE_STATUS_WITHDRAWN",
+		4: "RUN_MESSAGE_STATUS_CLOSED",
+	}
+	RunMessageStatus_value = map[string]int32{
+		"RUN_MESSAGE_STATUS_UNSPECIFIED": 0,
+		"RUN_MESSAGE_STATUS_QUEUED":      1,
+		"RUN_MESSAGE_STATUS_DELIVERED":   2,
+		"RUN_MESSAGE_STATUS_WITHDRAWN":   3,
+		"RUN_MESSAGE_STATUS_CLOSED":      4,
+	}
+)
+
+func (x RunMessageStatus) Enum() *RunMessageStatus {
+	p := new(RunMessageStatus)
+	*p = x
+	return p
+}
+
+func (x RunMessageStatus) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (RunMessageStatus) Descriptor() protoreflect.EnumDescriptor {
+	return file_agentflow_v1_run_proto_enumTypes[3].Descriptor()
+}
+
+func (RunMessageStatus) Type() protoreflect.EnumType {
+	return &file_agentflow_v1_run_proto_enumTypes[3]
+}
+
+func (x RunMessageStatus) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use RunMessageStatus.Descriptor instead.
+func (RunMessageStatus) EnumDescriptor() ([]byte, []int) {
+	return file_agentflow_v1_run_proto_rawDescGZIP(), []int{3}
+}
+
 type Run struct {
 	state           protoimpl.MessageState `protogen:"open.v1"`
 	RunId           string                 `protobuf:"bytes,1,opt,name=run_id,json=runId,proto3" json:"run_id,omitempty"`
@@ -2091,6 +2146,223 @@ func (x *AnswerQuestionResponse) GetItem() *structpb.Struct {
 	return nil
 }
 
+type SendRunMessageRequest struct {
+	state      protoimpl.MessageState `protogen:"open.v1"`
+	RunId      string                 `protobuf:"bytes,1,opt,name=run_id,json=runId,proto3" json:"run_id,omitempty"`
+	MessageId  string                 `protobuf:"bytes,2,opt,name=message_id,json=messageId,proto3" json:"message_id,omitempty"`
+	Text       string                 `protobuf:"bytes,3,opt,name=text,proto3" json:"text,omitempty"`
+	InputFiles []*InputFile           `protobuf:"bytes,4,rep,name=input_files,json=inputFiles,proto3" json:"input_files,omitempty"`
+	// 谁发的，决定向模型怎样说明。为空表示用户自己发的。
+	Source        string `protobuf:"bytes,5,opt,name=source,proto3" json:"source,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SendRunMessageRequest) Reset() {
+	*x = SendRunMessageRequest{}
+	mi := &file_agentflow_v1_run_proto_msgTypes[33]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SendRunMessageRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SendRunMessageRequest) ProtoMessage() {}
+
+func (x *SendRunMessageRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_agentflow_v1_run_proto_msgTypes[33]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SendRunMessageRequest.ProtoReflect.Descriptor instead.
+func (*SendRunMessageRequest) Descriptor() ([]byte, []int) {
+	return file_agentflow_v1_run_proto_rawDescGZIP(), []int{33}
+}
+
+func (x *SendRunMessageRequest) GetRunId() string {
+	if x != nil {
+		return x.RunId
+	}
+	return ""
+}
+
+func (x *SendRunMessageRequest) GetMessageId() string {
+	if x != nil {
+		return x.MessageId
+	}
+	return ""
+}
+
+func (x *SendRunMessageRequest) GetText() string {
+	if x != nil {
+		return x.Text
+	}
+	return ""
+}
+
+func (x *SendRunMessageRequest) GetInputFiles() []*InputFile {
+	if x != nil {
+		return x.InputFiles
+	}
+	return nil
+}
+
+func (x *SendRunMessageRequest) GetSource() string {
+	if x != nil {
+		return x.Source
+	}
+	return ""
+}
+
+type SendRunMessageResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Status        RunMessageStatus       `protobuf:"varint,1,opt,name=status,proto3,enum=agentflow.v1.RunMessageStatus" json:"status,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SendRunMessageResponse) Reset() {
+	*x = SendRunMessageResponse{}
+	mi := &file_agentflow_v1_run_proto_msgTypes[34]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SendRunMessageResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SendRunMessageResponse) ProtoMessage() {}
+
+func (x *SendRunMessageResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_agentflow_v1_run_proto_msgTypes[34]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SendRunMessageResponse.ProtoReflect.Descriptor instead.
+func (*SendRunMessageResponse) Descriptor() ([]byte, []int) {
+	return file_agentflow_v1_run_proto_rawDescGZIP(), []int{34}
+}
+
+func (x *SendRunMessageResponse) GetStatus() RunMessageStatus {
+	if x != nil {
+		return x.Status
+	}
+	return RunMessageStatus_RUN_MESSAGE_STATUS_UNSPECIFIED
+}
+
+type WithdrawRunMessageRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	RunId         string                 `protobuf:"bytes,1,opt,name=run_id,json=runId,proto3" json:"run_id,omitempty"`
+	MessageId     string                 `protobuf:"bytes,2,opt,name=message_id,json=messageId,proto3" json:"message_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *WithdrawRunMessageRequest) Reset() {
+	*x = WithdrawRunMessageRequest{}
+	mi := &file_agentflow_v1_run_proto_msgTypes[35]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *WithdrawRunMessageRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*WithdrawRunMessageRequest) ProtoMessage() {}
+
+func (x *WithdrawRunMessageRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_agentflow_v1_run_proto_msgTypes[35]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use WithdrawRunMessageRequest.ProtoReflect.Descriptor instead.
+func (*WithdrawRunMessageRequest) Descriptor() ([]byte, []int) {
+	return file_agentflow_v1_run_proto_rawDescGZIP(), []int{35}
+}
+
+func (x *WithdrawRunMessageRequest) GetRunId() string {
+	if x != nil {
+		return x.RunId
+	}
+	return ""
+}
+
+func (x *WithdrawRunMessageRequest) GetMessageId() string {
+	if x != nil {
+		return x.MessageId
+	}
+	return ""
+}
+
+type WithdrawRunMessageResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Status        RunMessageStatus       `protobuf:"varint,1,opt,name=status,proto3,enum=agentflow.v1.RunMessageStatus" json:"status,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *WithdrawRunMessageResponse) Reset() {
+	*x = WithdrawRunMessageResponse{}
+	mi := &file_agentflow_v1_run_proto_msgTypes[36]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *WithdrawRunMessageResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*WithdrawRunMessageResponse) ProtoMessage() {}
+
+func (x *WithdrawRunMessageResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_agentflow_v1_run_proto_msgTypes[36]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use WithdrawRunMessageResponse.ProtoReflect.Descriptor instead.
+func (*WithdrawRunMessageResponse) Descriptor() ([]byte, []int) {
+	return file_agentflow_v1_run_proto_rawDescGZIP(), []int{36}
+}
+
+func (x *WithdrawRunMessageResponse) GetStatus() RunMessageStatus {
+	if x != nil {
+		return x.Status
+	}
+	return RunMessageStatus_RUN_MESSAGE_STATUS_UNSPECIFIED
+}
+
 type RateRunRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	RunId         string                 `protobuf:"bytes,1,opt,name=run_id,json=runId,proto3" json:"run_id,omitempty"`
@@ -2102,7 +2374,7 @@ type RateRunRequest struct {
 
 func (x *RateRunRequest) Reset() {
 	*x = RateRunRequest{}
-	mi := &file_agentflow_v1_run_proto_msgTypes[33]
+	mi := &file_agentflow_v1_run_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2114,7 +2386,7 @@ func (x *RateRunRequest) String() string {
 func (*RateRunRequest) ProtoMessage() {}
 
 func (x *RateRunRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_agentflow_v1_run_proto_msgTypes[33]
+	mi := &file_agentflow_v1_run_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2127,7 +2399,7 @@ func (x *RateRunRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RateRunRequest.ProtoReflect.Descriptor instead.
 func (*RateRunRequest) Descriptor() ([]byte, []int) {
-	return file_agentflow_v1_run_proto_rawDescGZIP(), []int{33}
+	return file_agentflow_v1_run_proto_rawDescGZIP(), []int{37}
 }
 
 func (x *RateRunRequest) GetRunId() string {
@@ -2159,7 +2431,7 @@ type RateRunResponse struct {
 
 func (x *RateRunResponse) Reset() {
 	*x = RateRunResponse{}
-	mi := &file_agentflow_v1_run_proto_msgTypes[34]
+	mi := &file_agentflow_v1_run_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2171,7 +2443,7 @@ func (x *RateRunResponse) String() string {
 func (*RateRunResponse) ProtoMessage() {}
 
 func (x *RateRunResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_agentflow_v1_run_proto_msgTypes[34]
+	mi := &file_agentflow_v1_run_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2184,7 +2456,7 @@ func (x *RateRunResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RateRunResponse.ProtoReflect.Descriptor instead.
 func (*RateRunResponse) Descriptor() ([]byte, []int) {
-	return file_agentflow_v1_run_proto_rawDescGZIP(), []int{34}
+	return file_agentflow_v1_run_proto_rawDescGZIP(), []int{38}
 }
 
 var File_agentflow_v1_run_proto protoreflect.FileDescriptor
@@ -2319,7 +2591,23 @@ const file_agentflow_v1_run_proto_rawDesc = "" +
 	"\aanswers\x18\x03 \x03(\v2\x1c.agentflow.v1.QuestionAnswerR\aanswers\x129\n" +
 	"\vattachments\x18\x04 \x03(\v2\x17.agentflow.v1.InputFileR\vattachments\"E\n" +
 	"\x16AnswerQuestionResponse\x12+\n" +
-	"\x04item\x18\x01 \x01(\v2\x17.google.protobuf.StructR\x04item\"s\n" +
+	"\x04item\x18\x01 \x01(\v2\x17.google.protobuf.StructR\x04item\"\xb3\x01\n" +
+	"\x15SendRunMessageRequest\x12\x15\n" +
+	"\x06run_id\x18\x01 \x01(\tR\x05runId\x12\x1d\n" +
+	"\n" +
+	"message_id\x18\x02 \x01(\tR\tmessageId\x12\x12\n" +
+	"\x04text\x18\x03 \x01(\tR\x04text\x128\n" +
+	"\vinput_files\x18\x04 \x03(\v2\x17.agentflow.v1.InputFileR\n" +
+	"inputFiles\x12\x16\n" +
+	"\x06source\x18\x05 \x01(\tR\x06source\"P\n" +
+	"\x16SendRunMessageResponse\x126\n" +
+	"\x06status\x18\x01 \x01(\x0e2\x1e.agentflow.v1.RunMessageStatusR\x06status\"Q\n" +
+	"\x19WithdrawRunMessageRequest\x12\x15\n" +
+	"\x06run_id\x18\x01 \x01(\tR\x05runId\x12\x1d\n" +
+	"\n" +
+	"message_id\x18\x02 \x01(\tR\tmessageId\"T\n" +
+	"\x1aWithdrawRunMessageResponse\x126\n" +
+	"\x06status\x18\x01 \x01(\x0e2\x1e.agentflow.v1.RunMessageStatusR\x06status\"s\n" +
 	"\x0eRateRunRequest\x12\x15\n" +
 	"\x06run_id\x18\x01 \x01(\tR\x05runId\x12\x19\n" +
 	"\bowner_id\x18\x02 \x01(\tR\aownerId\x12/\n" +
@@ -2339,7 +2627,13 @@ const file_agentflow_v1_run_proto_rawDesc = "" +
 	"\tRunRating\x12\x1a\n" +
 	"\x16RUN_RATING_UNSPECIFIED\x10\x00\x12\x13\n" +
 	"\x0fRUN_RATING_GOOD\x10\x01\x12\x12\n" +
-	"\x0eRUN_RATING_BAD\x10\x022\x9f\b\n" +
+	"\x0eRUN_RATING_BAD\x10\x02*\xb8\x01\n" +
+	"\x10RunMessageStatus\x12\"\n" +
+	"\x1eRUN_MESSAGE_STATUS_UNSPECIFIED\x10\x00\x12\x1d\n" +
+	"\x19RUN_MESSAGE_STATUS_QUEUED\x10\x01\x12 \n" +
+	"\x1cRUN_MESSAGE_STATUS_DELIVERED\x10\x02\x12 \n" +
+	"\x1cRUN_MESSAGE_STATUS_WITHDRAWN\x10\x03\x12\x1d\n" +
+	"\x19RUN_MESSAGE_STATUS_CLOSED\x10\x042\xe5\t\n" +
 	"\n" +
 	"RunService\x12I\n" +
 	"\bStartRun\x12\x1d.agentflow.v1.StartRunRequest\x1a\x1e.agentflow.v1.StartRunResponse\x12K\n" +
@@ -2353,7 +2647,9 @@ const file_agentflow_v1_run_proto_rawDesc = "" +
 	"\aRateRun\x12\x1c.agentflow.v1.RateRunRequest\x1a\x1d.agentflow.v1.RateRunResponse\x12d\n" +
 	"\x11ListConfirmations\x12&.agentflow.v1.ListConfirmationsRequest\x1a'.agentflow.v1.ListConfirmationsResponse\x12j\n" +
 	"\x13ResolveConfirmation\x12(.agentflow.v1.ResolveConfirmationRequest\x1a).agentflow.v1.ResolveConfirmationResponse\x12[\n" +
-	"\x0eAnswerQuestion\x12#.agentflow.v1.AnswerQuestionRequest\x1a$.agentflow.v1.AnswerQuestionResponseB'Z%agenthub/gen/agentflow/v1;agentflowv1b\x06proto3"
+	"\x0eAnswerQuestion\x12#.agentflow.v1.AnswerQuestionRequest\x1a$.agentflow.v1.AnswerQuestionResponse\x12[\n" +
+	"\x0eSendRunMessage\x12#.agentflow.v1.SendRunMessageRequest\x1a$.agentflow.v1.SendRunMessageResponse\x12g\n" +
+	"\x12WithdrawRunMessage\x12'.agentflow.v1.WithdrawRunMessageRequest\x1a(.agentflow.v1.WithdrawRunMessageResponseB'Z%agenthub/gen/agentflow/v1;agentflowv1b\x06proto3"
 
 var (
 	file_agentflow_v1_run_proto_rawDescOnce sync.Once
@@ -2367,111 +2663,123 @@ func file_agentflow_v1_run_proto_rawDescGZIP() []byte {
 	return file_agentflow_v1_run_proto_rawDescData
 }
 
-var file_agentflow_v1_run_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
-var file_agentflow_v1_run_proto_msgTypes = make([]protoimpl.MessageInfo, 35)
+var file_agentflow_v1_run_proto_enumTypes = make([]protoimpl.EnumInfo, 4)
+var file_agentflow_v1_run_proto_msgTypes = make([]protoimpl.MessageInfo, 39)
 var file_agentflow_v1_run_proto_goTypes = []any{
 	(RunMode)(0),                        // 0: agentflow.v1.RunMode
 	(RunStatus)(0),                      // 1: agentflow.v1.RunStatus
 	(RunRating)(0),                      // 2: agentflow.v1.RunRating
-	(*Run)(nil),                         // 3: agentflow.v1.Run
-	(*RunEvent)(nil),                    // 4: agentflow.v1.RunEvent
-	(*HistoryMessage)(nil),              // 5: agentflow.v1.HistoryMessage
-	(*InputFile)(nil),                   // 6: agentflow.v1.InputFile
-	(*RunOptions)(nil),                  // 7: agentflow.v1.RunOptions
-	(*KnowledgeScope)(nil),              // 8: agentflow.v1.KnowledgeScope
-	(*MemoryScope)(nil),                 // 9: agentflow.v1.MemoryScope
-	(*ChildConversation)(nil),           // 10: agentflow.v1.ChildConversation
-	(*StartRunRequest)(nil),             // 11: agentflow.v1.StartRunRequest
-	(*StartRunResponse)(nil),            // 12: agentflow.v1.StartRunResponse
-	(*WatchRunRequest)(nil),             // 13: agentflow.v1.WatchRunRequest
-	(*WatchRunResponse)(nil),            // 14: agentflow.v1.WatchRunResponse
-	(*StreamReset)(nil),                 // 15: agentflow.v1.StreamReset
-	(*StreamReady)(nil),                 // 16: agentflow.v1.StreamReady
-	(*GetRunRequest)(nil),               // 17: agentflow.v1.GetRunRequest
-	(*GetRunResponse)(nil),              // 18: agentflow.v1.GetRunResponse
-	(*CancelRunRequest)(nil),            // 19: agentflow.v1.CancelRunRequest
-	(*CancelRunResponse)(nil),           // 20: agentflow.v1.CancelRunResponse
-	(*DeleteRunRequest)(nil),            // 21: agentflow.v1.DeleteRunRequest
-	(*DeleteRunResponse)(nil),           // 22: agentflow.v1.DeleteRunResponse
-	(*ListRunEventsRequest)(nil),        // 23: agentflow.v1.ListRunEventsRequest
-	(*ListRunEventsResponse)(nil),       // 24: agentflow.v1.ListRunEventsResponse
-	(*GetContextUsageRequest)(nil),      // 25: agentflow.v1.GetContextUsageRequest
-	(*GetContextUsageResponse)(nil),     // 26: agentflow.v1.GetContextUsageResponse
-	(*GetContextSnapshotRequest)(nil),   // 27: agentflow.v1.GetContextSnapshotRequest
-	(*GetContextSnapshotResponse)(nil),  // 28: agentflow.v1.GetContextSnapshotResponse
-	(*ListConfirmationsRequest)(nil),    // 29: agentflow.v1.ListConfirmationsRequest
-	(*ListConfirmationsResponse)(nil),   // 30: agentflow.v1.ListConfirmationsResponse
-	(*ResolveConfirmationRequest)(nil),  // 31: agentflow.v1.ResolveConfirmationRequest
-	(*ResolveConfirmationResponse)(nil), // 32: agentflow.v1.ResolveConfirmationResponse
-	(*QuestionAnswer)(nil),              // 33: agentflow.v1.QuestionAnswer
-	(*AnswerQuestionRequest)(nil),       // 34: agentflow.v1.AnswerQuestionRequest
-	(*AnswerQuestionResponse)(nil),      // 35: agentflow.v1.AnswerQuestionResponse
-	(*RateRunRequest)(nil),              // 36: agentflow.v1.RateRunRequest
-	(*RateRunResponse)(nil),             // 37: agentflow.v1.RateRunResponse
-	(*structpb.Struct)(nil),             // 38: google.protobuf.Struct
-	(*timestamppb.Timestamp)(nil),       // 39: google.protobuf.Timestamp
+	(RunMessageStatus)(0),               // 3: agentflow.v1.RunMessageStatus
+	(*Run)(nil),                         // 4: agentflow.v1.Run
+	(*RunEvent)(nil),                    // 5: agentflow.v1.RunEvent
+	(*HistoryMessage)(nil),              // 6: agentflow.v1.HistoryMessage
+	(*InputFile)(nil),                   // 7: agentflow.v1.InputFile
+	(*RunOptions)(nil),                  // 8: agentflow.v1.RunOptions
+	(*KnowledgeScope)(nil),              // 9: agentflow.v1.KnowledgeScope
+	(*MemoryScope)(nil),                 // 10: agentflow.v1.MemoryScope
+	(*ChildConversation)(nil),           // 11: agentflow.v1.ChildConversation
+	(*StartRunRequest)(nil),             // 12: agentflow.v1.StartRunRequest
+	(*StartRunResponse)(nil),            // 13: agentflow.v1.StartRunResponse
+	(*WatchRunRequest)(nil),             // 14: agentflow.v1.WatchRunRequest
+	(*WatchRunResponse)(nil),            // 15: agentflow.v1.WatchRunResponse
+	(*StreamReset)(nil),                 // 16: agentflow.v1.StreamReset
+	(*StreamReady)(nil),                 // 17: agentflow.v1.StreamReady
+	(*GetRunRequest)(nil),               // 18: agentflow.v1.GetRunRequest
+	(*GetRunResponse)(nil),              // 19: agentflow.v1.GetRunResponse
+	(*CancelRunRequest)(nil),            // 20: agentflow.v1.CancelRunRequest
+	(*CancelRunResponse)(nil),           // 21: agentflow.v1.CancelRunResponse
+	(*DeleteRunRequest)(nil),            // 22: agentflow.v1.DeleteRunRequest
+	(*DeleteRunResponse)(nil),           // 23: agentflow.v1.DeleteRunResponse
+	(*ListRunEventsRequest)(nil),        // 24: agentflow.v1.ListRunEventsRequest
+	(*ListRunEventsResponse)(nil),       // 25: agentflow.v1.ListRunEventsResponse
+	(*GetContextUsageRequest)(nil),      // 26: agentflow.v1.GetContextUsageRequest
+	(*GetContextUsageResponse)(nil),     // 27: agentflow.v1.GetContextUsageResponse
+	(*GetContextSnapshotRequest)(nil),   // 28: agentflow.v1.GetContextSnapshotRequest
+	(*GetContextSnapshotResponse)(nil),  // 29: agentflow.v1.GetContextSnapshotResponse
+	(*ListConfirmationsRequest)(nil),    // 30: agentflow.v1.ListConfirmationsRequest
+	(*ListConfirmationsResponse)(nil),   // 31: agentflow.v1.ListConfirmationsResponse
+	(*ResolveConfirmationRequest)(nil),  // 32: agentflow.v1.ResolveConfirmationRequest
+	(*ResolveConfirmationResponse)(nil), // 33: agentflow.v1.ResolveConfirmationResponse
+	(*QuestionAnswer)(nil),              // 34: agentflow.v1.QuestionAnswer
+	(*AnswerQuestionRequest)(nil),       // 35: agentflow.v1.AnswerQuestionRequest
+	(*AnswerQuestionResponse)(nil),      // 36: agentflow.v1.AnswerQuestionResponse
+	(*SendRunMessageRequest)(nil),       // 37: agentflow.v1.SendRunMessageRequest
+	(*SendRunMessageResponse)(nil),      // 38: agentflow.v1.SendRunMessageResponse
+	(*WithdrawRunMessageRequest)(nil),   // 39: agentflow.v1.WithdrawRunMessageRequest
+	(*WithdrawRunMessageResponse)(nil),  // 40: agentflow.v1.WithdrawRunMessageResponse
+	(*RateRunRequest)(nil),              // 41: agentflow.v1.RateRunRequest
+	(*RateRunResponse)(nil),             // 42: agentflow.v1.RateRunResponse
+	(*structpb.Struct)(nil),             // 43: google.protobuf.Struct
+	(*timestamppb.Timestamp)(nil),       // 44: google.protobuf.Timestamp
 }
 var file_agentflow_v1_run_proto_depIdxs = []int32{
 	1,  // 0: agentflow.v1.Run.status:type_name -> agentflow.v1.RunStatus
 	0,  // 1: agentflow.v1.Run.mode:type_name -> agentflow.v1.RunMode
-	38, // 2: agentflow.v1.Run.plan:type_name -> google.protobuf.Struct
-	38, // 3: agentflow.v1.Run.execution_health:type_name -> google.protobuf.Struct
-	39, // 4: agentflow.v1.Run.started_at:type_name -> google.protobuf.Timestamp
-	39, // 5: agentflow.v1.Run.finished_at:type_name -> google.protobuf.Timestamp
-	38, // 6: agentflow.v1.RunEvent.payload:type_name -> google.protobuf.Struct
-	39, // 7: agentflow.v1.RunEvent.created_at:type_name -> google.protobuf.Timestamp
-	8,  // 8: agentflow.v1.RunOptions.knowledge:type_name -> agentflow.v1.KnowledgeScope
+	43, // 2: agentflow.v1.Run.plan:type_name -> google.protobuf.Struct
+	43, // 3: agentflow.v1.Run.execution_health:type_name -> google.protobuf.Struct
+	44, // 4: agentflow.v1.Run.started_at:type_name -> google.protobuf.Timestamp
+	44, // 5: agentflow.v1.Run.finished_at:type_name -> google.protobuf.Timestamp
+	43, // 6: agentflow.v1.RunEvent.payload:type_name -> google.protobuf.Struct
+	44, // 7: agentflow.v1.RunEvent.created_at:type_name -> google.protobuf.Timestamp
+	9,  // 8: agentflow.v1.RunOptions.knowledge:type_name -> agentflow.v1.KnowledgeScope
 	0,  // 9: agentflow.v1.StartRunRequest.mode:type_name -> agentflow.v1.RunMode
-	5,  // 10: agentflow.v1.StartRunRequest.history:type_name -> agentflow.v1.HistoryMessage
-	6,  // 11: agentflow.v1.StartRunRequest.input_files:type_name -> agentflow.v1.InputFile
-	7,  // 12: agentflow.v1.StartRunRequest.options:type_name -> agentflow.v1.RunOptions
-	9,  // 13: agentflow.v1.StartRunRequest.memory_scope:type_name -> agentflow.v1.MemoryScope
-	10, // 14: agentflow.v1.StartRunRequest.child_conversations:type_name -> agentflow.v1.ChildConversation
-	3,  // 15: agentflow.v1.StartRunResponse.run:type_name -> agentflow.v1.Run
-	4,  // 16: agentflow.v1.WatchRunResponse.event:type_name -> agentflow.v1.RunEvent
-	15, // 17: agentflow.v1.WatchRunResponse.reset:type_name -> agentflow.v1.StreamReset
-	16, // 18: agentflow.v1.WatchRunResponse.ready:type_name -> agentflow.v1.StreamReady
-	3,  // 19: agentflow.v1.GetRunResponse.run:type_name -> agentflow.v1.Run
-	3,  // 20: agentflow.v1.CancelRunResponse.run:type_name -> agentflow.v1.Run
-	4,  // 21: agentflow.v1.ListRunEventsResponse.events:type_name -> agentflow.v1.RunEvent
-	38, // 22: agentflow.v1.GetContextUsageResponse.items:type_name -> google.protobuf.Struct
-	38, // 23: agentflow.v1.GetContextSnapshotResponse.item:type_name -> google.protobuf.Struct
-	38, // 24: agentflow.v1.ListConfirmationsResponse.items:type_name -> google.protobuf.Struct
-	38, // 25: agentflow.v1.ResolveConfirmationRequest.result:type_name -> google.protobuf.Struct
-	38, // 26: agentflow.v1.ResolveConfirmationResponse.item:type_name -> google.protobuf.Struct
-	33, // 27: agentflow.v1.AnswerQuestionRequest.answers:type_name -> agentflow.v1.QuestionAnswer
-	6,  // 28: agentflow.v1.AnswerQuestionRequest.attachments:type_name -> agentflow.v1.InputFile
-	38, // 29: agentflow.v1.AnswerQuestionResponse.item:type_name -> google.protobuf.Struct
-	2,  // 30: agentflow.v1.RateRunRequest.rating:type_name -> agentflow.v1.RunRating
-	11, // 31: agentflow.v1.RunService.StartRun:input_type -> agentflow.v1.StartRunRequest
-	13, // 32: agentflow.v1.RunService.WatchRun:input_type -> agentflow.v1.WatchRunRequest
-	17, // 33: agentflow.v1.RunService.GetRun:input_type -> agentflow.v1.GetRunRequest
-	19, // 34: agentflow.v1.RunService.CancelRun:input_type -> agentflow.v1.CancelRunRequest
-	21, // 35: agentflow.v1.RunService.DeleteRun:input_type -> agentflow.v1.DeleteRunRequest
-	23, // 36: agentflow.v1.RunService.ListRunEvents:input_type -> agentflow.v1.ListRunEventsRequest
-	25, // 37: agentflow.v1.RunService.GetContextUsage:input_type -> agentflow.v1.GetContextUsageRequest
-	27, // 38: agentflow.v1.RunService.GetContextSnapshot:input_type -> agentflow.v1.GetContextSnapshotRequest
-	36, // 39: agentflow.v1.RunService.RateRun:input_type -> agentflow.v1.RateRunRequest
-	29, // 40: agentflow.v1.RunService.ListConfirmations:input_type -> agentflow.v1.ListConfirmationsRequest
-	31, // 41: agentflow.v1.RunService.ResolveConfirmation:input_type -> agentflow.v1.ResolveConfirmationRequest
-	34, // 42: agentflow.v1.RunService.AnswerQuestion:input_type -> agentflow.v1.AnswerQuestionRequest
-	12, // 43: agentflow.v1.RunService.StartRun:output_type -> agentflow.v1.StartRunResponse
-	14, // 44: agentflow.v1.RunService.WatchRun:output_type -> agentflow.v1.WatchRunResponse
-	18, // 45: agentflow.v1.RunService.GetRun:output_type -> agentflow.v1.GetRunResponse
-	20, // 46: agentflow.v1.RunService.CancelRun:output_type -> agentflow.v1.CancelRunResponse
-	22, // 47: agentflow.v1.RunService.DeleteRun:output_type -> agentflow.v1.DeleteRunResponse
-	24, // 48: agentflow.v1.RunService.ListRunEvents:output_type -> agentflow.v1.ListRunEventsResponse
-	26, // 49: agentflow.v1.RunService.GetContextUsage:output_type -> agentflow.v1.GetContextUsageResponse
-	28, // 50: agentflow.v1.RunService.GetContextSnapshot:output_type -> agentflow.v1.GetContextSnapshotResponse
-	37, // 51: agentflow.v1.RunService.RateRun:output_type -> agentflow.v1.RateRunResponse
-	30, // 52: agentflow.v1.RunService.ListConfirmations:output_type -> agentflow.v1.ListConfirmationsResponse
-	32, // 53: agentflow.v1.RunService.ResolveConfirmation:output_type -> agentflow.v1.ResolveConfirmationResponse
-	35, // 54: agentflow.v1.RunService.AnswerQuestion:output_type -> agentflow.v1.AnswerQuestionResponse
-	43, // [43:55] is the sub-list for method output_type
-	31, // [31:43] is the sub-list for method input_type
-	31, // [31:31] is the sub-list for extension type_name
-	31, // [31:31] is the sub-list for extension extendee
-	0,  // [0:31] is the sub-list for field type_name
+	6,  // 10: agentflow.v1.StartRunRequest.history:type_name -> agentflow.v1.HistoryMessage
+	7,  // 11: agentflow.v1.StartRunRequest.input_files:type_name -> agentflow.v1.InputFile
+	8,  // 12: agentflow.v1.StartRunRequest.options:type_name -> agentflow.v1.RunOptions
+	10, // 13: agentflow.v1.StartRunRequest.memory_scope:type_name -> agentflow.v1.MemoryScope
+	11, // 14: agentflow.v1.StartRunRequest.child_conversations:type_name -> agentflow.v1.ChildConversation
+	4,  // 15: agentflow.v1.StartRunResponse.run:type_name -> agentflow.v1.Run
+	5,  // 16: agentflow.v1.WatchRunResponse.event:type_name -> agentflow.v1.RunEvent
+	16, // 17: agentflow.v1.WatchRunResponse.reset:type_name -> agentflow.v1.StreamReset
+	17, // 18: agentflow.v1.WatchRunResponse.ready:type_name -> agentflow.v1.StreamReady
+	4,  // 19: agentflow.v1.GetRunResponse.run:type_name -> agentflow.v1.Run
+	4,  // 20: agentflow.v1.CancelRunResponse.run:type_name -> agentflow.v1.Run
+	5,  // 21: agentflow.v1.ListRunEventsResponse.events:type_name -> agentflow.v1.RunEvent
+	43, // 22: agentflow.v1.GetContextUsageResponse.items:type_name -> google.protobuf.Struct
+	43, // 23: agentflow.v1.GetContextSnapshotResponse.item:type_name -> google.protobuf.Struct
+	43, // 24: agentflow.v1.ListConfirmationsResponse.items:type_name -> google.protobuf.Struct
+	43, // 25: agentflow.v1.ResolveConfirmationRequest.result:type_name -> google.protobuf.Struct
+	43, // 26: agentflow.v1.ResolveConfirmationResponse.item:type_name -> google.protobuf.Struct
+	34, // 27: agentflow.v1.AnswerQuestionRequest.answers:type_name -> agentflow.v1.QuestionAnswer
+	7,  // 28: agentflow.v1.AnswerQuestionRequest.attachments:type_name -> agentflow.v1.InputFile
+	43, // 29: agentflow.v1.AnswerQuestionResponse.item:type_name -> google.protobuf.Struct
+	7,  // 30: agentflow.v1.SendRunMessageRequest.input_files:type_name -> agentflow.v1.InputFile
+	3,  // 31: agentflow.v1.SendRunMessageResponse.status:type_name -> agentflow.v1.RunMessageStatus
+	3,  // 32: agentflow.v1.WithdrawRunMessageResponse.status:type_name -> agentflow.v1.RunMessageStatus
+	2,  // 33: agentflow.v1.RateRunRequest.rating:type_name -> agentflow.v1.RunRating
+	12, // 34: agentflow.v1.RunService.StartRun:input_type -> agentflow.v1.StartRunRequest
+	14, // 35: agentflow.v1.RunService.WatchRun:input_type -> agentflow.v1.WatchRunRequest
+	18, // 36: agentflow.v1.RunService.GetRun:input_type -> agentflow.v1.GetRunRequest
+	20, // 37: agentflow.v1.RunService.CancelRun:input_type -> agentflow.v1.CancelRunRequest
+	22, // 38: agentflow.v1.RunService.DeleteRun:input_type -> agentflow.v1.DeleteRunRequest
+	24, // 39: agentflow.v1.RunService.ListRunEvents:input_type -> agentflow.v1.ListRunEventsRequest
+	26, // 40: agentflow.v1.RunService.GetContextUsage:input_type -> agentflow.v1.GetContextUsageRequest
+	28, // 41: agentflow.v1.RunService.GetContextSnapshot:input_type -> agentflow.v1.GetContextSnapshotRequest
+	41, // 42: agentflow.v1.RunService.RateRun:input_type -> agentflow.v1.RateRunRequest
+	30, // 43: agentflow.v1.RunService.ListConfirmations:input_type -> agentflow.v1.ListConfirmationsRequest
+	32, // 44: agentflow.v1.RunService.ResolveConfirmation:input_type -> agentflow.v1.ResolveConfirmationRequest
+	35, // 45: agentflow.v1.RunService.AnswerQuestion:input_type -> agentflow.v1.AnswerQuestionRequest
+	37, // 46: agentflow.v1.RunService.SendRunMessage:input_type -> agentflow.v1.SendRunMessageRequest
+	39, // 47: agentflow.v1.RunService.WithdrawRunMessage:input_type -> agentflow.v1.WithdrawRunMessageRequest
+	13, // 48: agentflow.v1.RunService.StartRun:output_type -> agentflow.v1.StartRunResponse
+	15, // 49: agentflow.v1.RunService.WatchRun:output_type -> agentflow.v1.WatchRunResponse
+	19, // 50: agentflow.v1.RunService.GetRun:output_type -> agentflow.v1.GetRunResponse
+	21, // 51: agentflow.v1.RunService.CancelRun:output_type -> agentflow.v1.CancelRunResponse
+	23, // 52: agentflow.v1.RunService.DeleteRun:output_type -> agentflow.v1.DeleteRunResponse
+	25, // 53: agentflow.v1.RunService.ListRunEvents:output_type -> agentflow.v1.ListRunEventsResponse
+	27, // 54: agentflow.v1.RunService.GetContextUsage:output_type -> agentflow.v1.GetContextUsageResponse
+	29, // 55: agentflow.v1.RunService.GetContextSnapshot:output_type -> agentflow.v1.GetContextSnapshotResponse
+	42, // 56: agentflow.v1.RunService.RateRun:output_type -> agentflow.v1.RateRunResponse
+	31, // 57: agentflow.v1.RunService.ListConfirmations:output_type -> agentflow.v1.ListConfirmationsResponse
+	33, // 58: agentflow.v1.RunService.ResolveConfirmation:output_type -> agentflow.v1.ResolveConfirmationResponse
+	36, // 59: agentflow.v1.RunService.AnswerQuestion:output_type -> agentflow.v1.AnswerQuestionResponse
+	38, // 60: agentflow.v1.RunService.SendRunMessage:output_type -> agentflow.v1.SendRunMessageResponse
+	40, // 61: agentflow.v1.RunService.WithdrawRunMessage:output_type -> agentflow.v1.WithdrawRunMessageResponse
+	48, // [48:62] is the sub-list for method output_type
+	34, // [34:48] is the sub-list for method input_type
+	34, // [34:34] is the sub-list for extension type_name
+	34, // [34:34] is the sub-list for extension extendee
+	0,  // [0:34] is the sub-list for field type_name
 }
 
 func init() { file_agentflow_v1_run_proto_init() }
@@ -2489,8 +2797,8 @@ func file_agentflow_v1_run_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_agentflow_v1_run_proto_rawDesc), len(file_agentflow_v1_run_proto_rawDesc)),
-			NumEnums:      3,
-			NumMessages:   35,
+			NumEnums:      4,
+			NumMessages:   39,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

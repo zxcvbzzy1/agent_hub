@@ -2,6 +2,7 @@
 package fake
 
 import (
+	"context"
 	"fmt"
 	"log/slog"
 	"slices"
@@ -55,10 +56,11 @@ type Clock struct {
 	now time.Time
 }
 
-// Now 返回当前时间。
+// Now 返回当前时间。每次都比上一次晚一点，先后写入的数据时间不会相同。
 func (c *Clock) Now() time.Time {
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	c.now = c.now.Add(time.Microsecond)
 	return c.now
 }
 
@@ -162,4 +164,32 @@ func newest[T any](items []T, limit int) []T {
 
 func (t *table[T]) is(id string) func(T) bool {
 	return func(item T) bool { return t.id(item) == id }
+}
+
+// Leases 实现租约，被占用时返回 false。
+type Leases struct {
+	mu   sync.Mutex
+	held map[string]bool
+}
+
+// Hold 实现 interfaces.Leases。
+func (l *Leases) Hold(ctx context.Context, name string, work func(ctx context.Context) error) (bool, error) {
+	if !l.set(name, true) {
+		return false, nil
+	}
+	defer l.set(name, false)
+	return true, work(ctx)
+}
+
+func (l *Leases) set(name string, held bool) bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if held && l.held[name] {
+		return false
+	}
+	if l.held == nil {
+		l.held = map[string]bool{}
+	}
+	l.held[name] = held
+	return true
 }

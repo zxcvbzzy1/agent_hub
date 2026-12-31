@@ -9,6 +9,7 @@ import { dispatchCard } from '@/utils/dispatch'
 import { EventStream } from '@/utils/eventStream'
 import { redirectToLogin, sessionToken } from '@/utils/session'
 import { allKnowledge } from '@/utils/knowledge'
+import { isStale } from '@/utils/messages'
 import { latestRun, mergeRun, pendingConfirmations } from '@/utils/runs'
 
 // 内置助手，新会话默认由它接收消息
@@ -41,6 +42,9 @@ export const useChatStore = defineStore('chat', {
     conversation: () => useConversationStore().current,
     settings() { return this.conversation || this.draft },
     scopeKey() { return this.conversation ? `conversation:${this.conversation.conversation_id}` : `draft:${this.draftKey}` },
+    // 任务进行中发送、智能体还没有读到的消息，显示在输入框上方
+    queued: state => state.messages.filter(item => item.status === 'queued'),
+    history: state => state.messages.filter(item => item.status !== 'queued'),
     run(state) { return latestRun(state.runs, this.conversation?.conversation_id) },
     // 等待允许的操作，先请求的在前。其他种类的确认在消息里用卡片处理。
     approvals: state => state.confirmations.filter(item => item.kind === 'approval').sort((a, b) => a.created_at - b.created_at),
@@ -109,6 +113,7 @@ export const useChatStore = defineStore('chat', {
       }
     },
     mergeMessage(message) {
+      if (isStale(this.messages.find(item => item.message_id === message.message_id), message)) return
       const others = this.messages.filter(item => item.message_id !== message.message_id)
       this.messages = [...others, message].sort(byTime)
       const conversations = useConversationStore()
@@ -117,6 +122,7 @@ export const useChatStore = defineStore('chat', {
       const child = dispatchCard(message)?.conversation_id
       if (child && !conversations.items.some(item => item.conversation_id === child)) conversations.fetch().catch(() => {})
     },
+    removeMessage(messageId) { this.messages = this.messages.filter(item => item.message_id !== messageId) },
     setMetadata(messageId, metadata) {
       this.messages = this.messages.map(item => item.message_id === messageId ? { ...item, metadata } : item)
     },
@@ -186,12 +192,25 @@ export const useChatStore = defineStore('chat', {
       await this.open(item.conversation_id)
       return item.conversation_id
     },
-    /** 发送消息并启动任务。相同的 client_message_id 重复提交时不会产生第二条消息。 */
+    /** 发送消息并启动任务，任务进行中时排队。相同的 client_message_id 重复提交时不会产生第二条消息。 */
     async send(conversationId, payload) {
       const { item, message } = await conversationApi.startTask(conversationId, payload)
       if (this.conversation?.conversation_id !== conversationId) return
       this.mergeMessage(message)
       this.applyRun(item)
+    },
+    /** 重新发送没有送达的消息。 */
+    resend(messageId) { return this.send(this.conversation.conversation_id, { message_id: messageId }) },
+    /** 撤回还没有送达的消息，返回它的内容。智能体刚好读到时会失败，再刷新一次状态。 */
+    async withdraw(messageId) {
+      try {
+        const { item } = await messageApi.withdraw(messageId)
+        this.removeMessage(messageId)
+        return item
+      } catch (error) {
+        this.refresh().catch(() => {})
+        throw error
+      }
     },
     async regenerate(messageId) {
       const { item } = await conversationApi.regenerate(this.conversation.conversation_id, messageId)

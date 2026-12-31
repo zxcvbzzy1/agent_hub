@@ -8,6 +8,7 @@
 - ``[[bash]]``    先调用一次 bash，再结束
 - ``[[cite]]``    结束时列出上下文里出现过的知识库引用链接，可以和下面的工具调用一起写
 - ``[[slow]]``    缓慢输出约 60 秒，用来测试取消
+- ``[[linger]]``  缓慢输出约 2 秒，用来在回答写完之前再发消息
 - ``[[fail]]``    返回 HTTP 400
 - ``[[tool 工具名 {参数}]]``  依次调用这些工具，再结束。可以写多个，只调用这次请求提供的工具
 
@@ -24,15 +25,17 @@ import re
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-SCENARIO = re.compile(r"\[\[(echo|recall|cite|ask|bash|slow|fail)\]\]")
+SCENARIO = re.compile(r"\[\[(echo|recall|cite|ask|bash|slow|linger|fail)\]\]")
 SCRIPT = re.compile(r"\[\[tool (\w+) (?={)")
 CURRENT = "\n用户需求："
+RESULT = "## 运行中收到的新消息（你派发的会话送回的结果）"
 MEMO = re.compile(r"MEMO-[0-9a-zA-Z]+")
 CITATION = re.compile(r"\[[^\[\]]+\]\(/knowledge/[^)\s]+\)")
 QUESTION = {"questions": [
     {"question": "选哪个颜色？", "type": "single", "options": ["红色", "蓝色"]},
     {"question": "补充说明", "type": "text"},
 ]}
+SLOW = {"slow": 300, "linger": 10}  # 分成多少段输出，每段间隔 0.2 秒
 TOOL_CALLS = {"ask": ("ask_user", QUESTION), "bash": ("bash", {"command": "echo contract-bash-ok"})}
 
 
@@ -57,7 +60,8 @@ def pick(messages: list[dict]) -> tuple[str, bool, str]:
 
 def scripts(messages: list[dict], offered: set[str]) -> tuple[list[dict], int]:
     """返回这次用户需求里写明的工具调用，以及已经执行过几个。"""
-    last = max((i for i, m in enumerate(messages) if m.get("role") == "user"), default=0)
+    # 执行中送回的子会话结果不打断脚本
+    last = max((i for i, m in enumerate(messages) if m.get("role") == "user" and not text_of(m).startswith(RESULT)), default=0)
     # 同一条消息里还有对话历史，历史里的脚本已经执行过
     text, calls, position = text_of(messages[last]).rpartition(CURRENT)[2] if messages else "", [], 0
     while found := SCRIPT.search(text, position):
@@ -138,7 +142,7 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(200, {"id": "contract", "object": "chat.completion", "created": 0,
                 "model": body.get("model", "fake"), "choices": [{"index": 0, "message": message, "finish_reason": reason}],
                 "usage": {"prompt_tokens": 1, "completion_tokens": 1, "total_tokens": 2}})
-        self._stream(body.get("model", "fake"), deltas, reason, 0.2 if scenario == "slow" else 0.0)
+        self._stream(body.get("model", "fake"), deltas, reason, 0.2 if scenario in SLOW else 0.0)
 
     @staticmethod
     def _deltas(native: bool, scenario: str, final: str, call: dict | None) -> tuple[list[dict], str]:
@@ -152,8 +156,8 @@ class Handler(BaseHTTPRequestHandler):
                 "think": "契约测试", "is_finished": call is None, "finish_reason": "" if call else "done", "final": final,
                 "tool_calls": [{**call, "reasoning": "契约测试"}] if call else [],
             }, ensure_ascii=False)
-        if scenario == "slow":
-            return [{"content": "。"} for _ in range(300)] + [{"content": content}], "stop"
+        if scenario in SLOW and not call:
+            return [{"content": "。"} for _ in range(SLOW[scenario])] + [{"content": content}], "stop"
         size = max(1, len(content) // 4)
         return [{"content": content[i:i + size]} for i in range(0, len(content), size)], "stop"
 

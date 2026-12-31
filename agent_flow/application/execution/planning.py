@@ -54,7 +54,8 @@ class AgentPlanCrew:
                 await planner.context_engine.prepare(merged)
                 final = await self._model.complete(planner, [
                     {"role": "system", "content": f"{planner.system_prompt()}\n\n{PLAN_SUMMARY}"},
-                    {"role": "user", "content": planner.context_engine.build(merged)}], role=SUMMARY_ROLE)
+                    {"role": "user", "content": planner.context_engine.build(merged)},
+                    *({"role": "user", "content": text} for text in planner.guidance or [])], role=SUMMARY_ROLE)
                 await self._events.publish_agent(planner, "planner.final", {"planner_id": planner.id, "final": final})
                 return final
 

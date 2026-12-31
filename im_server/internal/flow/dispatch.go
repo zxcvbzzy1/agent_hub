@@ -72,7 +72,7 @@ func (t *Tracker) createChild(c *domain.Ctx, request *task.DispatchRequest) (map
 	if err != nil {
 		return nil, err
 	}
-	return map[string]any{"conversation_id": id, "title": child.Title(), "run_id": started}, nil
+	return map[string]any{"conversation_id": id, "title": child.Title(), "run_id": started.Run.ID}, nil
 }
 
 func leadMessage(request *task.DispatchRequest, childID, originID string) chat.MessageDraft {
@@ -119,12 +119,11 @@ func (t *Tracker) messageChild(c *domain.Ctx, request *task.DispatchRequest) (ma
 	if err != nil {
 		return nil, err
 	}
-	active, err := t.Tasks.ActiveByConversation(c, c.User.ID)
+	active, err := t.Tasks.Active(c, child.ID())
 	if err != nil {
 		return nil, err //nolint:wrapcheck // 错误里已经写明步骤
 	}
-	busy := active[child.ID()] != nil
-	if !busy {
+	if active == nil {
 		if err := t.checkRunning(c, child.OriginID()); err != nil {
 			return nil, err
 		}
@@ -133,7 +132,7 @@ func (t *Tracker) messageChild(c *domain.Ctx, request *task.DispatchRequest) (ma
 	if err != nil {
 		return nil, err
 	}
-	return map[string]any{"conversation_id": child.ID(), "run_id": started, "queued": busy}, nil
+	return map[string]any{"conversation_id": child.ID(), "run_id": started.Run.ID, "queued": started.Queued}, nil
 }
 
 func (t *Tracker) readChild(c *domain.Ctx, request *task.DispatchRequest) (map[string]any, error) {
@@ -166,14 +165,9 @@ func displayStatus(current *task.Run) string {
 	return current.Status()
 }
 
-// deliver 发送消息并启动任务，返回处理它的任务。重试时使用已有的消息和任务。
-func (f *Flows) deliver(c *domain.Ctx, draft chat.MessageDraft) (runID string, err error) {
-	message, err := f.PostMessage(c, c.User.ID, draft)
-	if err != nil || message.RunID != "" {
-		return message.RunID, err
-	}
-	started, err := f.StartTask(c, c.User.ID, Start{ConversationID: draft.ConversationID, MessageID: message.ID})
-	return started.Run.ID, err
+// deliver 发送消息并启动任务，会话里有任务在进行时排队。重试时使用已有的消息。
+func (f *Flows) deliver(c *domain.Ctx, draft chat.MessageDraft) (Started, error) {
+	return f.StartTask(c, c.User.ID, Start{ConversationID: draft.ConversationID, Draft: draft})
 }
 
 // followDispatch 在子会话的状态变化后，更新来源会话里的卡片。
@@ -208,7 +202,7 @@ func (t *Tracker) returnResult(c *domain.Ctx) error {
 	if err != nil || child == nil || t.Tasks.Cancelled(c) {
 		return err
 	}
-	asked, err := t.Messages.AskedByLead(c, c.Task.Run.ID())
+	asked, err := t.Messages.AskedByLead(c)
 	if err != nil || !asked {
 		return err //nolint:wrapcheck // 错误里已经写明步骤
 	}

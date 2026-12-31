@@ -122,6 +122,17 @@ class User:
         message = self.send(conversation_id, text, file_ids, **fields)
         return message, self.ok(self.start_reply(conversation_id, message["message_id"]))["item"]["run_id"]
 
+    def say(self, conversation_id: str, text: str, **fields) -> dict:
+        """像页面一样发送消息：没有任务时启动任务，有任务时排队。返回 {item, message, queued}。"""
+        parts = [{"type": "text", "text": text}]
+        return self.ok(self.http.post(f"{API}/conversations/{conversation_id}/tasks", json={"content_parts": parts, **fields}))
+
+    def withdraw(self, message_id: str) -> httpx.Response:
+        return self.http.post(f"{API}/messages/{message_id}/withdraw")
+
+    def regenerate(self, conversation_id: str, message_id: str) -> httpx.Response:
+        return self.http.post(f"{API}/conversations/{conversation_id}/messages/{message_id}/regenerate", json={})
+
     def messages(self, conversation_id: str, **params) -> dict:
         return self.ok(self.http.get(f"{API}/conversations/{conversation_id}/messages", params=params))
 

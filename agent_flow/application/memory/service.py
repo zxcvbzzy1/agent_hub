@@ -8,6 +8,7 @@ import uuid
 from collections.abc import Callable
 from urllib.parse import quote
 
+from application.memory.records import user_words
 from domain.memory.long.chunking import EstimatedTokenCounter, LineChunker
 from domain.memory.long.models import MemoryBlock, MemoryScope, MemorySource
 from domain.memory.long.ports import (
@@ -88,7 +89,7 @@ class LongTermMemoryService:
                              "section_kind": kind, "event": event or {}})
             lines.append("")
 
-        append_section(f"## 用户问题\n{record.get('user_question', record.get('prompt', ''))}\n\n"
+        append_section(f"## 用户问题\n{user_words(record)}\n\n"
                        f"## 最终回答\n{record.get('final', '')}", "qa")
         seen = set()
         # Existing history is already ordered; stable sorting retains order for equal timestamps.

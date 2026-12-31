@@ -31,6 +31,8 @@ const (
 	RunService_ListConfirmations_FullMethodName   = "/agentflow.v1.RunService/ListConfirmations"
 	RunService_ResolveConfirmation_FullMethodName = "/agentflow.v1.RunService/ResolveConfirmation"
 	RunService_AnswerQuestion_FullMethodName      = "/agentflow.v1.RunService/AnswerQuestion"
+	RunService_SendRunMessage_FullMethodName      = "/agentflow.v1.RunService/SendRunMessage"
+	RunService_WithdrawRunMessage_FullMethodName  = "/agentflow.v1.RunService/WithdrawRunMessage"
 )
 
 // RunServiceClient is the client API for RunService service.
@@ -55,6 +57,10 @@ type RunServiceClient interface {
 	ListConfirmations(ctx context.Context, in *ListConfirmationsRequest, opts ...grpc.CallOption) (*ListConfirmationsResponse, error)
 	ResolveConfirmation(ctx context.Context, in *ResolveConfirmationRequest, opts ...grpc.CallOption) (*ResolveConfirmationResponse, error)
 	AnswerQuestion(ctx context.Context, in *AnswerQuestionRequest, opts ...grpc.CallOption) (*AnswerQuestionResponse, error)
+	// 把一条消息放进运行的队列，主智能体下一次调用模型时读到。相同的 message_id 只入队一次。
+	SendRunMessage(ctx context.Context, in *SendRunMessageRequest, opts ...grpc.CallOption) (*SendRunMessageResponse, error)
+	// 撤回还没有读到的消息。
+	WithdrawRunMessage(ctx context.Context, in *WithdrawRunMessageRequest, opts ...grpc.CallOption) (*WithdrawRunMessageResponse, error)
 }
 
 type runServiceClient struct {
@@ -194,6 +200,26 @@ func (c *runServiceClient) AnswerQuestion(ctx context.Context, in *AnswerQuestio
 	return out, nil
 }
 
+func (c *runServiceClient) SendRunMessage(ctx context.Context, in *SendRunMessageRequest, opts ...grpc.CallOption) (*SendRunMessageResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(SendRunMessageResponse)
+	err := c.cc.Invoke(ctx, RunService_SendRunMessage_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *runServiceClient) WithdrawRunMessage(ctx context.Context, in *WithdrawRunMessageRequest, opts ...grpc.CallOption) (*WithdrawRunMessageResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(WithdrawRunMessageResponse)
+	err := c.cc.Invoke(ctx, RunService_WithdrawRunMessage_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // RunServiceServer is the server API for RunService service.
 // All implementations must embed UnimplementedRunServiceServer
 // for forward compatibility.
@@ -216,6 +242,10 @@ type RunServiceServer interface {
 	ListConfirmations(context.Context, *ListConfirmationsRequest) (*ListConfirmationsResponse, error)
 	ResolveConfirmation(context.Context, *ResolveConfirmationRequest) (*ResolveConfirmationResponse, error)
 	AnswerQuestion(context.Context, *AnswerQuestionRequest) (*AnswerQuestionResponse, error)
+	// 把一条消息放进运行的队列，主智能体下一次调用模型时读到。相同的 message_id 只入队一次。
+	SendRunMessage(context.Context, *SendRunMessageRequest) (*SendRunMessageResponse, error)
+	// 撤回还没有读到的消息。
+	WithdrawRunMessage(context.Context, *WithdrawRunMessageRequest) (*WithdrawRunMessageResponse, error)
 	mustEmbedUnimplementedRunServiceServer()
 }
 
@@ -261,6 +291,12 @@ func (UnimplementedRunServiceServer) ResolveConfirmation(context.Context, *Resol
 }
 func (UnimplementedRunServiceServer) AnswerQuestion(context.Context, *AnswerQuestionRequest) (*AnswerQuestionResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method AnswerQuestion not implemented")
+}
+func (UnimplementedRunServiceServer) SendRunMessage(context.Context, *SendRunMessageRequest) (*SendRunMessageResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method SendRunMessage not implemented")
+}
+func (UnimplementedRunServiceServer) WithdrawRunMessage(context.Context, *WithdrawRunMessageRequest) (*WithdrawRunMessageResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method WithdrawRunMessage not implemented")
 }
 func (UnimplementedRunServiceServer) mustEmbedUnimplementedRunServiceServer() {}
 func (UnimplementedRunServiceServer) testEmbeddedByValue()                    {}
@@ -492,6 +528,42 @@ func _RunService_AnswerQuestion_Handler(srv interface{}, ctx context.Context, de
 	return interceptor(ctx, in, info, handler)
 }
 
+func _RunService_SendRunMessage_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(SendRunMessageRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(RunServiceServer).SendRunMessage(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: RunService_SendRunMessage_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(RunServiceServer).SendRunMessage(ctx, req.(*SendRunMessageRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _RunService_WithdrawRunMessage_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(WithdrawRunMessageRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(RunServiceServer).WithdrawRunMessage(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: RunService_WithdrawRunMessage_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(RunServiceServer).WithdrawRunMessage(ctx, req.(*WithdrawRunMessageRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // RunService_ServiceDesc is the grpc.ServiceDesc for RunService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -542,6 +614,14 @@ var RunService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "AnswerQuestion",
 			Handler:    _RunService_AnswerQuestion_Handler,
+		},
+		{
+			MethodName: "SendRunMessage",
+			Handler:    _RunService_SendRunMessage_Handler,
+		},
+		{
+			MethodName: "WithdrawRunMessage",
+			Handler:    _RunService_WithdrawRunMessage_Handler,
 		},
 	},
 	Streams: []grpc.StreamDesc{

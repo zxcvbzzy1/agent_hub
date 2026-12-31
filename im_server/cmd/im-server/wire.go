@@ -39,7 +39,7 @@ func wire(cfg config.Config, c connections, logger *slog.Logger) (*worker.Worker
 		Files: services.Files}), cfg.Plugins.Disabled); err != nil {
 		return nil, api.Deps{}, fmt.Errorf("load plugins: %w", err)
 	}
-	// 跟踪任务时也会启动新任务，例如派发子会话，所以流程和后台互相引用。
+	// 后台跟踪任务，任务结束时又可能启动下一轮，所以流程先创建，后台创建好以后才会收到任务。
 	var background *worker.Worker
 	flows := flow.New(services, flow.DispatchFunc(func(runID string) { background.Dispatch(runID) }))
 	background = worker.New(worker.Deps{Follower: flow.NewTracker(flows), Unfinished: mongo.NewRuns(c.mongo),
@@ -48,6 +48,7 @@ func wire(cfg config.Config, c connections, logger *slog.Logger) (*worker.Worker
 		worker.Job{Name: "resend-events", Run: services.Events.Resend},
 		worker.Job{Name: "sweep-files", Run: flows.SweepFiles},
 		worker.Job{Name: "delete-conversations", Run: flows.ResumeDeletions},
+		worker.Job{Name: "advance-queues", Run: flows.ResumeQueues},
 	)
 	return background, api.Deps{
 		Auth: users, Flows: flows, Conversations: services.Conversations, Tasks: services.Tasks,
@@ -80,6 +81,7 @@ func newServices(c connections, registry *kernel.Registry, logger *slog.Logger) 
 		Memories:   agent.NewMemoryService(c.flow, c.flow, c.flow),
 		Events: notification.NewService(notification.Deps{Events: mongo.NewEvents(c.mongo), Stream: redis.NewStream(c.redis),
 			IDs: ids, Now: now, Logger: logger}),
+		Leases: redis.NewLeases(c.redis),
 		Logger: logger,
 	}
 }

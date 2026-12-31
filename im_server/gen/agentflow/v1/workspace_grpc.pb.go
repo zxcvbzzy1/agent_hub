@@ -29,8 +29,6 @@ const (
 	WorkspaceService_DeleteInputFile_FullMethodName       = "/agentflow.v1.WorkspaceService/DeleteInputFile"
 	WorkspaceService_ApplyEdit_FullMethodName             = "/agentflow.v1.WorkspaceService/ApplyEdit"
 	WorkspaceService_SaveText_FullMethodName              = "/agentflow.v1.WorkspaceService/SaveText"
-	WorkspaceService_GetFileHistory_FullMethodName        = "/agentflow.v1.WorkspaceService/GetFileHistory"
-	WorkspaceService_RevertFile_FullMethodName            = "/agentflow.v1.WorkspaceService/RevertFile"
 	WorkspaceService_ListDeployments_FullMethodName       = "/agentflow.v1.WorkspaceService/ListDeployments"
 	WorkspaceService_StopDeployment_FullMethodName        = "/agentflow.v1.WorkspaceService/StopDeployment"
 	WorkspaceService_RestartDeployment_FullMethodName     = "/agentflow.v1.WorkspaceService/RestartDeployment"
@@ -55,8 +53,6 @@ type WorkspaceServiceClient interface {
 	DeleteInputFile(ctx context.Context, in *DeleteInputFileRequest, opts ...grpc.CallOption) (*DeleteInputFileResponse, error)
 	ApplyEdit(ctx context.Context, in *ApplyEditRequest, opts ...grpc.CallOption) (*ApplyEditResponse, error)
 	SaveText(ctx context.Context, in *SaveTextRequest, opts ...grpc.CallOption) (*SaveTextResponse, error)
-	GetFileHistory(ctx context.Context, in *GetFileHistoryRequest, opts ...grpc.CallOption) (*GetFileHistoryResponse, error)
-	RevertFile(ctx context.Context, in *RevertFileRequest, opts ...grpc.CallOption) (*RevertFileResponse, error)
 	ListDeployments(ctx context.Context, in *ListDeploymentsRequest, opts ...grpc.CallOption) (*ListDeploymentsResponse, error)
 	StopDeployment(ctx context.Context, in *StopDeploymentRequest, opts ...grpc.CallOption) (*StopDeploymentResponse, error)
 	RestartDeployment(ctx context.Context, in *RestartDeploymentRequest, opts ...grpc.CallOption) (*RestartDeploymentResponse, error)
@@ -187,26 +183,6 @@ func (c *workspaceServiceClient) SaveText(ctx context.Context, in *SaveTextReque
 	return out, nil
 }
 
-func (c *workspaceServiceClient) GetFileHistory(ctx context.Context, in *GetFileHistoryRequest, opts ...grpc.CallOption) (*GetFileHistoryResponse, error) {
-	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	out := new(GetFileHistoryResponse)
-	err := c.cc.Invoke(ctx, WorkspaceService_GetFileHistory_FullMethodName, in, out, cOpts...)
-	if err != nil {
-		return nil, err
-	}
-	return out, nil
-}
-
-func (c *workspaceServiceClient) RevertFile(ctx context.Context, in *RevertFileRequest, opts ...grpc.CallOption) (*RevertFileResponse, error) {
-	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	out := new(RevertFileResponse)
-	err := c.cc.Invoke(ctx, WorkspaceService_RevertFile_FullMethodName, in, out, cOpts...)
-	if err != nil {
-		return nil, err
-	}
-	return out, nil
-}
-
 func (c *workspaceServiceClient) ListDeployments(ctx context.Context, in *ListDeploymentsRequest, opts ...grpc.CallOption) (*ListDeploymentsResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(ListDeploymentsResponse)
@@ -283,8 +259,6 @@ type WorkspaceServiceServer interface {
 	DeleteInputFile(context.Context, *DeleteInputFileRequest) (*DeleteInputFileResponse, error)
 	ApplyEdit(context.Context, *ApplyEditRequest) (*ApplyEditResponse, error)
 	SaveText(context.Context, *SaveTextRequest) (*SaveTextResponse, error)
-	GetFileHistory(context.Context, *GetFileHistoryRequest) (*GetFileHistoryResponse, error)
-	RevertFile(context.Context, *RevertFileRequest) (*RevertFileResponse, error)
 	ListDeployments(context.Context, *ListDeploymentsRequest) (*ListDeploymentsResponse, error)
 	StopDeployment(context.Context, *StopDeploymentRequest) (*StopDeploymentResponse, error)
 	RestartDeployment(context.Context, *RestartDeploymentRequest) (*RestartDeploymentResponse, error)
@@ -329,12 +303,6 @@ func (UnimplementedWorkspaceServiceServer) ApplyEdit(context.Context, *ApplyEdit
 }
 func (UnimplementedWorkspaceServiceServer) SaveText(context.Context, *SaveTextRequest) (*SaveTextResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method SaveText not implemented")
-}
-func (UnimplementedWorkspaceServiceServer) GetFileHistory(context.Context, *GetFileHistoryRequest) (*GetFileHistoryResponse, error) {
-	return nil, status.Error(codes.Unimplemented, "method GetFileHistory not implemented")
-}
-func (UnimplementedWorkspaceServiceServer) RevertFile(context.Context, *RevertFileRequest) (*RevertFileResponse, error) {
-	return nil, status.Error(codes.Unimplemented, "method RevertFile not implemented")
 }
 func (UnimplementedWorkspaceServiceServer) ListDeployments(context.Context, *ListDeploymentsRequest) (*ListDeploymentsResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ListDeployments not implemented")
@@ -523,42 +491,6 @@ func _WorkspaceService_SaveText_Handler(srv interface{}, ctx context.Context, de
 	return interceptor(ctx, in, info, handler)
 }
 
-func _WorkspaceService_GetFileHistory_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(GetFileHistoryRequest)
-	if err := dec(in); err != nil {
-		return nil, err
-	}
-	if interceptor == nil {
-		return srv.(WorkspaceServiceServer).GetFileHistory(ctx, in)
-	}
-	info := &grpc.UnaryServerInfo{
-		Server:     srv,
-		FullMethod: WorkspaceService_GetFileHistory_FullMethodName,
-	}
-	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(WorkspaceServiceServer).GetFileHistory(ctx, req.(*GetFileHistoryRequest))
-	}
-	return interceptor(ctx, in, info, handler)
-}
-
-func _WorkspaceService_RevertFile_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(RevertFileRequest)
-	if err := dec(in); err != nil {
-		return nil, err
-	}
-	if interceptor == nil {
-		return srv.(WorkspaceServiceServer).RevertFile(ctx, in)
-	}
-	info := &grpc.UnaryServerInfo{
-		Server:     srv,
-		FullMethod: WorkspaceService_RevertFile_FullMethodName,
-	}
-	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(WorkspaceServiceServer).RevertFile(ctx, req.(*RevertFileRequest))
-	}
-	return interceptor(ctx, in, info, handler)
-}
-
 func _WorkspaceService_ListDeployments_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(ListDeploymentsRequest)
 	if err := dec(in); err != nil {
@@ -676,14 +608,6 @@ var WorkspaceService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "SaveText",
 			Handler:    _WorkspaceService_SaveText_Handler,
-		},
-		{
-			MethodName: "GetFileHistory",
-			Handler:    _WorkspaceService_GetFileHistory_Handler,
-		},
-		{
-			MethodName: "RevertFile",
-			Handler:    _WorkspaceService_RevertFile_Handler,
 		},
 		{
 			MethodName: "ListDeployments",

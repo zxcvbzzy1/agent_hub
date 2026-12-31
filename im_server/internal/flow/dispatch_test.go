@@ -51,7 +51,7 @@ func (a *app) dispatch(t *testing.T) (originID, originRun string, child interfac
 	return originID, started.Run.ID, a.run(t, a.decision(t).Result["run_id"].(string))
 }
 
-func (a *app) finish(t *testing.T, runID string, result interfaces.RunSnapshot) {
+func (a *app) settle(t *testing.T, runID string, result interfaces.RunSnapshot) {
 	t.Helper()
 	a.w.Flow.Stream, a.w.Flow.StreamErr, a.w.Flow.Result = finishedStream(), nil, result
 	require.NoError(t, a.tracker.Follow(t.Context(), runID))
@@ -106,7 +106,7 @@ func TestHandledRequestIsSkipped(t *testing.T) {
 func TestDispatchPermissionsOfARun(t *testing.T) {
 	a := newApp(t)
 	origin, _, run := a.dispatch(t)
-	a.finish(t, run.ID, finished("查到了"))
+	a.settle(t, run.ID, finished("查到了"))
 	last := a.w.Flow.Started[len(a.w.Flow.Started)-1]
 	assert.Equal(t, run.ID, last.Run.ID)
 	assert.False(t, last.AllowDispatch, "子会话不能再派发")
@@ -114,7 +114,7 @@ func TestDispatchPermissionsOfARun(t *testing.T) {
 	started, err := a.StartTask(t.Context(), user, flow.Start{ConversationID: origin,
 		Draft: chat.MessageDraft{ConversationID: origin, Parts: text("继续")}})
 	require.NoError(t, err)
-	a.finish(t, started.Run.ID, finished("好"))
+	a.settle(t, started.Run.ID, finished("好"))
 	last = a.w.Flow.Started[len(a.w.Flow.Started)-1]
 	assert.True(t, last.AllowDispatch)
 	assert.Equal(t, []interfaces.ChildConversation{{ID: childID(requestID), Title: "查资料"}}, last.Children)
@@ -123,8 +123,8 @@ func TestDispatchPermissionsOfARun(t *testing.T) {
 func TestResultWakesTheLeadAgent(t *testing.T) {
 	a := newApp(t)
 	origin, originRun, run := a.dispatch(t)
-	a.finish(t, originRun, finished("已经派发"))
-	a.finish(t, run.ID, finished(strings.Repeat("长", 9000)))
+	a.settle(t, originRun, finished("已经派发"))
+	a.settle(t, run.ID, finished(strings.Repeat("长", 9000)))
 
 	results := a.results(origin)
 	require.Len(t, results, 1)
@@ -142,8 +142,8 @@ func TestResultWakesTheLeadAgent(t *testing.T) {
 func TestFailedChildReportsTheReason(t *testing.T) {
 	a := newApp(t)
 	origin, originRun, run := a.dispatch(t)
-	a.finish(t, originRun, finished("已经派发"))
-	a.finish(t, run.ID, interfaces.RunSnapshot{Status: interfaces.RunFailed, Error: "模型服务不可用"})
+	a.settle(t, originRun, finished("已经派发"))
+	a.settle(t, run.ID, interfaces.RunSnapshot{Status: interfaces.RunFailed, Error: "模型服务不可用"})
 	require.Len(t, a.results(origin), 1)
 	assert.Contains(t, a.results(origin)[0].Parts[0].Text, "没有完成：模型服务不可用")
 }
@@ -151,15 +151,15 @@ func TestFailedChildReportsTheReason(t *testing.T) {
 func TestResultIsNotReturned(t *testing.T) {
 	a := newApp(t)
 	origin, originRun, run := a.dispatch(t)
-	a.finish(t, originRun, finished("已经派发"))
-	a.finish(t, run.ID, interfaces.RunSnapshot{Status: interfaces.RunCancelled})
+	a.settle(t, originRun, finished("已经派发"))
+	a.settle(t, run.ID, interfaces.RunSnapshot{Status: interfaces.RunCancelled})
 	assert.Equal(t, "cancelled", a.dispatchCard(t, childID(requestID))["status"])
 
 	// 用户自己在子会话里发的消息，结果只留在子会话。
 	started, err := a.StartTask(t.Context(), user, flow.Start{ConversationID: childID(requestID),
 		Draft: chat.MessageDraft{ConversationID: childID(requestID), Parts: text("我来问一句")}})
 	require.NoError(t, err)
-	a.finish(t, started.Run.ID, finished("好"))
+	a.settle(t, started.Run.ID, finished("好"))
 	assert.Equal(t, "finished", a.dispatchCard(t, childID(requestID))["status"])
 	assert.Empty(t, a.results(origin))
 }
@@ -169,8 +169,8 @@ func TestResultIsHeldAfterTheUserStops(t *testing.T) {
 	origin, originRun, run := a.dispatch(t)
 	_, err := a.Tasks.Cancel(t.Context(), user, originRun)
 	require.NoError(t, err)
-	a.finish(t, originRun, interfaces.RunSnapshot{Status: interfaces.RunCancelled})
-	a.finish(t, run.ID, finished("查到了"))
+	a.settle(t, originRun, interfaces.RunSnapshot{Status: interfaces.RunCancelled})
+	a.settle(t, run.ID, finished("查到了"))
 	require.Len(t, a.results(origin), 1)
 	assert.Empty(t, a.results(origin)[0].RunID, "用户停止以后不自动继续")
 }
@@ -178,26 +178,26 @@ func TestResultIsHeldAfterTheUserStops(t *testing.T) {
 func TestResultsStopWakingAfterManyRounds(t *testing.T) {
 	a := newApp(t)
 	origin, originRun, run := a.dispatch(t)
-	a.finish(t, originRun, finished("已经派发"))
+	a.settle(t, originRun, finished("已经派发"))
 	for i := range 20 {
 		_, err := a.PostMessage(t.Context(), user, chat.MessageDraft{ConversationID: origin, Parts: text("结果"),
 			ClientID: fmt.Sprint(i), Source: chat.SourceResult})
 		require.NoError(t, err)
 	}
-	a.finish(t, run.ID, finished("查到了"))
+	a.settle(t, run.ID, finished("查到了"))
 	assert.Empty(t, a.results(origin)[20].RunID)
 }
 
 func TestLeadAgentContinuesTheConversation(t *testing.T) {
 	a := newApp(t)
 	origin, originRun, run := a.dispatch(t)
-	a.finish(t, run.ID, finished(strings.Repeat("长", 9000)))
+	a.settle(t, run.ID, finished(strings.Repeat("长", 9000)))
 	a.request(t, originRun, "d2", map[string]any{"operation": "send", "conversation_id": childID(requestID), "message": "补充例子"})
 	require.True(t, a.decision(t).Approved, a.decision(t).Reason)
 	assert.Equal(t, false, a.decision(t).Result["queued"])
 	next := a.run(t, a.decision(t).Result["run_id"].(string))
 	assert.Equal(t, "补充例子", next.Prompt)
-	a.finish(t, next.ID, finished("补充好了"))
+	a.settle(t, next.ID, finished("补充好了"))
 	assert.Len(t, a.results(origin), 2)
 
 	a.request(t, originRun, "d3", map[string]any{"operation": "read", "conversation_id": childID(requestID), "count": 4})
@@ -211,6 +211,56 @@ func TestLeadAgentContinuesTheConversation(t *testing.T) {
 	a.request(t, originRun, "d4", map[string]any{"operation": "read", "conversation_id": childID(requestID),
 		"message_id": messages[1].(map[string]any)["message_id"], "offset": 8500})
 	assert.Equal(t, strings.Repeat("长", 500), a.decision(t).Result["content"])
+}
+
+func TestResultIsQueuedWhileTheLeadAgentWorks(t *testing.T) {
+	a := newApp(t)
+	origin, originRun, run := a.dispatch(t)
+	a.settle(t, run.ID, finished("查到了"))
+	results := a.results(origin)
+	require.Len(t, results, 1)
+	assert.Equal(t, []string{chat.StatusQueued, originRun}, []string{results[0].Status, results[0].RunID})
+	assert.Equal(t, chat.SourceResult, a.w.Flow.Sent[len(a.w.Flow.Sent)-1].Source)
+	_, err := a.WithdrawMessage(t.Context(), user, results[0].ID)
+	require.ErrorContains(t, err, "不能撤回")
+
+	// 没有读到时，任务结束后成为下一轮。
+	a.settle(t, originRun, finished("已经派发"))
+	next := a.results(origin)[0].RunID
+	require.NotEqual(t, originRun, next)
+	assert.Contains(t, a.run(t, next).Prompt, "【子会话结果】查资料")
+}
+
+func TestUnreadResultStaysInHistory(t *testing.T) {
+	a := newApp(t)
+	origin, originRun, run := a.dispatch(t)
+	a.settle(t, run.ID, finished("查到了"))
+	a.settle(t, originRun, interfaces.RunSnapshot{Status: interfaces.RunFailed, Error: "模型服务不可用"})
+	require.Equal(t, chat.StatusUndelivered, a.results(origin)[0].Status)
+	started := a.say(t, origin, "继续")
+	a.settle(t, started.Run.ID, finished("好"))
+	last := a.w.Flow.Started[len(a.w.Flow.Started)-1]
+	assert.Contains(t, fmt.Sprint(last.History), "查到了")
+}
+
+func TestUnreadLeadMessage(t *testing.T) {
+	for status, want := range map[string]int{interfaces.RunFinished: 0, interfaces.RunFailed: 1} {
+		t.Run(status, func(t *testing.T) {
+			a := newApp(t)
+			origin, originRun, run := a.dispatch(t)
+			a.settle(t, run.ID, finished("查到了"))
+			before := len(a.results(origin))
+			mine := a.say(t, childID(requestID), "我来问一句")
+			a.request(t, originRun, "d2", map[string]any{"operation": "send", "conversation_id": childID(requestID), "message": "补充例子"})
+			require.True(t, a.decision(t).Approved, a.decision(t).Reason)
+			assert.Equal(t, true, a.decision(t).Result["queued"])
+			assert.Equal(t, mine.Run.ID, a.decision(t).Result["run_id"])
+
+			// 完成时由下一轮处理，结果到时再送回；失败时要让主智能体知道。
+			a.settle(t, mine.Run.ID, interfaces.RunSnapshot{Status: status, Final: "好", Error: "出错"})
+			assert.Len(t, a.results(origin), before+want)
+		})
+	}
 }
 
 func TestRefusedRequests(t *testing.T) {
@@ -271,7 +321,7 @@ func TestCardShowsWaiting(t *testing.T) {
 func TestSharedDirectoryIsDeletedLast(t *testing.T) {
 	a := newApp(t)
 	origin, originRun, run := a.dispatch(t)
-	a.finish(t, originRun, finished("已经派发"))
+	a.settle(t, originRun, finished("已经派发"))
 	require.NoError(t, a.DeleteConversation(t.Context(), user, origin))
 	assert.True(t, a.w.Flow.Workspaces["managed"], "子会话还在使用")
 	child, err := a.Conversations.Get(t.Context(), user, childID(requestID))
@@ -279,7 +329,7 @@ func TestSharedDirectoryIsDeletedLast(t *testing.T) {
 	assert.False(t, child.Dispatched(), "变成普通会话")
 	assert.Empty(t, child.OriginID())
 
-	a.finish(t, run.ID, finished("查到了"))
+	a.settle(t, run.ID, finished("查到了"))
 	require.NoError(t, a.DeleteConversation(t.Context(), user, child.ID()))
 	assert.False(t, a.w.Flow.Workspaces["managed"])
 }

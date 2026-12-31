@@ -60,8 +60,9 @@
 | 名称 | 时机 | `payload` |
 | --- | --- | --- |
 | `conversation.created`、`conversation.updated` | 会话新建，或标题、成员、工作目录等变化 | `conversation` |
-| `message.created` | 用户消息、智能体回复、提问或子会话卡片已经保存。子会话的状态变化时，用同一个 `message_id` 再发一次 | `message` |
+| `message.created` | 用户消息、智能体回复、提问或子会话卡片已经保存。任务进行中发送的消息，在读到、没有送达或成为下一轮时再发一次；子会话卡片在状态变化时再发一次。内容都是最新的 | `message` |
 | `message.updated` | 用户评价了智能体的回复 | `message_id`、`metadata`，评价在 `metadata.rating` |
+| `message.deleted` | 用户撤回了还没有送达的消息 | `message_id` |
 | `message.regenerated` | 开始重新生成，旧的回复已经删除 | `message_id`、`previous_run_id` |
 | `message.action` | 对消息做了操作，例如复制、引用、展开 | `message_id`、`action` |
 | `favorite.created`、`favorite.updated`、`favorite.deleted` | 收藏变化 | `favorite_id`、`favorite` |
@@ -82,6 +83,7 @@
 | `workflow.failed` | 是 | 运行失败或取消。`error`、`error_code`；取消时 `cancelled` 为 `true` |
 | `agent.execution.started` | 是 | 一个智能体开始一段执行。`phase` 为 `execute`、`generate_plan`、`replan` 或 `summarize`，计划步骤带 `step_id` |
 | `agent.execution.finished`、`agent.execution.failed`、`agent.execution.cancelled` | 是 | 这段执行结束 |
+| `user.message.delivered` | 否 | 主智能体读到用户在运行中发来的一条消息。`message_id`、`text`、`source` |
 
 ### 模型和输出
 

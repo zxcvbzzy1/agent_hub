@@ -16,12 +16,13 @@ const sending = ref(false)
 const result = computed(() => conversationResult(props.message))
 const status = computed(() => dispatchStatus(result.value.status))
 // 用户停止过任务，或者连续自动执行太多轮以后，结果只保存，不会自动交给主智能体。
-const held = computed(() => props.message.status === 'sent' && !props.message.run_id)
-const retry = computed(() => regenerateTarget(props.message))
+const held = computed(() => ['sent', 'undelivered'].includes(props.message.status) && !props.message.run_id)
+const undelivered = computed(() => props.message.status === 'undelivered')
+const retry = computed(() => undelivered.value ? props.message.message_id : regenerateTarget(props.message))
 
 async function send() {
   sending.value = true
-  try { await chat.regenerate(retry.value) } catch { /* 请求层已经提示错误。 */ } finally { sending.value = false }
+  try { await (undelivered.value ? chat.resend(retry.value) : chat.regenerate(retry.value)) } catch { /* 请求层已经提示错误。 */ } finally { sending.value = false }
 }
 </script>
 

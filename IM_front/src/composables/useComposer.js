@@ -1,8 +1,9 @@
 import { computed, ref } from 'vue'
 import { message } from 'ant-design-vue'
 import { useAgentStore } from '@/stores/agents'
-import { clip, selectionPrompt } from '@/utils/messages'
+import { clip, plainText, selectionPrompt } from '@/utils/messages'
 import { createUUID } from '@/utils/uuid'
+import { fileItem } from './useChatFiles'
 
 const TITLE_LENGTH = 30
 
@@ -71,5 +72,16 @@ export function useComposer(chat, files) {
     } catch { return false /* 请求层已经提示错误，草稿仍然保留。 */ } finally { sending.value = false }
   }
 
-  return { draft, sending, candidates, input, mention, send, ensureConversation }
+  /** 把撤回的消息放回输入框，修改后可以重新发送。输入框里已经有内容时不覆盖。 */
+  function restore(item) {
+    const current = draft.value
+    if (current.text.trim() || current.items.length || current.reply || current.quote || current.selection) return false
+    const find = id => chat.messages.find(entry => entry.message_id === id) || null
+    Object.assign(current, { text: plainText({ content_parts: item.content_parts.filter(part => part.type !== 'file') }),
+      items: item.content_parts.filter(part => part.type === 'file').map(fileItem),
+      mentions: item.mentions, reply: find(item.reply_to), quote: find(item.quote_of) })
+    return true
+  }
+
+  return { draft, sending, candidates, input, mention, send, restore, ensureConversation }
 }

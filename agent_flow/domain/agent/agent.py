@@ -60,6 +60,8 @@ class Agent:
         self.image_files: dict[ImageReference, str] = {}
         # 返回文字表示还不能结束，文字会作为提示交给模型。
         self.completion_check: Callable[[], str | None] | None = None
+        # 运行中收到并且已经读到的消息，同一次运行后面的推理也要看到。None 表示不接收，只有主智能体接收。
+        self.guidance: list[str] | None = None
 
     @property
     def run_id(self) -> str:

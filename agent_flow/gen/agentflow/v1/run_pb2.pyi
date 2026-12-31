@@ -31,6 +31,14 @@ class RunRating(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     RUN_RATING_UNSPECIFIED: _ClassVar[RunRating]
     RUN_RATING_GOOD: _ClassVar[RunRating]
     RUN_RATING_BAD: _ClassVar[RunRating]
+
+class RunMessageStatus(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
+    __slots__ = ()
+    RUN_MESSAGE_STATUS_UNSPECIFIED: _ClassVar[RunMessageStatus]
+    RUN_MESSAGE_STATUS_QUEUED: _ClassVar[RunMessageStatus]
+    RUN_MESSAGE_STATUS_DELIVERED: _ClassVar[RunMessageStatus]
+    RUN_MESSAGE_STATUS_WITHDRAWN: _ClassVar[RunMessageStatus]
+    RUN_MESSAGE_STATUS_CLOSED: _ClassVar[RunMessageStatus]
 RUN_MODE_UNSPECIFIED: RunMode
 RUN_MODE_REACT: RunMode
 RUN_MODE_PLAN: RunMode
@@ -43,6 +51,11 @@ RUN_STATUS_CANCELLED: RunStatus
 RUN_RATING_UNSPECIFIED: RunRating
 RUN_RATING_GOOD: RunRating
 RUN_RATING_BAD: RunRating
+RUN_MESSAGE_STATUS_UNSPECIFIED: RunMessageStatus
+RUN_MESSAGE_STATUS_QUEUED: RunMessageStatus
+RUN_MESSAGE_STATUS_DELIVERED: RunMessageStatus
+RUN_MESSAGE_STATUS_WITHDRAWN: RunMessageStatus
+RUN_MESSAGE_STATUS_CLOSED: RunMessageStatus
 
 class Run(_message.Message):
     __slots__ = ("run_id", "status", "mode", "lead_agent_id", "final", "finish_reason", "error", "error_code", "cancel_requested", "plan", "execution_health", "started_at", "finished_at")
@@ -345,6 +358,40 @@ class AnswerQuestionResponse(_message.Message):
     ITEM_FIELD_NUMBER: _ClassVar[int]
     item: _struct_pb2.Struct
     def __init__(self, item: _Optional[_Union[_struct_pb2.Struct, _Mapping]] = ...) -> None: ...
+
+class SendRunMessageRequest(_message.Message):
+    __slots__ = ("run_id", "message_id", "text", "input_files", "source")
+    RUN_ID_FIELD_NUMBER: _ClassVar[int]
+    MESSAGE_ID_FIELD_NUMBER: _ClassVar[int]
+    TEXT_FIELD_NUMBER: _ClassVar[int]
+    INPUT_FILES_FIELD_NUMBER: _ClassVar[int]
+    SOURCE_FIELD_NUMBER: _ClassVar[int]
+    run_id: str
+    message_id: str
+    text: str
+    input_files: _containers.RepeatedCompositeFieldContainer[InputFile]
+    source: str
+    def __init__(self, run_id: _Optional[str] = ..., message_id: _Optional[str] = ..., text: _Optional[str] = ..., input_files: _Optional[_Iterable[_Union[InputFile, _Mapping]]] = ..., source: _Optional[str] = ...) -> None: ...
+
+class SendRunMessageResponse(_message.Message):
+    __slots__ = ("status",)
+    STATUS_FIELD_NUMBER: _ClassVar[int]
+    status: RunMessageStatus
+    def __init__(self, status: _Optional[_Union[RunMessageStatus, str]] = ...) -> None: ...
+
+class WithdrawRunMessageRequest(_message.Message):
+    __slots__ = ("run_id", "message_id")
+    RUN_ID_FIELD_NUMBER: _ClassVar[int]
+    MESSAGE_ID_FIELD_NUMBER: _ClassVar[int]
+    run_id: str
+    message_id: str
+    def __init__(self, run_id: _Optional[str] = ..., message_id: _Optional[str] = ...) -> None: ...
+
+class WithdrawRunMessageResponse(_message.Message):
+    __slots__ = ("status",)
+    STATUS_FIELD_NUMBER: _ClassVar[int]
+    status: RunMessageStatus
+    def __init__(self, status: _Optional[_Union[RunMessageStatus, str]] = ...) -> None: ...
 
 class RateRunRequest(_message.Message):
     __slots__ = ("run_id", "owner_id", "rating")

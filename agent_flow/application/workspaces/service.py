@@ -37,7 +37,9 @@ class WorkspaceService:
         return record
 
     def path_for(self, workspace_id: str, owner_id: str) -> str:
-        return self.get(workspace_id, owner_id)["path"]
+        """受管目录按当前配置的位置计算，更换 workspace.root 并移动目录后不用修改记录。"""
+        record = self.get(workspace_id, owner_id)
+        return self._storage.managed_path(workspace_id) if record["managed"] else record["path"]
 
     def delete(self, workspace_id: str, owner_id: str) -> None:
         """只删除受管目录里的文件，用户自己的目录只取消登记。"""

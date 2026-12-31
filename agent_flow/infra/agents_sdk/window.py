@@ -1,4 +1,4 @@
-"""每次调用模型前整理历史：补上新加载的图片，压缩较早的工具结果，检查上下文容量。"""
+"""每次调用模型前整理历史：插入运行中收到的消息，补上新加载的图片，压缩较早的工具结果，检查上下文容量。"""
 from __future__ import annotations
 
 from typing import Any
@@ -6,7 +6,7 @@ from typing import Any
 from agents.items import TResponseInputItem
 from agents.run import CallModelData, ModelInputData
 
-from application.ports.agents import TOOL_SUMMARY_TITLE, ModelCalls, ModelLimits
+from application.ports.agents import TOOL_SUMMARY_TITLE, Guidance, ModelCalls, ModelLimits
 from domain.context.strategy import CompactHistoryStrategy, summarize_history
 from infra.agents_sdk.model import chat_messages
 from infra.agents_sdk.session import TurnSession
@@ -17,13 +17,16 @@ OUTPUT = "function_call_output"
 class ConversationWindow:
     """SDK 每次都给出完整历史，这里记住压缩到哪里，原始历史不修改。"""
 
-    def __init__(self, session: TurnSession, calls: ModelCalls, limits: ModelLimits):
-        self._session, self._calls, self._limits = session, calls, limits
+    def __init__(self, session: TurnSession, calls: ModelCalls, limits: ModelLimits, guidance: Guidance):
+        self._session, self._calls, self._limits, self._guidance = session, calls, limits, guidance
+        # 收到的消息和它在原始历史里的位置，之后每次都插在同一处。前几次推理里读到的放在最前面。
+        self._received: list[tuple[int, str]] = [(1, text) for text in session.agent.guidance or []]
         self._threshold, self._keep_recent = _compaction_rule(session.agent.context_engine.providers)
         self._start, self._summary = 1, ""
 
     async def filter(self, data: CallModelData[Any]) -> ModelInputData:
         items = data.model_data.input
+        self._received += [(len(items), text) for text in await self._guidance.collect(self._session.agent)]
         if self._outputs(items) >= self._threshold:
             await self._compact(items)
         prepared = self._prepare(items)
@@ -37,7 +40,13 @@ class ConversationWindow:
         head = [{"role": "user", "content": self._user_content(items[0])}]
         if self._summary:
             head.append({"role": "user", "content": TOOL_SUMMARY_TITLE + self._summary})
-        return [*head, *items[self._start:]]
+        # 压缩掉的历史里收到的消息保留原文，紧跟在摘要后面。
+        position = self._start
+        for index, text in self._received:
+            head += items[position:index]
+            position = max(position, index)
+            head.append({"role": "user", "content": text})
+        return [*head, *items[position:]]
 
     def _user_content(self, first: Any) -> Any:
         text, images = first["content"], self._session.agent.image_files

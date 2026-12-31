@@ -13,8 +13,8 @@ async function save() {
   saving.value = true
   try {
     const { run_id: runId, file_path, base_sha } = target.value
-    const { item } = await runApi.saveFile(runId, { file_path, base_sha, content: content.value })
-    message.success(`已写回原文件${item.version ? `（v${item.version}）` : ''}`)
+    await runApi.saveFile(runId, { file_path, base_sha, content: content.value })
+    message.success('已写回原文件')
     target.value = null
   } catch { /* 请求层已经提示错误，修改的内容仍然保留。 */ } finally { saving.value = false }
 }

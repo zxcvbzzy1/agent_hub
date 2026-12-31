@@ -45,9 +45,6 @@ export const runApi = {
   applyEdit: (runId, editId) => http.post(`${run(runId)}/edits/${id(editId)}/apply`),
   // payload: { file_path, content, base_sha }
   saveFile: (runId, payload) => http.put(`${run(runId)}/files`, payload),
-  fileHistory: (runId, filePath) => http.get(`${run(runId)}/files/history`, { params: { file_path: filePath } }),
-  // payload: { file_path, version }
-  revertFile: (runId, payload) => http.post(`${run(runId)}/files/revert`, payload),
 }
 
 export const favoriteApi = {
@@ -58,6 +55,8 @@ export const favoriteApi = {
 }
 
 export const messageApi = {
+  // 撤回还没有送达的消息，返回它的内容
+  withdraw: messageId => http.post(`${root}/messages/${id(messageId)}/withdraw`),
   // rating: good、bad，或者空表示取消
   rate: (messageId, rating) => http.put(`${root}/messages/${id(messageId)}/rating`, { rating }),
 }

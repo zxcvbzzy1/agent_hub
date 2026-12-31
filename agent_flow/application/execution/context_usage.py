@@ -7,7 +7,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any
 
-from application.ports.agents import TOOL_SUMMARY_TITLE, ModelLimits
+from application.ports.agents import GUIDANCE_TITLE, TOOL_SUMMARY_TITLE, ModelLimits
 from domain.agent.agent import Agent
 from domain.execution import current_execution_id
 from domain.memory.long.chunking import EstimatedTokenCounter
@@ -65,6 +65,8 @@ def _message(index: int, message: dict[str, Any], text: str, calls: dict[str, st
         text = "\n\n".join(filter(None, [text, *(function.get("arguments", "") for function in functions)]))
     elif role == "user" and text.startswith(TOOL_SUMMARY_TITLE):
         name, title = TOOL_OUTPUT, "较早反馈的摘要"
+    elif role == "user" and text.startswith(GUIDANCE_TITLE):
+        name = "guidance"
     return Component(str(index), name, _counter.count(text), text, title)
 
 

@@ -25,6 +25,10 @@ service RunService {
   rpc ListConfirmations(ListConfirmationsRequest) returns (ListConfirmationsResponse);
   rpc ResolveConfirmation(ResolveConfirmationRequest) returns (ResolveConfirmationResponse);
   rpc AnswerQuestion(AnswerQuestionRequest) returns (AnswerQuestionResponse);
+  // 把一条消息放进运行的队列，主智能体下一次调用模型时读到。相同的 message_id 只入队一次。
+  rpc SendRunMessage(SendRunMessageRequest) returns (SendRunMessageResponse);
+  // 撤回还没有读到的消息。
+  rpc WithdrawRunMessage(WithdrawRunMessageRequest) returns (WithdrawRunMessageResponse);
 }
 
 enum RunMode {
@@ -236,6 +240,36 @@ message AnswerQuestionRequest {
 
 message AnswerQuestionResponse {
   google.protobuf.Struct item = 1;
+}
+
+enum RunMessageStatus {
+  RUN_MESSAGE_STATUS_UNSPECIFIED = 0;
+  RUN_MESSAGE_STATUS_QUEUED = 1;
+  RUN_MESSAGE_STATUS_DELIVERED = 2;  // 主智能体已经读到
+  RUN_MESSAGE_STATUS_WITHDRAWN = 3;
+  RUN_MESSAGE_STATUS_CLOSED = 4;  // 运行已经结束或正在取消，不再接收消息
+}
+
+message SendRunMessageRequest {
+  string run_id = 1;
+  string message_id = 2;
+  string text = 3;
+  repeated InputFile input_files = 4;
+  // 谁发的，决定向模型怎样说明。为空表示用户自己发的。
+  string source = 5;
+}
+
+message SendRunMessageResponse {
+  RunMessageStatus status = 1;
+}
+
+message WithdrawRunMessageRequest {
+  string run_id = 1;
+  string message_id = 2;
+}
+
+message WithdrawRunMessageResponse {
+  RunMessageStatus status = 1;
 }
 
 message RateRunRequest {

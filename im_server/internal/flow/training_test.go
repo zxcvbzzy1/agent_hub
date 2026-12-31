@@ -45,6 +45,7 @@ func TestRateReply(t *testing.T) {
 func TestExportTrainingData(t *testing.T) {
 	a := newApp(t)
 	conversationID, first := a.start(t, text("一"))
+	a.finish(t, first.Run.ID, "好")
 	second, err := a.StartTask(t.Context(), user, flow.Start{ConversationID: conversationID,
 		Draft: chat.MessageDraft{ConversationID: conversationID, Parts: text("二")}})
 	require.NoError(t, err)

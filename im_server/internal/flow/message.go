@@ -5,10 +5,16 @@ import (
 
 	"agenthub/internal/domain"
 	"agenthub/internal/domain/chat"
+	"agenthub/internal/domain/task"
 )
 
 // PostMessage 保存用户的消息，不启动任务。重复提交时返回已有的消息。
 func (f *Flows) PostMessage(ctx context.Context, userID string, draft chat.MessageDraft) (chat.MessageView, error) {
+	return f.postMessage(ctx, userID, draft, nil)
+}
+
+// postMessage 保存用户的消息。active 是会话里进行中的任务，不为空时消息直接进入排队状态。
+func (f *Flows) postMessage(ctx context.Context, userID string, draft chat.MessageDraft, active *task.Run) (chat.MessageView, error) {
 	c := domain.NewCtx(ctx, userID, domain.Request{ConversationID: draft.ConversationID})
 	var id string // 占用附件时使用的编号。保存时发现重复会换成已有的消息，退回时仍要用原来的
 	hold := domain.Step{Name: "占用附件", Run: func(c *domain.Ctx) error {
@@ -20,6 +26,12 @@ func (f *Flows) PostMessage(ctx context.Context, userID string, draft chat.Messa
 		step("读取智能体", f.Agents.LoadNamed),
 		step("检查点名", f.Messages.CheckMentions),
 		hold,
+		step("加入队列", func(c *domain.Ctx) error {
+			if active == nil {
+				return nil
+			}
+			return f.Messages.QueueDraft(c, active.ReaderID())
+		}),
 		step("保存消息", f.Messages.Save),
 		step("确认附件", func(c *domain.Ctx) error { f.Files.Commit(c, c.Chat.FileIDs); return nil }),
 		step("更新会话", f.Messages.Posted),

@@ -41,7 +41,7 @@ const settings = useConversationSettings(chat, composer.ensureConversation)
 const usage = useContextUsage(chat)
 useRunRefresh(chat)
 
-const items = computed(() => buildTimeline(chat.messages, chat.runs))
+const items = computed(() => buildTimeline(chat.history, chat.runs))
 watch(items, value => page.syncDeployments(value), { immediate: true })
 watch(() => [...chat.deletedFileIds], ids => ids.forEach(files.markDeleted))
 

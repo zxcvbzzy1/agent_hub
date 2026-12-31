@@ -3,9 +3,12 @@ from __future__ import annotations
 
 import asyncio
 import os
+import re
 import signal
 from collections.abc import Iterator
 from contextlib import suppress
+from functools import partial
+from pathlib import Path
 from typing import Any
 
 import bashlex
@@ -14,6 +17,7 @@ from application.ports.agents import ToolBinding
 from domain.agent.agent import Agent
 from domain.permission import Permission
 from domain.tool import ReviewDecision, Tool, ToolContext, ToolError
+from infra.tools.git_commands import high_risk_git_command
 
 TIMEOUT_SECONDS = 30
 HIGH_RISK_COMMANDS = {
@@ -35,7 +39,12 @@ BASH = Tool(
     name="bash",
     description="""执行 bash 命令，执行前会审核高危命令和工作路径，返回 stdout、stderr 和退出码。
     当`deploy`工具无法满足需求时，可以使用该工具执行更复杂的部署命令。
-    当 `file` 工具（read/write/append/edit/apply_patch/list_dir/glob/search_text 等操作）无法满足需求时，可以使用该工具执行更复杂的文件操作命令。""",
+    当 `file` 工具（read/write/append/edit/apply_patch/list_dir/glob/search_text 等操作）无法满足需求时，可以使用该工具执行更复杂的文件操作命令。
+    用 git 管理代码的版本，查看改动、历史和退回都直接执行 git 命令：
+    - 工作目录的名称是 32 位编号时，目录由系统新建。写代码前没有仓库就先 git init，每完成一部分并验证后提交到本地，不用另外询问。
+    - 其它目录是用户自己的项目，可以查看状态、差异和历史，用户要求时才能提交、切换分支或新建仓库。
+    - 提交前先看 git status，只暂存自己修改的文件，不提交密钥、依赖和构建结果。用 git commit -m 写明改动，不能打开编辑器。
+    - 用户要求时才能推送、改写已有的提交，或者丢弃还没有提交的改动。""",
     field="system",
     input_schema={
         "type": "object",
@@ -65,18 +74,23 @@ def high_risk_commands(command: str) -> list[str]:
     nodes = _parse(command)
     if nodes is None:
         # 解析失败时只检查第一个词。
-        words = command.split()
-        first = os.path.basename(words[0]).lower() if words else ""
-        return [first] if first in HIGH_RISK_COMMANDS else []
+        words = re.split(r"[\s;&|]+", command.strip())
+        first = os.path.basename(words[0]).lower()
+        git = high_risk_git_command(words[1:]) if first == "git" else None
+        return [first] if first in HIGH_RISK_COMMANDS else [git] if git else []
     return list(dict.fromkeys(name for node in nodes for name in _find_high_risk_commands(node)))
 
 
 def _find_high_risk_commands(node) -> Iterator[str]:
     if node.kind == "command":
         words = [part.word for part in getattr(node, "parts", []) if part.kind == "word"]
-        command_name = os.path.basename(next((word for word in words if not _is_env_assignment(word)), "")).lower()
+        while words and _is_env_assignment(words[0]):
+            words = words[1:]
+        command_name = os.path.basename(words[0]).lower() if words else ""
         if command_name in HIGH_RISK_COMMANDS:
             yield command_name
+        if command_name == "git" and (git := high_risk_git_command(words[1:])):
+            yield git
         if command_name in SHELL_COMMANDS:
             for index, word in enumerate(words[:-1]):
                 if word == "-c":
@@ -169,11 +183,20 @@ async def run_shell(command, *, cwd, env=None, timeout=30):
             'returncode': process.returncode}
 
 
-async def _handle(context: ToolContext, arguments: dict[str, Any]) -> str:
+def git_environment(workspace_root: Path) -> dict[str, str]:
+    """受管目录没有仓库时，git 会一直往上找。限制它不离开受管目录，避免改到外面的仓库。用户自己的目录不受影响。"""
+    ceilings = [str(workspace_root), os.environ.get("GIT_CEILING_DIRECTORIES", "")]
+    # 没有终端可以输入，需要密码或编辑器时立即失败，不要等到超时。
+    return {"GIT_CEILING_DIRECTORIES": os.pathsep.join(filter(None, ceilings)), "GIT_TERMINAL_PROMPT": "0",
+            "GIT_EDITOR": "false"}
+
+
+async def _handle(workspace_root: Path, context: ToolContext, arguments: dict[str, Any]) -> str:
     command = arguments.get("command")
     if not isinstance(command, str) or not command.strip():
         raise ToolError("command 不能为空")
-    result = await run_shell(command, cwd=context.agent.work_path, env=os.environ, timeout=TIMEOUT_SECONDS)
+    result = await run_shell(command, cwd=context.agent.work_path,
+                             env={**os.environ, **git_environment(workspace_root)}, timeout=TIMEOUT_SECONDS)
     if result["returncode"] != 0:
         detail = "\n".join(part for part in (result["stderr"].strip(), result["stdout"].strip()) if part)
         raise ToolError(f"命令执行失败（退出码 {result['returncode']}）: {detail}")
@@ -181,5 +204,6 @@ async def _handle(context: ToolContext, arguments: dict[str, Any]) -> str:
     return result["stdout"] if result["stdout"].strip() else "命令执行成功，无标准输出（returncode=0）"
 
 
-def bash_tool() -> ToolBinding:
-    return ToolBinding(BASH, _handle, review_command)
+def bash_tool(workspace_root: Path) -> ToolBinding:
+    """workspace_root 是存放受管工作目录的位置。"""
+    return ToolBinding(BASH, partial(_handle, workspace_root), review_command)

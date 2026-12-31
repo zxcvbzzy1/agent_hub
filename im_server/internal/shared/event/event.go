@@ -9,6 +9,7 @@ const (
 	MessageRegenerated  = "message.regenerated"
 	MessageAction       = "message.action"
 	MessageUpdated      = "message.updated"
+	MessageDeleted      = "message.deleted"
 	ConversationCreated = "conversation.created"
 	ConversationUpdated = "conversation.updated"
 	FavoriteCreated     = "favorite.created"
@@ -18,6 +19,9 @@ const (
 	RunCreated          = "run.created"
 	TaskUpdated         = "task.updated"
 )
+
+// MessageDelivered 是智能体读到一条运行中的消息时产生的运行事件，不进入会话事件流。
+const MessageDelivered = "user.message.delivered"
 
 // Event 是会话里的一条业务事件。ID 相同的事件只保存一次。
 type Event struct {

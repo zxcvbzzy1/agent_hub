@@ -5,7 +5,7 @@ import asyncio
 from contextlib import aclosing
 from typing import Any
 
-from application.ports.agents import ModelCalls, Observer, ToolCalls
+from application.ports.agents import Guidance, ModelCalls, Observer, ToolCalls
 from domain.agent.agent import Agent
 from domain.agent.prompts import PLAN_EXPLORATION, REPLAN_TASK, plan_task
 from infra.json_protocol.decision import Decision, parse_decision, record_parse_error
@@ -15,10 +15,10 @@ from infra.llm.text_model import ModelDirectory
 
 
 class JsonAgentRunner:
-    def __init__(self, models: ModelDirectory, calls: ModelCalls, tools: ToolCalls, observer: Observer, *,
-                 max_turns: int = 100):
+    def __init__(self, models: ModelDirectory, calls: ModelCalls, tools: ToolCalls, observer: Observer,
+                 guidance: Guidance, *, max_turns: int = 100):
         self._models, self._calls, self._tools, self._observer = models, calls, tools, observer
-        self._events, self._max_turns = AgentEvents(calls), max_turns
+        self._events, self._guidance, self._max_turns = AgentEvents(calls), guidance, max_turns
 
     async def run(self, agent: Agent) -> None:
         system = f"{agent.system_prompt()}\n\n{REACT_FORMAT}"
@@ -106,12 +106,14 @@ class JsonAgentRunner:
 
     async def _messages(self, agent: Agent, role: str, system: str, state: dict[str, Any]) -> list[dict[str, Any]]:
         engine, gateway = agent.context_engine, self._models.gateway(agent)
+        await self._guidance.collect(agent)
         await engine.prepare(state)
         text = engine.build(state)
         while True:
             images = image_blocks(agent)
             content = [{"type": "text", "text": text}, *images] if images else text
-            messages = [{"role": "system", "content": system}, {"role": "user", "content": content}]
+            messages = [{"role": "system", "content": system}, {"role": "user", "content": content},
+                        *({"role": "user", "content": item} for item in agent.guidance or [])]
             if not self._calls.over_capacity(agent, role, gateway, messages):
                 return messages
             await self._calls.confirm_retry(agent)
