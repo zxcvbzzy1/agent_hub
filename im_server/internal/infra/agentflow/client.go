@@ -66,6 +66,11 @@ const retryPolicy = `{"methodConfig":[{"name":[
 {"service":"agentflow.v1.KnowledgeService","method":"ListKnowledgeChunks"},
 {"service":"agentflow.v1.KnowledgeService","method":"SearchKnowledge"},
 {"service":"agentflow.v1.MetricsService","method":"GetModelPerformance"},
+{"service":"agentflow.v1.PermissionService","method":"ApproveForConversation"},
+{"service":"agentflow.v1.PermissionService","method":"ListPermissions"},
+{"service":"agentflow.v1.PermissionService","method":"RevokePermission"},
+{"service":"agentflow.v1.PermissionService","method":"CopyPermissions"},
+{"service":"agentflow.v1.PermissionService","method":"DeletePermissions"},
 {"service":"agentflow.v1.SkillService","method":"ListSkills"},
 {"service":"agentflow.v1.SkillService","method":"GetSkill"},
 {"service":"agentflow.v1.TrainingService","method":"PreviewTrainingExport"},
@@ -83,16 +88,17 @@ type Options struct {
 
 // Client 是 agent_flow 的客户端，连接断开后自动重连。
 type Client struct {
-	conn       *grpc.ClientConn
-	runs       pb.RunServiceClient
-	catalog    pb.CatalogServiceClient
-	knowledge  pb.KnowledgeServiceClient
-	memories   pb.MemoryServiceClient
-	metrics    pb.MetricsServiceClient
-	skills     pb.SkillServiceClient
-	workspaces pb.WorkspaceServiceClient
-	training   pb.TrainingServiceClient
-	health     healthpb.HealthClient
+	conn        *grpc.ClientConn
+	runs        pb.RunServiceClient
+	catalog     pb.CatalogServiceClient
+	knowledge   pb.KnowledgeServiceClient
+	memories    pb.MemoryServiceClient
+	metrics     pb.MetricsServiceClient
+	permissions pb.PermissionServiceClient
+	skills      pb.SkillServiceClient
+	workspaces  pb.WorkspaceServiceClient
+	training    pb.TrainingServiceClient
+	health      healthpb.HealthClient
 }
 
 // Dial 创建客户端。不等待连接成功，agent_flow 可以晚一点启动。
@@ -115,7 +121,8 @@ func Dial(options Options) (*Client, error) {
 	return &Client{
 		conn: conn, runs: pb.NewRunServiceClient(conn), catalog: pb.NewCatalogServiceClient(conn),
 		knowledge: pb.NewKnowledgeServiceClient(conn), memories: pb.NewMemoryServiceClient(conn), metrics: pb.NewMetricsServiceClient(conn),
-		skills: pb.NewSkillServiceClient(conn), workspaces: pb.NewWorkspaceServiceClient(conn),
+		permissions: pb.NewPermissionServiceClient(conn),
+		skills:      pb.NewSkillServiceClient(conn), workspaces: pb.NewWorkspaceServiceClient(conn),
 		training: pb.NewTrainingServiceClient(conn), health: healthpb.NewHealthClient(conn),
 	}, nil
 }

@@ -55,6 +55,25 @@ class MongoInputFiles(_Collection):
         return self._store.find_one(self.collection, {"sha256": sha256}) is not None
 
 
+class MongoPermissions(_Collection):
+    collection, key = "conversation_permissions", "conversation_id"
+
+    def create(self, conversation_id: str, items: list[Record]) -> None:
+        try:
+            self._store.insert_one(self.collection, {"conversation_id": conversation_id, "items": items})
+        except DuplicateKeyError:
+            pass  # 已经有记录，保留原来的内容。
+
+    def add(self, conversation_id: str, item: Record) -> None:
+        self.create(conversation_id, [])
+        self._store.update_operators(self.collection, {"conversation_id": conversation_id, "items.id": {"$ne": item["id"]}},
+                                     {"$push": {"items": item}})
+
+    def remove(self, conversation_id: str, item_id: str) -> None:
+        self._store.update_operators(self.collection, {"conversation_id": conversation_id},
+                                     {"$pull": {"items": {"id": item_id}}})
+
+
 class MongoWorkspaces(_Collection):
     collection, key = "workspaces", "workspace_id"
 

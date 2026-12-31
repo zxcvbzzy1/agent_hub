@@ -39,6 +39,15 @@ test('等待审批的时间不算进工具，处理之前不显示工具', () =>
   assert.equal(after[0].brief, 'bash · 已允许')
 })
 
+test('沿用会话权限的操作标明自动允许', () => {
+  const { items } = buildRunTrace([event(0, 'tool.called', { call_id: 't', tool_name: 'bash', arguments: { command: 'rm a' } }),
+    event(0.1, 'tool.permitted', { call_id: 't', tool_name: 'bash', permissions: [{ label: '执行 rm 命令' }] }),
+    event(1, 'tool.succeeded', { call_id: 't', tool_name: 'bash', respond: 'ok' })])
+  assert.deepEqual(items.map(brief), [['tool', 'bash', 0, 1]])
+  assert.deepEqual(items[0].parts.map(part => part.label), ['参数', '审批', '结果'])
+  assert.equal(items[0].parts[1].text, '按本会话权限自动允许执行 rm 命令')
+})
+
 test('输出过程只在完成前显示，重试时重新开始', () => {
   const deltas = [event(0, 'llm.started', { call_id: 'c' }), event(1, 'llm.delta', { call_id: 'c', attempt: 1, delta: '旧' }),
     event(2, 'llm.delta', { call_id: 'c', attempt: 2, delta: '你' }), event(3, 'llm.delta', { call_id: 'c', attempt: 2, delta: '好' })]

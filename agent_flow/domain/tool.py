@@ -6,6 +6,8 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Literal
 
+from domain.permission import Permission
+
 if TYPE_CHECKING:
     from domain.agent.agent import Agent
 
@@ -55,7 +57,8 @@ class ToolContext:
 
 @dataclass(frozen=True)
 class ReviewDecision:
-    """执行前审核的结果。verdict 为 ask 时由用户决定。"""
+    """执行前审核的结果。verdict 为 ask 时由用户决定，permissions 是用户可以在会话里记住的范围。"""
 
     verdict: Literal["allow", "reject", "ask"]
     reason: str = ""
+    permissions: tuple[Permission, ...] = ()

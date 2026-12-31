@@ -4,11 +4,10 @@ import { deploymentApi } from '@/api/im'
 import ChatTimeline from '@/components/ChatTimeline.vue'
 import AgentFormModal from '@/components/agents/AgentFormModal.vue'
 import ContextDrawer from '@/components/context/ContextDrawer.vue'
-import AssistantPermissions from '@/components/chat/AssistantPermissions.vue'
-import ApprovalModal from '@/components/chat/ApprovalModal.vue'
 import ChatComposer from '@/components/chat/ChatComposer.vue'
 import ChatHeader from '@/components/chat/ChatHeader.vue'
 import ChatSidebar from '@/components/chat/ChatSidebar.vue'
+import ConversationPermissions from '@/components/chat/ConversationPermissions.vue'
 import FileEditModal from '@/components/chat/FileEditModal.vue'
 import LeadSelect from '@/components/chat/LeadSelect.vue'
 import MessagePreview from '@/components/chat/MessagePreview.vue'
@@ -121,7 +120,6 @@ onUnmounted(() => {
     <MessagePreview v-model:message="preview.message" :title="preview.title" @selection-edit="refer('selection', $event)" @file-deleted="chat.markFileDeleted" />
     <TrainingExportModal />
     <FileEditModal v-model:target="editTarget" />
-    <ApprovalModal />
-    <AssistantPermissions v-model:open="permissionsOpen" />
+    <ConversationPermissions v-model:open="permissionsOpen" />
   </main>
 </template>

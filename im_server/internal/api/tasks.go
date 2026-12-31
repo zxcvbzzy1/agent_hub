@@ -7,6 +7,7 @@ import (
 
 	"agenthub/internal/domain/task"
 	"agenthub/internal/flow"
+	"agenthub/internal/shared/fault"
 )
 
 // taskRequest 可以直接带上消息内容，也可以用 message_id 指定已经发送的消息。
@@ -108,9 +109,19 @@ func (h handler) listConfirmations(c *gin.Context) {
 func (h handler) resolveConfirmation(c *gin.Context) {
 	var req struct {
 		Approved *bool  `json:"approved" binding:"required"`
-		Reason   string `json:"reason"`
+		Reason   string `json:"reason" binding:"max=500"`
+		Remember bool   `json:"remember"`
 	}
 	if !bindJSON(c, &req) {
+		return
+	}
+	if req.Remember {
+		if !*req.Approved {
+			h.errs.write(c, fault.Invalid("只有允许的操作可以在会话里记住"))
+			return
+		}
+		value, err := h.deps.Tasks.Remember(c.Request.Context(), userID(c), c.Param("id"), c.Param("confirmation_id"))
+		h.item(c, value, err)
 		return
 	}
 	value, err := h.deps.Tasks.Resolve(c.Request.Context(), userID(c), c.Param("id"), c.Param("confirmation_id"), *req.Approved, req.Reason)

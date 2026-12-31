@@ -112,6 +112,10 @@ class TraceBuilder {
       title: p.tool_name === DELEGATE ? '请智能体参与' : p.tool_name || '工具', brief: argumentBrief(args),
       parts: Object.keys(args).length ? [{ label: '参数', text: json(args), code: true }] : [] })
     if (event.name === 'tool.called') return
+    if (event.name === 'tool.permitted') {
+      item.parts.push({ label: '审批', text: `按本会话权限自动允许${(p.permissions || []).map(entry => entry.label).join('、')}` })
+      return
+    }
     if (event.name === 'tool.retrying') { item.brief = firstLine(p.reason) || item.brief; return }
     item.end = event.created_at
     item.held = false

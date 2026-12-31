@@ -12,8 +12,9 @@ function change(changes) { policy.value = { ...policy.value, ...changes } }
     <template v-if="policy.danger_policy === 'confirm'">
       <span>确认方式</span>
       <a-segmented :value="policy.auto_confirm" aria-label="确认方式"
-        :options="[{ label: '每次问我', value: 'ask' }, { label: '自动批准', value: 'approve' }, { label: '自动拒绝', value: 'reject' }]"
+        :options="[{ label: '先问我', value: 'ask' }, { label: '自动批准', value: 'approve' }, { label: '自动拒绝', value: 'reject' }]"
         @change="auto_confirm => change({ auto_confirm })" />
+      <span v-if="policy.auto_confirm === 'ask'">在会话里选择“本会话都允许”以后，同类命令不再询问。</span>
       <a-alert v-if="policy.auto_confirm === 'approve'" type="warning" show-icon message="高危命令会直接执行，不再询问" />
     </template>
   </div>

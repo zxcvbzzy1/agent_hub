@@ -41,8 +41,8 @@ export const useChatStore = defineStore('chat', {
     settings() { return this.conversation || this.draft },
     scopeKey() { return this.conversation ? `conversation:${this.conversation.conversation_id}` : `draft:${this.draftKey}` },
     run(state) { return latestRun(state.runs, this.conversation?.conversation_id) },
-    // 提问和创建方案在消息里用卡片处理
-    approval: state => state.confirmations.find(item => item.kind !== 'question' && item.kind !== 'creation') || null,
+    // 等待允许的操作，先请求的在前。其他种类的确认在消息里用卡片处理。
+    approvals: state => state.confirmations.filter(item => item.kind === 'approval').sort((a, b) => a.created_at - b.created_at),
   },
   actions: {
     reset() {
@@ -197,10 +197,10 @@ export const useChatStore = defineStore('chat', {
       const { item } = await runApi.cancel(runId)
       this.applyRun(item)
     },
-    async resolveApproval(item, approved) {
-      this.confirmations = this.confirmations.filter(entry => entry !== item)
+    /** decision: { approved, reason, remember }。remember 表示会话里的同类操作不再询问。 */
+    async resolveApproval(item, decision) {
       try {
-        await runApi.resolve(item.run_id, item.confirmation_id, { approved, reason: approved ? '用户允许执行' : '用户拒绝执行' })
+        await runApi.resolve(item.run_id, item.confirmation_id, decision)
       } finally {
         await this.syncConfirmations()
       }

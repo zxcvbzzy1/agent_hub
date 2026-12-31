@@ -40,12 +40,15 @@ type AgentFlow struct {
 	Written    map[string]string
 	Ratings    map[string]string
 	Exports    []interfaces.TrainingQuery
+	// Remembered 是在会话里记住的审批，Permissions 是每个会话已经允许的操作。
+	Remembered  []string
+	Permissions map[string][]map[string]any
 }
 
 // NewAgentFlow 创建只有内置智能体的 agent_flow。
 func NewAgentFlow() *AgentFlow {
 	return &AgentFlow{Questions: map[string]map[string]any{}, Workspaces: map[string]bool{}, Written: map[string]string{},
-		Ratings: map[string]string{},
+		Ratings: map[string]string{}, Permissions: map[string][]map[string]any{},
 		Agents: []interfaces.AgentRecord{{ID: "default_executor", Type: "executor"}, {ID: "default_planner", Type: "planner"},
 			{ID: "helper", Type: "executor"}}}
 }

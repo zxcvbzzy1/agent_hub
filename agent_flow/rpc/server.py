@@ -15,6 +15,7 @@ from application.knowledge.retrieval import KnowledgeRetriever
 from application.knowledge.service import KnowledgeService
 from application.memory.management import MemoryManagementService
 from application.metrics.service import ModelPerformanceService
+from application.permissions import PermissionService
 from application.ports.files import Deployments
 from application.runs.answers import QuestionAnswerService
 from application.runs.service import RunService
@@ -27,6 +28,7 @@ from gen.agentflow.v1 import (
     knowledge_pb2_grpc,
     memory_pb2_grpc,
     metrics_pb2_grpc,
+    permission_pb2_grpc,
     run_pb2_grpc,
     skill_pb2_grpc,
     training_pb2_grpc,
@@ -37,6 +39,7 @@ from rpc.interceptor import ServiceInterceptor
 from rpc.knowledge import KnowledgeServicer
 from rpc.memory import MemoryServicer
 from rpc.metrics import MetricsServicer
+from rpc.permissions import PermissionServicer
 from rpc.runs import RunServicer
 from rpc.skills import SkillServicer
 from rpc.training import TrainingServicer
@@ -57,6 +60,7 @@ class Services:
 
     runs: RunService
     confirmations: HumanConfirmationService
+    permissions: PermissionService
     answers: QuestionAnswerService
     agents: AgentCatalogService
     contexts: ContextService
@@ -98,6 +102,7 @@ class RpcServer:
         knowledge_pb2_grpc.add_KnowledgeServiceServicer_to_server(KnowledgeServicer(item.knowledge, item.retriever), server)
         memory_pb2_grpc.add_MemoryServiceServicer_to_server(MemoryServicer(item.memory), server)
         metrics_pb2_grpc.add_MetricsServiceServicer_to_server(MetricsServicer(item.performance), server)
+        permission_pb2_grpc.add_PermissionServiceServicer_to_server(PermissionServicer(item.permissions), server)
         skill_pb2_grpc.add_SkillServiceServicer_to_server(SkillServicer(item.skills), server)
         training_pb2_grpc.add_TrainingServiceServicer_to_server(TrainingServicer(item.training), server)
         workspace_pb2_grpc.add_WorkspaceServiceServicer_to_server(

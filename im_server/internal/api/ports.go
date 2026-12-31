@@ -36,6 +36,7 @@ type Flows interface {
 	ConversationFlows
 	MessageFlows
 	TaskFlows
+	PermissionFlows
 	EditFlows
 	TrainingFlows
 	MemoryFlows
@@ -71,6 +72,12 @@ type TaskFlows interface {
 	ListTasks(ctx context.Context, userID, conversationID string) ([]*task.Run, error)
 	AnswerQuestion(ctx context.Context, userID, runID, questionID string, answers []task.Answer, fileIDs []string) (flow.Answered, error)
 	ConfirmCreation(ctx context.Context, userID, runID, itemID string, plan task.Plan) (*task.Creation, error)
+}
+
+// PermissionFlows 查看和撤销会话里已经允许的操作。
+type PermissionFlows interface {
+	ListPermissions(ctx context.Context, userID, conversationID string) ([]map[string]any, error)
+	RevokePermission(ctx context.Context, userID, conversationID, permissionID string) error
 }
 
 // EditFlows 处理任务产生的文件修改。
@@ -114,6 +121,7 @@ type TaskService interface {
 	ContextSnapshot(ctx context.Context, userID, id, agentID string) (map[string]any, error)
 	Confirmations(ctx context.Context, userID, id string) ([]map[string]any, error)
 	Resolve(ctx context.Context, userID, id, confirmationID string, approved bool, reason string) (map[string]any, error)
+	Remember(ctx context.Context, userID, id, confirmationID string) (map[string]any, error)
 }
 
 // FavoriteService 查询收藏。
