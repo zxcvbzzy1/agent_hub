@@ -8,11 +8,15 @@ import { useConversationStore } from '@/stores/conversations'
 import { useLayoutStore } from '@/stores/layout'
 import { formatTime, plainText } from '@/utils/messages'
 
-const props = defineProps({ item: { type: Object, required: true } })
+const props = defineProps({ item: { type: Object, required: true }, nested: { type: Boolean, default: false } })
 const chat = useChatStore()
 const conversations = useConversationStore()
 const layout = useLayoutStore()
 const conversationId = computed(() => props.item.conversation_id)
+const origin = computed(() => {
+  if (props.nested || !props.item.origin_conversation_id) return ''
+  return props.item.dispatched ? ' · 子会话' : ' · 助手创建'
+})
 const preview = computed(() => plainText(props.item.last_message) || '暂无内容')
 
 function open() {
@@ -37,11 +41,11 @@ function confirmRemove() {
 </script>
 
 <template>
-  <button class="feed-item" :class="{ active: conversations.currentId === item.conversation_id, 'feed-item-archived': item.archived }"
+  <button class="feed-item" :class="{ active: conversations.currentId === item.conversation_id, 'feed-item-archived': item.archived, nested }"
     @click="open">
     <strong>{{ item.title }}</strong>
     <span>{{ preview }}</span>
-    <small>{{ formatTime(item.updated_at) }}<template v-if="item.origin_conversation_id"> · 助手创建</template></small>
+    <small>{{ formatTime(item.updated_at) }}{{ origin }}</small>
     <a-badge class="feed-unread" :count="conversations.unread(item.conversation_id)" :overflow-count="99" />
     <div class="feed-actions" @click.stop>
       <a-dropdown :trigger="['click']" placement="bottomRight">
@@ -60,6 +64,7 @@ function confirmRemove() {
 </template>
 
 <style scoped>
+.nested { width: calc(100% - 16px); margin-left: 16px; }
 /* 未读数放在右上角，给悬停菜单留出位置。 */
 .feed-unread { position: absolute; top: 8px; right: 30px; pointer-events: none; }
 </style>

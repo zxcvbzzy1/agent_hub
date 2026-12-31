@@ -10,6 +10,7 @@ import { useAuthStore } from '@/stores/auth'
 import { ASSISTANT_ID, useChatStore } from '@/stores/chat'
 import { useConversationStore } from '@/stores/conversations'
 import { useLayoutStore } from '@/stores/layout'
+import { nestConversations } from '@/utils/dispatch'
 import { plainText } from '@/utils/messages'
 import SubSidebar from '@/components/layout/SubSidebar.vue'
 import UserAvatar from '@/components/UserAvatar.vue'
@@ -32,6 +33,12 @@ const agentsOpen = useSection('agents')
 const feedOpen = useSection('feed')
 const archivedOpen = ref(false)
 const query = ref('')
+const folded = ref(new Set()) // 收起子会话的来源会话
+function toggleChildren(id) {
+  const next = new Set(folded.value)
+  if (!next.delete(id)) next.add(id)
+  folded.value = next
+}
 
 const sections = computed(() => {
   const text = query.value.trim().toLowerCase()
@@ -41,7 +48,9 @@ const sections = computed(() => {
     { key: 'pinned', title: '置顶', icon: PushpinOutlined, items: pinned.filter(matches), open: true },
     { key: 'normal', title: '全部对话', icon: MessageOutlined, items: normal.filter(matches), open: true },
     { key: 'archived', title: '已归档', icon: InboxOutlined, items: archived.filter(matches), open: archivedOpen.value },
-  ].filter(section => section.items.length)
+  ].filter(section => section.items.length).map(section => ({ ...section,
+    // 搜索时逐条显示匹配的会话，不分层级。
+    rows: text ? section.items.map(item => ({ item, children: [] })) : nestConversations(section.items) }))
 })
 // 内置助手能处理所有事情，放在最前面。
 const agentList = computed(() => [...agents.items].sort((a, b) => (b.agent_id === ASSISTANT_ID) - (a.agent_id === ASSISTANT_ID)))
@@ -115,7 +124,15 @@ function confirmRemove(agent) {
               <RightOutlined class="feed-group-chevron" :class="{ open: archivedOpen }" />
             </button>
             <div v-else-if="sections.length > 1" class="feed-group-title"><component :is="section.icon" /><span>{{ section.title }}</span></div>
-            <template v-if="section.open"><ConversationItem v-for="item in section.items" :key="item.conversation_id" :item="item" /></template>
+            <template v-if="section.open">
+              <template v-for="{ item, children } in section.rows" :key="item.conversation_id">
+                <ConversationItem :item="item" />
+                <button v-if="children.length" class="children-toggle" :aria-expanded="!folded.has(item.conversation_id)" @click="toggleChildren(item.conversation_id)">
+                  <RightOutlined class="children-chevron" :class="{ open: !folded.has(item.conversation_id) }" />{{ children.length }} 个子会话
+                </button>
+                <template v-if="!folded.has(item.conversation_id)"><ConversationItem v-for="child in children" :key="child.conversation_id" :item="child" nested /></template>
+              </template>
+            </template>
           </template>
         </template>
       </section>
@@ -125,6 +142,11 @@ function confirmRemove(agent) {
 
 <style scoped>
 .sidebar-sections { display: grid; gap: 12px; }
+.children-toggle { display: flex; gap: 6px; align-items: center; margin: 0 0 2px 16px; padding: 2px 8px; color: var(--muted); font-size: 12px; background: none; border: 0; border-radius: var(--radius-sm); cursor: pointer; }
+.children-toggle:hover { background: var(--hover); }
+.children-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.children-chevron { font-size: 10px; transition: transform 0.18s ease; }
+.children-chevron.open { transform: rotate(90deg); }
 .agent-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 2px; }
 .agent-tag { padding: 0 6px; border-radius: 4px; background: var(--accent-soft); color: var(--muted); font-size: 11px; line-height: 1.5; white-space: nowrap; }
 </style>

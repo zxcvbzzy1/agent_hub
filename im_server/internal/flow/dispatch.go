@@ -61,6 +61,9 @@ func (t *Tracker) createChild(c *domain.Ctx, request *task.DispatchRequest) (map
 	if err != nil {
 		return nil, err //nolint:wrapcheck // 错误里已经写明步骤
 	}
+	if err := t.Tasks.CopyPermissions(c, originID, id); err != nil {
+		return nil, err //nolint:wrapcheck // 错误里已经写明步骤
+	}
 	// 启动任务之前先保存卡片，否则任务更新状态时可能找不到它。
 	if err := t.Messages.SaveDispatchCard(c, child); err != nil {
 		return nil, err //nolint:wrapcheck // 错误里已经写明步骤

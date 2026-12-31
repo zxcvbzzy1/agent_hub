@@ -5,6 +5,7 @@ import { conversationApi, favoriteApi, messageApi, runApi } from '@/api/im'
 import { useAgentStore } from '@/stores/agents'
 import { useConversationStore } from '@/stores/conversations'
 import { handleChatEvent } from '@/stores/chatEvents'
+import { dispatchCard } from '@/utils/dispatch'
 import { EventStream } from '@/utils/eventStream'
 import { redirectToLogin, sessionToken } from '@/utils/session'
 import { allKnowledge } from '@/utils/knowledge'
@@ -110,7 +111,11 @@ export const useChatStore = defineStore('chat', {
     mergeMessage(message) {
       const others = this.messages.filter(item => item.message_id !== message.message_id)
       this.messages = [...others, message].sort(byTime)
-      useConversationStore().touch(message)
+      const conversations = useConversationStore()
+      conversations.touch(message)
+      // 主智能体刚刚派发的子会话还不在列表里。
+      const child = dispatchCard(message)?.conversation_id
+      if (child && !conversations.items.some(item => item.conversation_id === child)) conversations.fetch().catch(() => {})
     },
     setMetadata(messageId, metadata) {
       this.messages = this.messages.map(item => item.message_id === messageId ? { ...item, metadata } : item)
@@ -197,6 +202,8 @@ export const useChatStore = defineStore('chat', {
       const { item } = await runApi.cancel(runId)
       this.applyRun(item)
     },
+    /** 停止子会话的任务。它属于另一个会话，状态通过卡片更新。 */
+    async stopChild(runId) { await runApi.cancel(runId) },
     /** decision: { approved, reason, remember }。remember 表示会话里的同类操作不再询问。 */
     async resolveApproval(item, decision) {
       try {

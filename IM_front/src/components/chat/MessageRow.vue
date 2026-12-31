@@ -6,8 +6,11 @@ import UserAvatar from '@/components/UserAvatar.vue'
 import { useAgentStore } from '@/stores/agents'
 import { useAuthStore } from '@/stores/auth'
 import { useChatStore } from '@/stores/chat'
+import { conversationResult, dispatchCard } from '@/utils/dispatch'
 import { formatTime, quoteSummary, statusTag } from '@/utils/messages'
+import ConversationResult from './ConversationResult.vue'
 import CreationCard from './CreationCard.vue'
+import DispatchCard from './DispatchCard.vue'
 import MessageActions from './MessageActions.vue'
 import MessageParts from './MessageParts.vue'
 
@@ -18,14 +21,18 @@ const auth = useAuthStore()
 const chat = useChatStore()
 
 function senderName(item) {
-  if (item.sender_type === 'user') return '你'
+  if (item.sender_type === 'user') return item.metadata?.source === 'lead_agent' ? '主智能体' : '你'
   return agents.name(item.sender_id, chat.runs[item.run_id]?.agents?.find(card => card.agent_id === item.sender_id)?.agent_name)
 }
 const mine = computed(() => props.message.sender_type === 'user')
 const name = computed(() => senderName(props.message))
-const avatar = computed(() => mine.value ? auth.user?.avatar_url : agents.avatar(props.message.sender_id))
+// 主智能体从来源会话发来的消息，和用户的消息一样放在右边。
+const fromLead = computed(() => props.message.metadata?.source === 'lead_agent')
+const avatar = computed(() => mine.value ? (fromLead.value ? '' : auth.user?.avatar_url) : agents.avatar(props.message.sender_id))
 const question = computed(() => props.message.metadata?.source === 'human_question' ? props.message.metadata.question : null)
 const creation = computed(() => props.message.metadata?.source === 'creation' ? props.message.metadata.creation : null)
+const dispatched = computed(() => dispatchCard(props.message))
+const result = computed(() => conversationResult(props.message))
 // 助手创建会话时以用户的名义发出的第一条消息
 const delegated = computed(() => mine.value && props.message.metadata?.source === 'assistant')
 const status = computed(() => mine.value ? statusTag(props.message.status) : null)
@@ -39,15 +46,17 @@ const rate = value => chat.rate(props.message, value).catch(() => {})
 </script>
 
 <template>
-  <article class="message-row" :class="{ mine }">
-    <UserAvatar class="message-avatar" :src="avatar" :name="mine ? auth.user?.display_name : name" />
+  <ConversationResult v-if="result" :message="message" />
+  <article v-else class="message-row" :class="{ mine }">
+    <UserAvatar class="message-avatar" :src="avatar" :name="mine && !fromLead ? auth.user?.display_name : name" />
     <div class="message-bubble">
       <div class="message-meta">
         <strong>{{ name }}</strong>
         <span>{{ formatTime(message.created_at) }}</span>
         <a-tag v-if="delegated" title="由 AgentHub 助手创建会话时发出，内容经过你确认">助手代发</a-tag>
         <a-tag v-if="status" :color="status.color">{{ status.label }}</a-tag>
-        <MessageActions v-if="rating === null" :message="message" @reply="$emit('reply', message)" @quote="$emit('quote', message)"
+        <a-tag v-if="fromLead" title="由来源会话的主智能体发出，完成后结果会送回去">派发</a-tag>
+        <MessageActions v-if="rating === null && !dispatched" :message="message" @reply="$emit('reply', message)" @quote="$emit('quote', message)"
           @preview="$emit('preview', message)" @edit-file="$emit('edit-file', $event)" />
       </div>
       <div v-if="related" class="message-quote-ref">
@@ -58,6 +67,7 @@ const rate = value => chat.rate(props.message, value).catch(() => {})
       <HumanQuestionCard v-if="question" :question="question" can-answer
         :submit="payload => chat.answerQuestion(message.run_id, question.confirmation_id, payload)" />
       <CreationCard v-else-if="creation" :creation="creation" />
+      <DispatchCard v-else-if="dispatched" :card="dispatched" />
       <MessageParts v-else :message="message" @selection-edit="$emit('selection-edit', $event)"
         @expand="$emit('expand', $event)" @file-deleted="chat.markFileDeleted" />
       <div v-if="rating !== null" class="message-foot">
