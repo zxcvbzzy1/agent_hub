@@ -110,6 +110,14 @@ TOOL_CALL_MODE = ToolCallMode.JSON
 
 两种方式实现同一个 `AgentRunner` 接口，共用工具、审批、超时重试、历史压缩和计划调度，两个目录不能互相导入。`tests/` 里的共用用例会对两种方式各跑一遍。
 
+## 子会话
+
+主智能体用 `create_conversation` 把任务交给一个新会话，马上返回，不等待结果。多个子会话同时执行，完成后结果作为消息送回来源会话。
+
+- 只有普通模式的主智能体可以派发。被请来的智能体、计划模式和子会话都没有这三个工具，由请求里的 `options.allow_dispatch` 决定。
+- `agent_flow` 不能创建会话。工具登记一条 `kind` 为 `conversation` 的请求，由 `im_server` 处理后写回结果，不需要用户确认。
+- 已有的子会话通过 `child_conversations` 传入，写进主智能体的提示词。
+
 ## 工具
 
 | 工具 | 用途 | 实现 |
@@ -121,7 +129,8 @@ TOOL_CALL_MODE = ToolCallMode.JSON
 | `inline_artifact` | 展示图片、文档、网页等产物 | `application/tooling/artifacts.py` |
 | `ask_user`、`delegate_agent`、`load_images`、`recall_skill`、`manage_memory` | 提问、委派、加载图片、召回技能、修改记忆 | `application/tooling/agent_tools.py` |
 | `search_knowledge`、`read_knowledge` | 查找资料、阅读前后的内容。只有这次运行有可以查的知识库时才提供 | `application/tooling/knowledge.py` |
-| `create_agent`、`create_conversation` | 提出新建智能体和会话的方案，用户确认后由 `im_server` 创建。只提供给主智能体，默认执行者除外 | `application/tooling/creation.py` |
+| `create_agent` | 提出新建智能体的方案，用户确认后由 `im_server` 创建。只提供给内置助手 | `application/tooling/creation.py` |
+| `create_conversation`、`send_conversation_message`、`read_conversation` | 派发子会话、继续发消息、查看进展，见[子会话](#子会话) | `application/tooling/conversations.py` |
 
 工具失败时，错误作为结果返回给智能体，不会自动重跑，也不会中断运行。
 
@@ -174,7 +183,8 @@ def echo_tool() -> ToolBinding:
 - 权限只把“询问”变成“允许”。智能体设置为直接拒绝时仍然拒绝。
 - 一次操作涉及多项时，每一项都允许过才不再询问。
 - 每次操作都重新读取权限，撤销后立即生效。
-- 创建智能体和会话要用户确认方案，不能记住。
+- 创建智能体要用户确认方案，不能记住。
+- 子会话创建时复制来源会话的权限，之后各自独立。
 
 ## 知识库
 

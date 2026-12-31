@@ -44,4 +44,8 @@ async function stop() {
 .dispatch-main strong { font-weight: 500; }
 .dispatch-main span { color: var(--muted); font-size: 12px; }
 .dispatch-card .ant-tag { margin: 0; }
+@media (max-width: 760px) {
+  .dispatch-card { flex-wrap: wrap; justify-content: flex-end; }
+  .dispatch-main { flex-basis: calc(100% - 44px); }
+}
 </style>
