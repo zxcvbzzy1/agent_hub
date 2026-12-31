@@ -6,7 +6,7 @@ from typing import Any
 from agents import Agent as SdkAgent
 from agents import RunConfig, Runner
 
-from application.ports.agents import ModelCalls, ToolCalls
+from application.ports.agents import Guidance, ModelCalls, ToolCalls
 from application.ports.training import TurnRecorder
 from domain.agent.agent import Agent
 from domain.agent.prompts import PLAN_EXPLORATION, REPLAN_TASK, plan_task
@@ -24,10 +24,10 @@ EMPTY_REMINDER = "刚才没有输出任何内容。请继续完成任务，或�
 
 
 class NativeAgentRunner:
-    def __init__(self, models: ModelDirectory, calls: ModelCalls, tools: ToolCalls, recorder: TurnRecorder, *,
-                 max_turns: int = 100, tracing: bool = False):
+    def __init__(self, models: ModelDirectory, calls: ModelCalls, tools: ToolCalls, recorder: TurnRecorder,
+                 guidance: Guidance, *, max_turns: int = 100, tracing: bool = False):
         self._models, self._calls, self._tools, self._recorder = models, calls, tools, recorder
-        self._events = AgentEvents(calls)
+        self._events, self._guidance = AgentEvents(calls), guidance
         self._max_turns, self._tracing = max_turns, tracing
 
     async def run(self, agent: Agent) -> None:
@@ -80,7 +80,7 @@ class NativeAgentRunner:
             sdk_agent.tool_use_behavior = submission.finished
         config = RunConfig(
             tracing_disabled=not self._tracing, workflow_name=agent.name, tool_not_found_behavior="return_error_to_model",
-            call_model_input_filter=ConversationWindow(session, self._calls, gateway).filter)
+            call_model_input_filter=ConversationWindow(session, self._calls, gateway, self._guidance).filter)
         items: Any = [{"role": "user", "content": agent.context_engine.build(state, exclude=NATIVE_SECTIONS)}]
         for attempt in range(MAX_REMINDERS + 1):
             try:

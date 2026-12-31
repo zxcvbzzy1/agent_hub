@@ -32,6 +32,10 @@ class RedisExecutionControl:
         "execution_token", "revoked", "execution_health",
     })
 
+    def inbox_keys(self, run_id):
+        """等待读取的消息编号，以及每条消息的内容和状态。"""
+        return self.key(f"inbox:{run_id}"), self.key(f"inbox-items:{run_id}")
+
     async def _heartbeat(self):
         await self.redis.set(self.key(f"worker:{self.worker_id}"), "alive", ex=self.heartbeat_ttl)
 
@@ -82,7 +86,8 @@ class RedisExecutionControl:
                 pipe.persist(key)
                 pipe.sadd(self.key("control:v3:active"), run_id)
             elif status:
-                pipe.expire(key, self.retention)
+                for expiring in (key, *self.inbox_keys(run_id)):
+                    pipe.expire(expiring, self.retention)
                 pipe.srem(self.key("control:v3:active"), run_id)
             await pipe.execute()
         return await self.get_state(run_id)

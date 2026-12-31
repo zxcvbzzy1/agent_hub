@@ -95,6 +95,16 @@ class RunServiceStub:
                 request_serializer=gen_dot_agentflow_dot_v1_dot_run__pb2.AnswerQuestionRequest.SerializeToString,
                 response_deserializer=gen_dot_agentflow_dot_v1_dot_run__pb2.AnswerQuestionResponse.FromString,
                 _registered_method=True)
+        self.SendRunMessage = channel.unary_unary(
+                '/agentflow.v1.RunService/SendRunMessage',
+                request_serializer=gen_dot_agentflow_dot_v1_dot_run__pb2.SendRunMessageRequest.SerializeToString,
+                response_deserializer=gen_dot_agentflow_dot_v1_dot_run__pb2.SendRunMessageResponse.FromString,
+                _registered_method=True)
+        self.WithdrawRunMessage = channel.unary_unary(
+                '/agentflow.v1.RunService/WithdrawRunMessage',
+                request_serializer=gen_dot_agentflow_dot_v1_dot_run__pb2.WithdrawRunMessageRequest.SerializeToString,
+                response_deserializer=gen_dot_agentflow_dot_v1_dot_run__pb2.WithdrawRunMessageResponse.FromString,
+                _registered_method=True)
 
 
 class RunServiceServicer:
@@ -177,6 +187,20 @@ class RunServiceServicer:
         context.set_details('Method not implemented!')
         raise NotImplementedError('Method not implemented!')
 
+    def SendRunMessage(self, request, context):
+        """把一条消息放进运行的队列，主智能体下一次调用模型时读到。相同的 message_id 只入队一次。
+        """
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
+    def WithdrawRunMessage(self, request, context):
+        """撤回还没有读到的消息。
+        """
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
 
 def add_RunServiceServicer_to_server(servicer, server):
     rpc_method_handlers = {
@@ -239,6 +263,16 @@ def add_RunServiceServicer_to_server(servicer, server):
                     servicer.AnswerQuestion,
                     request_deserializer=gen_dot_agentflow_dot_v1_dot_run__pb2.AnswerQuestionRequest.FromString,
                     response_serializer=gen_dot_agentflow_dot_v1_dot_run__pb2.AnswerQuestionResponse.SerializeToString,
+            ),
+            'SendRunMessage': grpc.unary_unary_rpc_method_handler(
+                    servicer.SendRunMessage,
+                    request_deserializer=gen_dot_agentflow_dot_v1_dot_run__pb2.SendRunMessageRequest.FromString,
+                    response_serializer=gen_dot_agentflow_dot_v1_dot_run__pb2.SendRunMessageResponse.SerializeToString,
+            ),
+            'WithdrawRunMessage': grpc.unary_unary_rpc_method_handler(
+                    servicer.WithdrawRunMessage,
+                    request_deserializer=gen_dot_agentflow_dot_v1_dot_run__pb2.WithdrawRunMessageRequest.FromString,
+                    response_serializer=gen_dot_agentflow_dot_v1_dot_run__pb2.WithdrawRunMessageResponse.SerializeToString,
             ),
     }
     generic_handler = grpc.method_handlers_generic_handler(
@@ -566,6 +600,60 @@ class RunService:
             '/agentflow.v1.RunService/AnswerQuestion',
             gen_dot_agentflow_dot_v1_dot_run__pb2.AnswerQuestionRequest.SerializeToString,
             gen_dot_agentflow_dot_v1_dot_run__pb2.AnswerQuestionResponse.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+    @staticmethod
+    def SendRunMessage(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/agentflow.v1.RunService/SendRunMessage',
+            gen_dot_agentflow_dot_v1_dot_run__pb2.SendRunMessageRequest.SerializeToString,
+            gen_dot_agentflow_dot_v1_dot_run__pb2.SendRunMessageResponse.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+    @staticmethod
+    def WithdrawRunMessage(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/agentflow.v1.RunService/WithdrawRunMessage',
+            gen_dot_agentflow_dot_v1_dot_run__pb2.WithdrawRunMessageRequest.SerializeToString,
+            gen_dot_agentflow_dot_v1_dot_run__pb2.WithdrawRunMessageResponse.FromString,
             options,
             channel_credentials,
             insecure,

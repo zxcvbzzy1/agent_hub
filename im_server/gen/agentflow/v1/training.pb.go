@@ -247,7 +247,7 @@ func (x *ExportTrainingDataRequest) GetQuery() *TrainingQuery {
 	return nil
 }
 
-// ZIP 压缩包。
+// ZIP 压缩包，包括数据，以及数据引用的图片和文件。
 type ExportTrainingDataResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Types that are valid to be assigned to Item:

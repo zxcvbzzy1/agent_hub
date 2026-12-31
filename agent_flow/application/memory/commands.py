@@ -4,6 +4,7 @@ from __future__ import annotations
 import asyncio
 import re
 
+from application.memory.records import user_words
 from application.memory.service import LongTermMemoryService, digest, stable_id
 from application.ports.repositories import RunRepository
 from domain.memory.long.models import MemoryBlock, MemoryScope, MemorySource
@@ -29,7 +30,7 @@ class MemoryCommandService:
             return {"items": [{"block_id": b["block_id"], "content": b["content"]} for b in hits]}
         if operation not in {"remember", "correct", "forget"}:
             raise ValueError("不支持的记忆操作")
-        question = record.get("user_question") or ""
+        question = user_words(record)
         if not request_quote.strip() or request_quote not in question:
             raise ValueError("修改记忆必须引用当前用户明确要求修改记忆的原话")
         if not re.search(r"记住|记下|记得|记忆|忘记|更正|纠正|remember|forget|correct|memory", request_quote, re.I):
@@ -58,7 +59,7 @@ class MemoryCommandService:
         existing = self.memory.repository.blocks({"block_id": sid})
         if existing:
             return existing[0]
-        question = record["user_question"].replace("\r\n", "\n").replace("\r", "\n")
+        question = user_words(record).replace("\r\n", "\n").replace("\r", "\n")
         text = "# 用户明确修改记忆\n\n" + question + "\n"
         source = MemorySource(source_id=sid, **scope.to_dict(), source_kind="explicit",
             file_path=self.memory.source_path(scope, "explicit", sid), content_hash=digest(text),
