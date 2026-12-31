@@ -10,7 +10,9 @@ import time
 import uuid
 from datetime import UTC, datetime
 
+from application.ports.memory import MemoryConsolidator, MemoryDocumentRepository, MemoryRepository, UserLeases
 from domain.memory.long.document import MemoryDocumentSnapshot
+from domain.memory.long.policies import TokenCounter
 from domain.memory.long.retrieval import effective_status
 
 log = logging.getLogger(__name__)
@@ -26,17 +28,18 @@ def timestamp(value):
 
 
 class MemoryDocumentService:
-    def __init__(self, memory, repository, consolidator, leases, *, input_budget=12000,
-                 token_budget=4000, interval=30):
-        self.memory, self.repository = memory, repository
-        self.consolidator, self.leases = consolidator, leases
+    def __init__(self, memories: MemoryRepository, repository: MemoryDocumentRepository,
+                 consolidator: MemoryConsolidator, leases: UserLeases, counter: TokenCounter, *,
+                 input_budget=12000, token_budget=4000, interval=30):
+        self.memories, self.repository = memories, repository
+        self.consolidator, self.leases, self.counter = consolidator, leases, counter
         self.input_budget, self.token_budget, self.interval = input_budget, token_budget, interval
         self._task = None
 
     def active_blocks(self, user_id):
-        sources = {s["source_id"]: s for s in self.memory.repository.sources({"user_id": user_id})}
-        completed = self.memory.repository.completed_batches(user_id)
-        return {b["block_id"]: b for b in self.memory.repository.blocks({"user_id": user_id, "status": "active"})
+        sources = {s["source_id"]: s for s in self.memories.user_sources(user_id)}
+        completed = self.memories.completed_batches(user_id)
+        return {b["block_id"]: b for b in self.memories.active_blocks(user_id)
                 if effective_status(b, sources.get(b["source_id"]), time.time(), sources=sources,
                                     completed_batches=completed) == "active"}
 
@@ -44,7 +47,7 @@ class MemoryDocumentService:
         refs = block.get("evidence_refs") or [block]
         result = []
         for ref in refs:
-            source = self.memory.repository.get_source(ref["source_id"]) or {}
+            source = self.memories.get_source(ref["source_id"]) or {}
             observed = (ref.get("event") or {}).get("created_at") or source.get("finished_at") or source.get("created_at")
             result.append({"path": f"{ref['file_path']}#L{ref['start_line']}-L{ref['end_line']}",
                 "observed_at": timestamp(observed), "project_path": ref.get("project_path") or source.get("project_path") or "未知",
@@ -80,7 +83,7 @@ class MemoryDocumentService:
         row = self.prune(user_id)
         # Do not use a stale file if cleanup or publication fails. Run integration
         # handles this as a non-fatal empty injection.
-        content = self.repository.files.read(row["file_path"]) if row["file_path"] else ""
+        content = self.repository.read(row["file_path"]) if row["file_path"] else ""
         if content != row["content"]:
             raise ValueError("记忆文件校验失败")
         return MemoryDocumentSnapshot(row["revision"], content, row["file_path"],
@@ -115,13 +118,13 @@ class MemoryDocumentService:
             await asyncio.sleep(self.interval)
 
     async def tick(self):
-        sources = await asyncio.to_thread(self.memory.repository.sources, {})
+        users = await asyncio.to_thread(self.memories.users_with_sources)
         # Limit concurrent model requests while allowing independent users to progress.
         semaphore = asyncio.Semaphore(4)
         async def work(user):
             async with semaphore:
                 await self.consolidate_user(user)
-        results = await asyncio.gather(*(work(u) for u in sorted({s["user_id"] for s in sources})), return_exceptions=True)
+        results = await asyncio.gather(*(work(user) for user in users), return_exceptions=True)
         for result in results:
             if isinstance(result, Exception):
                 log.warning("L1 更新暂时中断：%s", type(result).__name__)
@@ -159,7 +162,7 @@ class MemoryDocumentService:
                 item = {"block_id": block["block_id"], "content": block["content"],
                         "memory_type": block["memory_type"], "evidence": await asyncio.to_thread(self.evidence, block)}
                 payload = {"sections": row["sections"], "memories": memories + [item]}
-                if self.memory.counter.count(json.dumps(payload, ensure_ascii=False)) + 1000 > self.input_budget:
+                if self.counter.count(json.dumps(payload, ensure_ascii=False)) + 1000 > self.input_budget:
                     if not memories:
                         raise ValueError("单条记忆及旧文件超出 L1 输入预算，请提高 MEMORY_DOCUMENT_INPUT_BUDGET")
                     break
@@ -169,7 +172,7 @@ class MemoryDocumentService:
                     token_budget=self.token_budget, compact=compact)
                 sections = await asyncio.to_thread(self._apply, row, active, memories, patch)
                 content = self.render(sections)
-                if self.memory.counter.count(content) <= self.token_budget:
+                if self.counter.count(content) <= self.token_budget:
                     break
             else:
                 raise ValueError("增量整合结果超出 L1 文件预算；保留原文件与待处理输入，请提高 MEMORY_DOCUMENT_TOKEN_BUDGET")

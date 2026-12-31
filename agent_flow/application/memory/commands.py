@@ -4,8 +4,9 @@ from __future__ import annotations
 import asyncio
 import re
 
+from application.memory.hashing import digest, stable_id
 from application.memory.records import user_words
-from application.memory.service import LongTermMemoryService, digest, stable_id
+from application.memory.service import LongTermMemoryService
 from application.ports.repositories import RunRepository
 from domain.memory.long.models import MemoryBlock, MemoryScope, MemorySource
 
@@ -56,9 +57,9 @@ class MemoryCommandService:
     def _remember(self, record, content, operation, target):
         scope = MemoryScope(**record["memory_scope"])
         sid = stable_id(f"explicit:{record['run_id']}:{operation}:{target}:{digest(content)}")
-        existing = self.memory.repository.blocks({"block_id": sid})
+        existing = self.memory.repository.get_block(sid)
         if existing:
-            return existing[0]
+            return existing
         question = user_words(record).replace("\r\n", "\n").replace("\r", "\n")
         text = "# 用户明确修改记忆\n\n" + question + "\n"
         source = MemorySource(source_id=sid, **scope.to_dict(), source_kind="explicit",

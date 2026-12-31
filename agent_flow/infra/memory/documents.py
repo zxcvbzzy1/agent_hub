@@ -29,6 +29,9 @@ class MongoMemoryDocuments:
             pass
         return self.store.find_one(COLLECTION, {"user_id": user_id})
 
+    def read(self, file_path):
+        return self.files.read(file_path)
+
     def claim(self, user_id, owner):
         self.get(user_id)
         return self.store.update_one(COLLECTION, {"user_id": user_id}, {"writer_token": owner})

@@ -21,7 +21,6 @@ from application.execution.questions import SystemQuestions
 from application.memory.commands import MemoryCommandService
 from application.memory.coordinator import RunMemoryCoordinator
 from application.memory.management import MemoryManagementService
-from application.memory.service import LongTermMemoryService
 from application.metrics.service import ModelPerformanceService
 from application.permissions import PermissionService
 from application.ports.agents import Observer
@@ -50,6 +49,7 @@ from infra.deploy.manager import DeploymentManager
 from infra.files.work_files import LocalWorkFiles
 from infra.llm.images import ImageRuntime
 from infra.llm.text_model import ModelDirectory, StreamingTextModel
+from infra.memory.pages import MongoMemoryPages
 from infra.memory.settings import MongoMemorySettings
 from infra.observability.secrets import SecretMask
 from infra.persistence.model_calls import MongoModelCalls
@@ -60,7 +60,6 @@ from infra.persistence.repositories import (
     MongoContexts,
     MongoContextSnapshots,
     MongoInputFiles,
-    MongoMemoryPages,
     MongoPermissions,
     MongoRuns,
     MongoWorkspaces,
@@ -122,9 +121,10 @@ class Container:
 
     def _build_memory(self) -> None:
         preferences = MongoMemorySettings(self.store)
-        self.memory: LongTermMemoryService = build_long_memory(self.settings, self.store, preferences,
-                                                               self._data / "long_memory")
-        self.memory_management = MemoryManagementService(self.memory, MongoMemoryPages(self.store), preferences)
+        self.long_memory = build_long_memory(self.settings, self.store, preferences, self._data / "long_memory")
+        self.memory = self.long_memory.service
+        self.memory_management = MemoryManagementService(self.memory, self.long_memory.processing,
+                                                         MongoMemoryPages(self.store), preferences)
 
     def _build_execution(self) -> None:
         limits, observer = self.settings.runner, self.observer
@@ -182,8 +182,8 @@ class Container:
         await self.performance.prepare()
         await self.runtime.start()
         await self.deployments.start()
-        await self.memory.processing.start()
-        await self.memory.documents.start()
+        await self.long_memory.processing.start()
+        await self.long_memory.documents.start()
         await asyncio.to_thread(self.knowledge.service.resume_deletions)
         await self.knowledge.processor.start()
 
@@ -191,8 +191,8 @@ class Container:
         """先停止运行中的任务，再关闭它们依赖的连接。某一步出错不影响后面的步骤。"""
         for name, step in (("runs", self.runtime.close), ("deployments", self.deployments.close),
                            ("knowledge", self.knowledge.processor.close),
-                           ("memory documents", self.memory.documents.close),
-                           ("memory processing", self.memory.processing.close), ("text model", self.models.text.close),
+                           ("memory documents", self.long_memory.documents.close),
+                           ("memory processing", self.long_memory.processing.close), ("text model", self.models.text.close),
                            ("vision model", self.models.vision.close), ("model calls", self.model_calls.close)):
             try:
                 await step()

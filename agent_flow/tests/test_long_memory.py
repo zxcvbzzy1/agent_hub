@@ -3,11 +3,13 @@ import time
 
 import pytest
 
+from application.ports.memory import MemoryBlockFilter
 from domain.memory.long.models import MemoryScope
-from domain.memory.long.ports import RoutingDecision
+from domain.memory.long.policies import RoutingDecision
 from domain.memory.long.providers import LongTermMemoryProvider
-from domain.memory.long.retrieval import BM25Retriever, tokenize
-from memory_support import blocks, memory, run_record, think  # noqa: F401
+from domain.memory.long.retrieval import BM25Retriever, effective_status, tokenize
+from infra.memory.pages import MongoMemoryPages
+from memory_support import stored_blocks, stored_sources, blocks, memory, run_record, think  # noqa: F401
 
 
 def test_archive_original_question_events_lines_and_idempotency(memory):
@@ -37,7 +39,7 @@ def test_bm25_user_isolation_cross_room_budget_and_usage(memory):
     assert {b["run_id"] for b in result} == {"r1", "r2"}
     assert "failed" in LongTermMemoryProvider().get({"long_term_memory": result})[0]
     memory.recall(scope, "Python 记忆", run_id="next")
-    assert all(b["usage_count"] == 1 for b in memory.repository.blocks({"user_id": "alice"}))
+    assert all(b["usage_count"] == 1 for b in stored_blocks(memory, user_id="alice"))
     assert memory.recall(scope, "unrelatedterm", run_id="x") == []
     assert memory.recall(scope, "Python", run_id="x", token_budget=2) == []
     rendered = "\n\n".join(memory.provider.get({"long_term_memory": result}))
@@ -65,7 +67,7 @@ def test_update_merge_delete_cascade_and_no_resurrection(memory):
     assert memory.files.read(source["file_path"]) == before
     assert [b["block_id"] for b in memory.recall(MemoryScope("alice"), "Python", run_id="later")] == [merged["block_id"]]
     memory.delete_sources(message_id="m-r1")
-    for s in memory.repository.sources({}):
+    for s in stored_sources(memory):
         memory.reindex_source(s["source_id"])
     assert memory.recall(MemoryScope("alice"), "Python", run_id="later2") == []
     assert memory.owned_block("alice", merged["block_id"])["status"] == "deleted"
@@ -101,7 +103,7 @@ def test_index_retry_preserves_original_and_deleted_blocks(memory, monkeypatch):
     monkeypatch.setattr(memory.repository, "put_block", lambda doc: (_ for _ in ()).throw(RuntimeError("database failed")))
     with pytest.raises(RuntimeError):
         memory.archive_run(run_record(), [])
-    source = memory.repository.sources({})[0]
+    source = stored_sources(memory)[0]
     assert source["index_status"] == "failed" and memory.files.read(source["file_path"])
     monkeypatch.setattr(memory.repository, "put_block", original)
     assert memory.reindex_source(source["source_id"])["index_status"] == "ready"
@@ -111,3 +113,24 @@ def test_index_retry_preserves_original_and_deleted_blocks(memory, monkeypatch):
     assert memory.owned_block("alice", block["block_id"])["status"] == "deleted"
 
 
+@pytest.mark.parametrize("status", ["active", "deleted", "expired", "unavailable", "superseded"])
+def test_list_filter_matches_status_rule(memory, status):
+    now, repository = time.time(), memory.repository
+    for index in range(7):
+        memory.archive_run(run_record(f"r{index}"), [])
+    sources = sorted(stored_sources(memory), key=lambda row: row["run_id"])
+    ids = [repository.source_blocks(source["source_id"])[0]["block_id"] for source in sources]
+    repository.update_block(ids[1], {"status": "deleted"})
+    repository.update_block(ids[2], {"expires_at": now - 1})
+    repository.update_block(ids[3], {"batch_id": "unfinished"})
+    repository.update_block(ids[4], {"status": "superseded"})
+    repository.update_source(sources[5]["source_id"], {"deleted_at": now})
+    repository.update_block(ids[6], {"evidence_source_ids": [sources[6]["source_id"], sources[5]["source_id"]]})
+    by_id = {source["source_id"]: source for source in repository.user_sources("alice")}
+    expected = {row["block_id"] for row in stored_blocks(memory)
+                if effective_status(row, by_id[row["source_id"]], now, sources=by_id, completed_batches=set()) == status}
+    rows, total = MongoMemoryPages(repository.store).page_blocks(MemoryBlockFilter(
+        user_id="alice", status=status, text="", conversation_id="", sources=by_id, completed_batches=set(), now=now),
+        page=1, page_size=100)
+    assert {row["block_id"] for row in rows} == expected != set()
+    assert total == len(rows)

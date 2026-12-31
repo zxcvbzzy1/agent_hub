@@ -1,8 +1,7 @@
-"""L1 document values and model contract; independent of storage and hosts."""
+"""L1 document values and prompt; independent of storage and hosts."""
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Protocol
 
 
 @dataclass(frozen=True)
@@ -11,10 +10,6 @@ class MemoryDocumentSnapshot:
     content: str = ""
     file_path: str = ""
     block_ids: tuple[str, ...] = field(default_factory=tuple)
-
-
-class MemoryConsolidator(Protocol):
-    async def consolidate(self, sections: list[dict], memories: list[dict], *, token_budget: int, compact: bool = False) -> dict: ...
 
 
 CONSOLIDATION_PROMPT = """你负责维护用户的长期记忆文件。输入是现有 sections 和新增 memories。

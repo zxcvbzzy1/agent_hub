@@ -10,10 +10,11 @@
 
 | 目录 | 内容 |
 | --- | --- |
-| `domain/memory/long/` | 模型、分块、检索、批次状态、接口和版本化提示词 |
+| `domain/memory/long/` | 模型、分块、检索、批次状态、可替换的规则（`policies.py`）和版本化提示词 |
+| `application/ports/memory.py` | 存储、文件、租约、分类和提取模型的接口。查询写成有名字的方法，例如 `batch_blocks` 是某一批次的记忆 |
 | `application/memory/` | `service.py` 归档、生命周期和召回；`processing.py` 后台批次；`documents.py` L1 整合；`management.py` 用户查看和管理；`commands.py` 用户明确要求的修改；`coordinator.py` 与运行的衔接 |
-| `infra/memory/`、`infra/jev/` | MongoDB、文件、Redis 检查点、JEV SDK 和提取模型 |
-| `bootstrap/long_memory.py` | 装配。服务启动和停止时同时启停后台处理 |
+| `infra/memory/`、`infra/jev/` | MongoDB 查询、管理页面的分页（`pages.py`）、文件、Redis 检查点、JEV SDK 和提取模型 |
+| `bootstrap/long_memory.py` | 装配。依次创建文件整合、记忆服务和批次处理，全部通过构造函数传入。服务启动和停止时同时启停后台处理 |
 | `rpc/memory.py` | gRPC 接口。会话名称由 `im_server` 补充 |
 
 运行请求里没有可信的用户编号时跳过长期记忆，不使用公共默认用户。每个运行开始前读取一次 L1 文件，同一次运行里的所有智能体共用这个版本。上下文中声明 `{"provider_id": "long_term_memory", "enabled": false, "params": {}}` 可以禁用注入。每块每次运行只计一次使用次数。
