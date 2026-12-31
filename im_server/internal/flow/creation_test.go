@@ -2,6 +2,7 @@ package flow_test
 
 import (
 	"errors"
+	"fmt"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -113,6 +114,66 @@ func TestCreatedConversationReturnsTheResult(t *testing.T) {
 	require.Len(t, results, 1)
 	assert.Contains(t, results[0].Parts[0].Text, "日报写好了")
 	assert.Equal(t, origin, a.run(t, results[0].RunID).ConversationID, "唤醒主智能体")
+}
+
+func TestFullAccessCreatesWithoutConfirmation(t *testing.T) {
+	a := newApp(t)
+	origin, started := a.start(t, text("帮我建一个写周报的智能体"))
+	a.w.Flow.Questions[proposalID] = map[string]any{"confirmation_id": proposalID, "status": "pending"}
+	propose := func() {
+		a.sync(t, started.Run.ID, "human.confirmation.requested", map[string]any{"proposal": proposal()})
+	}
+	a.w.Flow.Permissions[origin] = interfaces.Permissions{FullAccess: true}
+	propose()
+	card := a.card(t)
+	require.Equal(t, task.CreationCreated, card["status"], card["error"])
+	assert.Equal(t, "周报助手", a.decision(t).Result["agent"].(map[string]any)["name"])
+	child := card["result"].(map[string]any)["conversation"].(map[string]any)
+	assert.Equal(t, "写本周周报", a.run(t, child["run_id"].(string)).Prompt)
+
+	// 后台重新处理同一个事件时不会重复创建。
+	propose()
+	assert.Len(t, a.w.Flow.Decisions, 1)
+	assert.Len(t, a.w.Runs.All(), 2)
+}
+
+func TestFullAccessKeepsTheCardWhenItFails(t *testing.T) {
+	a := newApp(t)
+	origin, started := a.start(t, text("帮我建一个写周报的智能体"))
+	a.w.Flow.Permissions[origin] = interfaces.Permissions{FullAccess: true}
+	a.w.Flow.Questions[proposalID] = map[string]any{"confirmation_id": proposalID, "status": "pending"}
+	a.w.Flow.CreateErr = fault.Invalid("名称不能使用")
+	a.sync(t, started.Run.ID, "human.confirmation.requested", map[string]any{"proposal": proposal()})
+	assert.Equal(t, task.CreationPending, a.card(t)["status"])
+	assert.Equal(t, "创建智能体失败：名称不能使用", a.card(t)["error"])
+
+	a.w.Flow.CreateErr = nil
+	created, err := a.ConfirmCreation(t.Context(), user, started.Run.ID, proposalID, plan())
+	require.NoError(t, err, "用户修改后可以继续")
+	assert.Equal(t, task.CreationCreated, created.Status)
+}
+
+func TestFullAccessRespectsTheLimits(t *testing.T) {
+	a := newApp(t)
+	origin, originRun, child := a.dispatch(t)
+	for i := range 4 {
+		a.request(t, originRun, fmt.Sprint("more", i), create(fmt.Sprint("任务", i)))
+	}
+	a.w.Flow.Permissions[origin] = interfaces.Permissions{FullAccess: true}
+	a.w.Flow.Permissions[child.ConversationID] = interfaces.Permissions{FullAccess: true}
+	a.w.Flow.Questions[proposalID] = map[string]any{"confirmation_id": proposalID, "status": "pending"}
+	agents, decisions := len(a.w.Flow.Agents), len(a.w.Flow.Decisions)
+
+	// 子会话不能再开会话，仍然由用户确认。
+	a.sync(t, child.ID, "human.confirmation.requested", map[string]any{"proposal": proposal()})
+	assert.Equal(t, task.CreationPending, a.card(t)["status"])
+	assert.Len(t, a.w.Flow.Decisions, decisions)
+
+	require.NoError(t, a.w.Messages.Delete(t.Context(), ident.Derive("creation-card", proposalID)))
+	a.sync(t, originRun, "human.confirmation.requested", map[string]any{"proposal": proposal()})
+	assert.False(t, a.decision(t).Approved)
+	assert.Contains(t, a.decision(t).Reason, "不能超过 5 个")
+	assert.Len(t, a.w.Flow.Agents, agents, "超过数量时什么都不创建")
 }
 
 func TestChildCreatesAnOrdinaryConversation(t *testing.T) {

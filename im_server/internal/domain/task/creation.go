@@ -201,6 +201,37 @@ func (s *Service) Creator() (Creator, error) {
 	return nil, fault.Invalid("没有启用创建功能")
 }
 
+// UnattendedCreation 返回当前事件里不用用户确认的方案，会话打开了完全访问才有。需要确认或已经处理过时返回 nil。
+func (s *Service) UnattendedCreation(c *domain.Ctx) (*Creation, error) {
+	e := runEvent(c.Task.Event)
+	if e.Name != EventConfirmation || e.text("kind") != KindCreation {
+		return nil, nil
+	}
+	creator, err := s.Creator()
+	if err != nil {
+		return nil, nil //nolint:nilerr // 没有启用创建功能
+	}
+	creation, err := creator.Open(c, e.text("confirmation_id"))
+	if err != nil || creation.Status != CreationPending {
+		return nil, err //nolint:wrapcheck // 错误里已经写明步骤
+	}
+	settings, err := s.Permissions(c, c.Task.Run.ConversationID())
+	if err != nil || !settings.FullAccess {
+		return nil, err
+	}
+	return creation, nil
+}
+
+// RefuseCreation 不创建方案里的内容，并把原因告诉智能体。
+func (s *Service) RefuseCreation(c *domain.Ctx, creation *Creation, cause error) error {
+	_, err := s.deps.Confirmations.ResolveConfirmation(c, c.Task.Run.ID(), creation.ItemID,
+		interfaces.Decision{Reason: fault.MessageOf(cause)})
+	if err != nil && !fault.Is(err, fault.KindNotFound) {
+		return fmt.Errorf("refuse creation: %w", err)
+	}
+	return nil
+}
+
 // CheckPending 确认事项还在等待用户处理。
 func (s *Service) CheckPending(c *domain.Ctx, itemID string) error {
 	items, err := s.Confirmations(c, c.User.ID, c.Request.RunID)

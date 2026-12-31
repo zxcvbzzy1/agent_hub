@@ -62,6 +62,17 @@ def test_result_returns_to_the_origin(user, chat):
     assert [item["status"] for item in user.dispatch_cards(chat)] == ["finished"]
 
 
+def test_full_access_creates_without_asking(user, chat):
+    user.ok(user.update_permissions(chat, full_access=True))
+    run_id, _ = propose(user, chat)
+    assert user.answer_of(chat, run_id) == "契约回复：tool"
+    card = user.creation_card(chat)
+    assert card["status"] == "created", card["error"]
+    assert [agent["name"] for agent in created_agents(user)] == ["周报助手"]
+    [result] = user.wait_results(chat, 1)
+    assert result["metadata"]["result"]["conversation_id"] == card["result"]["conversation"]["conversation_id"]
+
+
 def test_only_the_agent_can_be_kept(user, chat):
     _, card = propose(user, chat)
     item = user.ok(user.create_plan(card, {**card["proposal"], "conversation": None}))["item"]

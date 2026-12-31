@@ -28,7 +28,7 @@ class Proposals(Protocol):
 def _create_agent(tools: Collection[str]) -> Tool:
     return Tool(
         name="create_agent", field="write_agent",
-        description="为用户新建一个可以反复使用的智能体，可以同时新建由它处理的会话。方案以卡片展示给用户，用户修改并确认后才会创建。"
+        description="为用户新建一个可以反复使用的智能体，可以同时新建由它处理的会话。方案以卡片展示给用户，用户修改并确认后才会创建；会话打开完全访问时直接创建。"
                     "已有合适的智能体时不要新建。",
         input_schema={"type": "object", "properties": {
             "name": {"type": "string", "description": "名称，简短，说明它做什么"},
@@ -63,7 +63,7 @@ def _next_step(started: bool, dispatched: bool) -> str:
 
 def _summary(result: dict[str, Any]) -> str:
     agent, conversation = result.get("agent") or {}, result.get("conversation") or {}
-    lines = ["用户已确认，创建完成。内容可能被用户修改过，以下面为准。"]
+    lines = ["创建完成。内容可能被用户修改过，以下面为准。"]
     if agent:
         lines.append(f"智能体：{agent.get('name')}（agent_id: {agent.get('agent_id')}）")
     if conversation:
@@ -75,7 +75,7 @@ def _summary(result: dict[str, Any]) -> str:
 async def _propose(proposals: Proposals, context: ToolContext, tool: Tool, proposal: dict[str, Any]) -> str:
     answer = await proposals.propose(context.agent, tool, proposal)
     if not answer["approved"]:
-        raise ToolError(f"用户没有同意创建：{answer['reason']}")
+        raise ToolError(f"没有创建：{answer['reason']}")
     return _summary(answer["result"])
 
 

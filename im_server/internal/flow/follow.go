@@ -80,6 +80,7 @@ func (t *Tracker) handle(c *domain.Ctx) error {
 		step("更新子会话卡片", t.followDispatch),
 		step("转发事件", t.Tasks.Report),
 		step("发布事件", t.Events.Publish),
+		step("直接创建", t.createUnattended), // 会更新卡片，要等卡片发布以后
 	)
 }
 

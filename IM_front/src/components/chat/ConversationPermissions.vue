@@ -39,7 +39,7 @@ watch(() => [open.value, chat.scopeKey], () => { if (open.value) load() })
     <section class="granted">
       <h3>本会话已经允许</h3>
       <p>对会话里的所有智能体有效，不再逐次询问。设置为“直接拒绝”高危命令的智能体除外。</p>
-      <p v-if="chat.access.full_access" class="granted-full">已经打开完全访问，其他操作也直接执行，设为“每次审批”的工具除外。在输入框的“+”里可以关闭。</p>
+      <p v-if="chat.access.full_access" class="granted-full">已经打开完全访问，其他操作和创建智能体也直接执行，设为“每次审批”的工具除外。在输入框的“+”里可以关闭。</p>
       <a-skeleton v-if="state === 'loading'" active :title="false" :paragraph="{ rows: 2 }" />
       <div v-else-if="state === 'failed'" class="granted-empty">没有读取成功。<a-button size="small" @click="load">重试</a-button></div>
       <div v-else-if="!items.length" class="granted-empty">还没有。审批时选择“本会话都允许”，就会出现在这里。</div>

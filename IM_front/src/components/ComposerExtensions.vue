@@ -19,8 +19,8 @@ const modes = [
 ]
 // 对会话里所有带审批的工具有效。打开完全访问后，“+”旁边一直显示标签。
 const accesses = [
-  { value: false, label: '逐项询问', hint: '高危命令、部署等操作先由你确认' },
-  { value: true, label: '完全访问', hint: '不再询问，高危命令也直接执行。设为“每次审批”的工具除外' },
+  { value: false, label: '逐项询问', hint: '高危命令、部署、创建智能体等操作先由你确认' },
+  { value: true, label: '完全访问', hint: '高危命令、创建智能体和会话都不再询问。设为“每次审批”的工具除外' },
 ]
 const folderPicker = ref(null)
 const workspaceOpen = ref(false)

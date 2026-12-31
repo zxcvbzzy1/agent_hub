@@ -57,6 +57,35 @@ func (f *Flows) ConfirmCreation(ctx context.Context, userID, runID, itemID strin
 	return creation, err
 }
 
+// createUnattended 在会话打开完全访问时，按智能体提出的方案直接创建。
+// 方案本身有问题时，卡片上会写明原因，留给用户修改或拒绝；暂时性错误由后台重试。
+func (t *Tracker) createUnattended(c *domain.Ctx) error {
+	creation, err := t.Tasks.UnattendedCreation(c)
+	if err != nil || creation == nil {
+		return err //nolint:wrapcheck // 错误里已经写明步骤
+	}
+	if plan := creation.Proposal.Conversation; plan != nil && plan.Message != "" && creation.Draft == nil {
+		origin, err := t.Conversations.Get(c, c.User.ID, c.Task.Run.ConversationID())
+		if err != nil {
+			return err //nolint:wrapcheck // 错误里已经写明步骤
+		}
+		if origin.Dispatched() {
+			return nil // 子会话不能派发，否则会话可以在没有人确认的情况下一直增加
+		}
+		if err := t.checkRunning(c, origin.ID()); permanent(err) {
+			return t.Tasks.RefuseCreation(c, creation, err) //nolint:wrapcheck // 错误里已经写明步骤
+		} else if err != nil {
+			return err
+		}
+	}
+	_, err = t.ConfirmCreation(c, c.User.ID, c.Task.Run.ID(), creation.ItemID, creation.Proposal)
+	if permanent(err) {
+		t.Logger.WarnContext(c, "create without confirmation", "confirmation_id", creation.ItemID, "error", err)
+		return nil
+	}
+	return err
+}
+
 // creationStep 执行一步并保存进度。失败时在卡片上写明原因。
 func (f *Flows) creationStep(creator task.Creator, creation *task.Creation, name string,
 	action func(c *domain.Ctx, creation *task.Creation) error) domain.Step {
