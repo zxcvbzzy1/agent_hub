@@ -1,0 +1,91 @@
+/* 对话列表的搜索和分组 */
+
+.side-search {
+  height: 36px;
+  margin-bottom: 8px;
+  padding: 0 11px;
+}
+
+.side-search .ant-input {
+  font-size: 13px;
+}
+
+.side-search .ant-input-prefix {
+  margin-right: 8px;
+  color: var(--muted);
+}
+
+.feed-group-title {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  width: 100%;
+  margin: 6px 0 2px;
+  padding: 4px 8px;
+  color: var(--muted);
+  background: transparent;
+  border: 0;
+  font-size: 12px;
+}
+
+.feed-group-toggle {
+  cursor: pointer;
+}
+
+.feed-group-chevron {
+  margin-left: auto;
+  transition: transform 0.18s ease;
+}
+
+.feed-group-chevron.open {
+  transform: rotate(90deg);
+}
+
+.feed-item-archived {
+  opacity: 0.78;
+}
+
+.feed-actions {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  opacity: 0;
+}
+
+.feed-item:hover .feed-actions,
+.feed-actions:focus-within {
+  opacity: 1;
+}
+
+.feed-menu {
+  width: 28px;
+  height: 28px;
+  color: var(--muted);
+}
+
+/* 可以折叠的分栏标题（智能体、对话列表） */
+.section-title-toggle {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  text-align: left;
+}
+
+.section-title-toggle:hover {
+  color: var(--text);
+}
+
+.section-title-toggle span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.side-feed-head .section-title-toggle {
+  flex: 1 1 0;
+}

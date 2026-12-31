@@ -8,8 +8,8 @@ const auth = useAuthStore()
 const route = useRoute()
 const router = useRouter()
 const form = reactive({
-  username: 'operator',
-  password: 'agent-flow',
+  username: '',
+  password: '',
 })
 
 async function submit() {
@@ -25,7 +25,7 @@ async function submit() {
       <h1>Agent IM</h1>
       <p>把你的业务 Agent 放进同一个协作聊天界面。</p>
       <div class="auth-highlights">
-        <span>群聊编排</span>
+        <span>多智能体协作</span>
         <span>富消息</span>
         <span>人工确认</span>
       </div>

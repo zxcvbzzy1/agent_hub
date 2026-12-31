@@ -1,3 +1,5 @@
+> 已由 `im_server/` 替换，保留到新版本验收通过，只作对照。`agent_flow` 重构后这份代码不能运行，需要看旧行为时使用标签 `pre-go-refactor`。
+
 # IM Backend
 
 独立的 IM Agent Platform 后端。它保留 IM 房间、富消息和 artifact 等产品逻辑，并通过 `infra/agent_flow_bridge/` 集中复用 `agent_flow` 的原生 Agent、Run、PlanOrchestrator、SSE 和 MongoDB 存储能力。
@@ -133,7 +135,7 @@ npm --prefix IM_front run build
 
 ## Redis 运行时与三级轨迹
 
-配置根目录 `redis.env.example` 中的 `REDIS_URL` 和 `REDIS_KEY_PREFIX`。
+配置本目录 `redis.env.example` 中的 `REDIS_URL` 和 `REDIS_KEY_PREFIX`。
 同一部署的 worker 共享前缀，测试使用独立前缀。MongoDB 仍可使用单机部署，
 不需要副本集、事务或 Outbox。Agent 由创建它的 API worker 执行，不自动接管或重跑。
 

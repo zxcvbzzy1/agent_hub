@@ -20,12 +20,15 @@ const router = createRouter({
     {
       path: '/',
       component: AppLayout,
+      // meta.sub 表示页面有二级边栏
       children: [
         { path: '', redirect: '/chat' },
-        { path: 'chat', name: 'chat', component: () => import('@/views/ChatView.vue') },
-        { path: 'skills', name: 'skills', component: () => import('@/views/SkillsView.vue') },
-        { path: 'tools', name: 'tools', component: () => import('@/views/ToolsView.vue') },
+        { path: 'chat', name: 'chat', meta: { sub: true }, component: () => import('@/views/ChatView.vue') },
+        { path: 'knowledge/:baseId?', name: 'knowledge', meta: { sub: true }, component: () => import('@/views/KnowledgeView.vue') },
+        { path: 'skills', name: 'skills', meta: { sub: true }, component: () => import('@/views/SkillsView.vue') },
+        { path: 'tools', name: 'tools', meta: { sub: true }, component: () => import('@/views/ToolsView.vue') },
         { path: 'memory', name: 'memory', component: () => import('@/views/MemoryView.vue') },
+        { path: 'performance', name: 'performance', component: () => import('@/views/PerformanceView.vue') },
       ],
     },
   ],

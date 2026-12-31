@@ -1,673 +1,386 @@
-## 项目简介
+# agent_flow
 
-这是一个harness架构，目前在持续推进中
-目前已经实现功能
+AgentHub 的智能体服务。负责智能体的定义、执行、工具、计划、知识库、长期记忆、技能、工作目录和部署，只提供 gRPC 接口，唯一的调用方是 `im_server`。
 
-基于EDA的工具注册调用流，包含工具的注册，回调，中间件注册等，支持工具的并发调用
+## 启动
 
-上下文管理类实现，定义了上下文管理和上下文提供两个逻辑，可以为agent注入不同的上下文提供商，来构造agent上下文，并且可以为不同的上下文提供商选择不同的上下文管理策略，来对上下文进行管理
+需要 Python 3.11 以上、MongoDB 和 Redis。配置文件的准备见[根目录说明](../README.md#启动)。
 
+```bash
+cd agent_flow
+python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
+.venv/bin/python -m bootstrap.main --config ../config/agent_flow.yaml
+```
 
-内置agent类型：
+- `--config` 默认是仓库的 `config/agent_flow.yaml`。写错字段名或缺少必填项时拒绝启动，并说明是哪一项。
+- 只能运行一个进程：运行中的任务和部署信息在进程内存里。
+- 停止时会取消正在执行的任务，并停止部署的网页和服务。
+- 健康检查使用 gRPC 标准健康检查。
 
-base agent, 构建agent基类模型，为ReACT形式
+## 代码组织
 
-plan agent构建，基于agent基类构建计划型agent
+依赖只能指向内层，由 `import-linter` 检查：
 
-构建编排者-执行者模式，Orchestrator 根据plan agent生成任务编排多个 executor agent
-其中任务生成为DAG形式，每次入度为0的任务节点并发多个executor agent任务执行
+| 层 | 目录 | 职责 | 可以导入 |
+| --- | --- | --- | --- |
+| 领域 | `domain/` | 智能体、计划、上下文、知识库、记忆、技能、工具、提问的规则 | 标准库、pydantic |
+| 应用 | `application/` | 业务流程。需要的外部能力在 `ports/` 声明为接口 | `domain` |
+| 基础设施 | `infra/` | 实现接口：模型、工具、MongoDB、Redis、文件、监控 | `domain`、`application/ports`、第三方库 |
+| 入口 | `rpc/` | gRPC 接口、令牌检查、错误转换 | `application`、`gen` |
+| 装配 | `bootstrap/` | 读取配置，创建全部对象并连接 | 所有层 |
 
-[agent_flow 网页前端展示](https://github.com/zxcvbzzy1/agent_flow_web_front)
+`domain/` 里 `agent`、`context`、`knowledge`、`memory`、`skill`、`tool` 互不导入。它们共用的信息放在 `domain/ctx.py` 的 `Ctx`，每个智能体在一次运行里一份，变量统一命名为 `c`。每组数据只由一处写入，其他地方只读：
 
-## 项目架构
+| 数据 | 内容 | 写入方 |
+| --- | --- | --- |
+| `c.run` | 运行编号、工作目录、用户、可以查的知识库。所有智能体共用，创建后不变 | `application/runs/` |
+| `c.material` | 固定上下文、长期记忆正文、可以请的智能体、同一组的其他会话。临时智能体没有 | `application/execution/` |
+| `c.task` | 这一轮的问题、结果、工具调用次数和失败次数 | `domain/agent/agent.py` |
+| `c.plan` | 计划、执行者状态和当前步骤，只有编排者有 | `domain/agent/plan/` |
 
-项目采用应用层 / 领域层 / 基础设施层分层：
+各组数据在 `domain/ctx_data.py` 定义，都不能修改，更新时整组替换，例如 `self.ctx.task = replace(self.ctx.task, final=text)`。增加字段时先确定由谁写入；只有一个包使用的信息不放进 `Ctx`。写入方由 `scripts/check_agent_flow_rules.py` 检查。
 
-- 架构图与组件图见 [docs/架构与组件图.md](docs/架构与组件图.md)，可编辑 Excalidraw 画板见 [docs/AgentFlow架构组件图.excalidraw](docs/AgentFlow架构组件图.excalidraw)，后端 MongoDB ER 图见 [docs/AgentFlow后端ER图.excalidraw](docs/AgentFlow后端ER图.excalidraw)。
-- `api/`：FastAPI HTTP/SSE 适配层，负责路由、CORS、依赖注入和对外接口。接口详情见 [FastAPI API 文档](api/README.md)。
-- `application/`：应用层用例服务，负责工具注册、ContextEngine 管理、Agent 工厂、Run 编排、会话消息、前端事件桥接。
-- `domain/`：领域模型与抽象能力，包括 Agent、Tool、Event、Context、State、Memory。
-- `infra/`：基础设施实现，包括事件总线、LLM 客户端、工具实现和存储适配器。
-- `tests/`：本模块 Python 测试，包括分层依赖检查。
-- `domain/agent/`：具体 Agent 模式，包括 ReACT 执行型 Agent、PlanAgent 能力对象、多 Agent 编排者。
-- `infra/tool/`：工具声明、工具事件绑定、工具具体实现。
+导入模块不会创建对象或建立连接，所有对象都在 `bootstrap/container.py` 创建，通过构造函数传入。
 
-本模块的导入方向为 `application → infra → domain`，应用层也可直接使用领域层。`domain` 不导入另外两层，`infra` 不导入 `application`；`api` 是三层外的 HTTP 入口。长期记忆的 `build_long_memory()` 位于 `application/services/long_memory.py`，`infra/memory/` 包含存储、JEV SDK 和提取 LLM 适配器；`application/services/memory_processing.py` 编排持久化批次和后台恢复。新 run 默认 JEV 处理，不转换已有记忆；配置和环境变量见[长期记忆说明](domain/memory/long/README.md)。
+| 应用层目录 | 内容 |
+| --- | --- |
+| `catalog/` | 智能体、技能的管理，以及创建方案的检查 |
+| `contexts/` | 上下文的配置和组装 |
+| `runs/` | 运行的启动、取消、状态和提问 |
+| `execution/` | 组装智能体、执行、委派、计划、压缩和用量统计 |
+| `events/` | 运行事件和人工审批 |
+| `deployments/` | 部署的归属、启动、重启和回收 |
+| `tooling/` | 工具表、调用流程，`builtin/` 是全部内置工具 |
+| `knowledge/` | 知识库的管理、资料的处理和检索，见[知识库](#知识库) |
+| `memory/` | 长期记忆，见[长期记忆](domain/memory/long/README.md) |
+| `metrics/` | 模型性能的指标定义和统计 |
+| `training/` | 保存模型调用的完整过程，导出训练数据 |
+| `workspaces/` | 工作目录、文件修改和输入文件 |
 
+## 一次运行
 
-## 工具注入与事件调用流程
+`StartRun` 传入主智能体、可以参与的智能体、历史消息、文件编号和模式。相同 `run_id` 重复调用不会启动两次。
 
-### 流程示意图
+**普通模式。** 主智能体直接执行。需要时用 `delegate_agent` 工具请其他智能体，一轮里请多个就并行执行，结果返回给主智能体汇总。
 
-![alt text](assets/工具注册实现流.png)
+- 可以请名单里的智能体（`agent_id`），也可以创建临时智能体（`agent_type` 为 `react` 或 `vlm`）。
+- 被请来的智能体不能再请别人，只能看到交给它的任务和图片，不继承聊天历史。
+- 必须参与的智能体没有请到时，主智能体不能直接结束。
+- 数量由 `runner.max_parallel_agents` 和 `runner.max_delegations` 限制。
 
+**计划模式。** 规划智能体先列出步骤，没有依赖的步骤同时执行，每批完成后决定继续、调整还是结束，最后汇总。同一个智能体一次只做一个步骤。调整后的计划要先通过校验，连续 3 次不合格时询问用户。
 
-### 涉及文件
+**运行中的消息。** `SendRunMessage` 把用户的新消息放进这次运行的收件箱（Redis，`infra/runtime/inbox.py`），`WithdrawRunMessage` 撤回还没有读到的。
 
-1. `domain/tool.py`
-   - 定义 `Tool`、`Tool_respond`。
-   - `Tool` 用于描述工具名、说明、参数 schema、工具领域 `field`。
-   - 所有实例化过的 `Tool` 会自动注册到 `Tool._registry`，供 prompt 注入和事件工厂构建使用。
+- 只有主智能体读取。普通模式在每次调用模型之前，计划模式在生成计划、判断下一步和汇总之前，由 `application/execution/guidance.py` 取出全部新消息，并产生 `user.message.delivered` 事件。
+- 消息插在当时的位置，之后保持不变，压缩上下文时也保留原文。
+- 编号相同的消息只接收一次。运行结束或正在取消时返回 `CLOSED`，由 `im_server` 决定怎么处理。
+- 读到的消息记入长期记忆和训练数据。
 
-2. `domain/event.py`
-   - 定义 `Event`、`EventBusPort`、`ToolEventFactory`、`ToolEventSpec`。
-   - `ToolEventFactory` 根据已注册的 `Tool` 自动生成事件名。
-   - domain 层只依赖 `EventBusPort` 抽象，不依赖 `infra.eventbus.EventBus` 具体实现。
+**取消和故障。** 运行状态以 MongoDB 为准，执行权限和取消信号在 Redis。取消时主智能体和它请来的智能体一起停止。进程异常退出后，超时的运行会标为失败，不会自动重跑。
 
-3. `infra/eventbus.py`
-   - 事件总线具体实现。
-   - 负责事件发布、订阅和中间件调用。
+## 运行事件的保存
 
-4. `infra/event_bind.py`
-   - 定义 `On_bind`，用于把事件绑定到具体处理函数。
+Redis 只负责传输、暂存和执行控制，MongoDB 保存完整历史，两边都没有另外的缓存。
 
-5. `infra/tool/builtin/declare.py`
-   - 放通用工具声明，例如 `confirm_human`。
+**写事件**，只要一次往返：
 
-6. `infra/tool/builtin/system.py`
-   - 声明并实现系统工具，例如 `bash`。
-   - `SystemTool` 内置高危命令审核和工作目录审核。
+```
+工具、审批等要保存的事件 → 一个脚本完成：
+    检查执行权限和取消 → 检查是否已删除、是否重复提交
+    → live（实时流）+ pending（还没有落库的正文）+ waiting（登记这个运行有内容要落库）
+流式文字 → 50 毫秒合并一条 → 只写 live
+后台落库：每 60 秒，或攒够 500 条
+    → 按 waiting 取出各个运行的 pending → 成批写入 MongoDB → 删除已写入的 pending
+```
 
+写入 MongoDB 成功后才删除 pending，失败的留到下一次，一个运行失败不影响其他运行。启动时先落一次，正常关闭时落完再退出。间隔由配置 `redis.archive_interval` 决定。
 
-7. `infra/tool/tools_attach_methods.py`
-   - 绑定工具事件到具体工具实现。
-   - 处理工具成功 / 失败事件，并回调对应 executor agent 的 `on_tool_call()`。
+还没有落库的事件（最多约 1 分钟）只在 Redis 里，所以 Redis 应开启 AOF，否则重启会丢失这部分。
 
-8. `infra/tool/common_func.py`
-   - 工具执行通用函数
-   - 包含用户交互相关函数
+**读事件**：
 
+```
+一次读取 pending 和当前位置 → 读 MongoDB → 按编号合并
+运行还在进行 → 再补上没有输出完的流式文字
+→ ready → 从当前位置继续读 live
+```
 
-### 工具声明
+先读 pending 再读 MongoDB，顺序反了会漏掉中间刚落库的事件。
 
-工具通过实例化 `Tool` 声明：
+**运行状态**：有哪几种状态、可以怎样变化、是否还在进行，都在 `domain/run.py` 定义，MongoDB 的查询条件和 Redis 脚本从这里取值。修改和查询都直接访问 MongoDB。运行还在进行时，再从 Redis 读取取消标记和执行进程的健康情况。
+
+| 键 | 内容 | 过期 |
+| --- | --- | --- |
+| `:live` | 实时流 | 24 小时没有新事件 |
+| `:meta` | 流的代次和最新位置 | 48 小时，有人在看时顺延 |
+| `:pending` | 还没有落库的正文 | 落库后删除 |
+| `:dedup` | 已提交的事件编号 | 24 小时没有新事件 |
+| `:deleted` | 删除标记，挡住迟到的写入 | 数据库删完后 48 小时 |
+| `waiting` | 有内容要落库或删除的运行编号，所有运行共用 | 处理完后移出 |
+
+## 工具调用方式
+
+默认使用模型的原生工具调用，由 OpenAI Agents SDK 执行推理循环。原来让模型输出 JSON 的方式保留在 `infra/json_protocol/`。切换时修改 `bootstrap/agent_runner.py` 的一行并重启：
 
 ```python
-from domain.tool import Tool
-
-BASH = Tool(
-    name="bash",
-    description="执行 bash 命令，执行前会审核高危命令和工作路径",
-    field="system",
-    input_schema={
-        "type": "object",
-        "properties": {
-            "command": {"type": "string", "description": "要执行的 bash 命令"}
-        },
-        "required": ["command"],
-    },
-)
+TOOL_CALL_MODE = ToolCallMode.JSON
 ```
 
-`Tool` 会被 `AvailableToolsProvider` 注入到 ReACT executor prompt 中，格式包括：
+两种方式实现同一个 `AgentRunner` 接口，共用工具、审批、超时重试、历史压缩和计划调度，两个目录不能互相导入。`tests/` 里的共用用例会对两种方式各跑一遍。
 
-- 工具名
-- 工具说明
-- 参数 schema
-- 工具 field
+## 子会话
 
+主智能体用 `create_conversation` 把任务交给一个新会话，马上返回，不等待结果。多个子会话同时执行，完成后结果作为消息送回来源会话。
 
-### 工具事件生成
+来源会话和它派发的子会话是一组，可以用 `send_conversation_message` 互相发消息，用 `read_conversation` 查看进展。对方处理完以后结果自动送回，设置 `notify_only` 的除外。
 
-`ToolEventFactory` 会为每个工具生成标准事件名：
+- 只有普通模式的主智能体有这些工具，被请来的智能体和计划模式都没有。能不能派发由请求里的 `options.allow_dispatch` 决定，子会话不能再派发，只有后两个工具。
+- `agent_flow` 不能创建会话。工具登记一条 `kind` 为 `conversation` 的请求，由 `im_server` 处理后写回结果，默认不需要用户确认。想每次确认时，在会话的工具名单里把它设为每次审批。
+- 同一组里的其他会话通过 `peer_conversations` 传入，写进主智能体的提示词。
 
-```text
-{prefix}.{field}.{tool_dot_name}.{suffix}
-```
+## 工具
 
-默认 suffix：
+| 工具 | 用途 | 实现 |
+| --- | --- | --- |
+| `bash` | 执行命令，最长 30 秒。用 git 管理代码的版本 | `application/tooling/builtin/bash.py` |
+| `file` | 读写、修改、查找文件 | `application/tooling/builtin/file.py` |
+| `diff_editor` | 先展示修改，用户应用后才写入 | `application/tooling/builtin/diff_editor.py` |
+| `deploy` | 运行静态网页或后端服务 | `application/tooling/builtin/deploy.py` |
+| `inline_artifact` | 展示图片、文档、网页等产物 | `application/tooling/builtin/artifacts.py` |
+| `ask_user`、`delegate_agent`、`load_images`、`recall_skill`、`manage_memory` | 提问、委派、加载图片、召回技能、修改记忆 | `application/tooling/builtin/agent_tools.py` |
+| `search_knowledge`、`read_knowledge` | 查找资料、阅读前后的内容。只有这次运行有可以查的知识库时才提供 | `application/tooling/builtin/knowledge.py` |
+| `create_agent` | 提出新建智能体的方案，用户确认后由 `im_server` 创建。只提供给内置助手 | `application/tooling/builtin/creation.py` |
+| `create_conversation`、`send_conversation_message`、`read_conversation` | 派发子会话、和同一组的会话互相发消息、查看进展，见[子会话](#子会话) | `application/tooling/builtin/conversations.py` |
+
+工具失败时，错误作为结果返回给智能体，不会自动重跑，也不会中断运行。
+
+### 增加工具
+
+在 `application/tooling/builtin/` 写一个返回 `ToolBinding` 的函数，再加到 `bootstrap/tools.py` 的登记表。登记顺序就是提供给模型的顺序。
 
 ```python
-["called", "succeeded", "failed", "retrying"]
+from application.tooling.binding import ToolBinding, ToolContext
+from domain.tool import Tool, ToolError
+
+ECHO = Tool(
+    name="echo", description="返回收到的文字", field="system",
+    input_schema={"type": "object", "properties": {"text": {"type": "string"}}, "required": ["text"]})
+
+
+async def _echo(context: ToolContext, arguments: dict) -> str:
+    if not arguments.get("text"):
+        raise ToolError("必须提供 text")
+    return arguments["text"]
+
+
+def echo_tool() -> ToolBinding:
+    return ToolBinding(ECHO, _echo)
 ```
 
-示例：
+工具不能保存全局状态，需要的智能体、运行编号和工作目录都从 `ToolContext` 读取。
 
-```text
-infra.system.bash.called
-infra.system.bash.succeeded
-infra.system.bash.failed
-infra.system.bash.retrying
+- 工具都定义在应用层。需要操作本机或外部服务时，在 `application/ports/` 定义接口，由 `infra/` 实现，例如 `bash` 使用的 `Shell` 和 `file` 使用的 `WorkFiles`。
+- 需要按条件提供的工具，设置 `assignable=False`，再在 `application/execution/assembler.py` 写明条件。它们不能分配给新智能体。
+- 本来就要用户填写或确认内容的工具，设置 `approval_configurable=False`，不能放进会话的审批名单。
+
+### 工具审批
+
+需要审批的工具提供审核函数，返回允许、拒绝或询问用户。目前有 `bash`、`file` 和 `deploy`。
+
+`rm`、`sudo`、`chmod`、`kill`，以及 `git push`、`git reset --hard` 等高危命令按智能体的设置处理，只有创建人能修改，保存在 `metadata.tool_settings.bash`：
+
+| 设置 | 可选值 | 含义 |
+| --- | --- | --- |
+| `danger_policy` | `confirm`（默认）、`reject` | 需要确认，或者直接拒绝。会话打开完全访问时都直接执行 |
+| `auto_confirm` | `ask`（默认）、`approve`、`reject` | 需要确认时询问用户，或者自动通过、自动拒绝 |
+
+**会话设置。** 保存在集合 `conversation_permissions`，每个会话一条记录，对会话里的全部智能体有效。`domain/access.py` 结合审核函数的结果和会话设置，得出这次调用要不要审批，对所有工具生效，新增的工具不用单独适配：
+
+| 会话设置 | 审核结果是询问 | 审核结果是拒绝 | 没有审核函数或结果是允许 |
+| --- | --- | --- | --- |
+| 默认 | 询问，允许过的同类操作直接执行 | 拒绝 | 直接执行 |
+| 完全访问 `full_access` | 直接执行 | 直接执行 | 直接执行 |
+| 工具白名单 `tools.<名称> = allow` | 直接执行 | 直接执行 | 直接执行 |
+| 工具黑名单 `tools.<名称> = ask` | 询问 | 拒绝，完全访问时改为询问 | 询问 |
+
+黑名单里的工具只能允许一次，完全访问对它不起作用。`ask_user` 和 `create_agent` 本来就要用户处理，不能放进名单。打开完全访问后，`create_agent` 的方案由 `im_server` 直接创建，不等用户确认；提问仍然要用户回答。
+
+**记住允许过的操作。** 审批时用户可以选择“本会话都允许”，会话里的全部智能体再做同类操作时不再询问：
+
+| 种类 | 记住的范围 |
+| --- | --- |
+| `command` | 命令名称，例如 `rm`。git 按子命令分别记住，例如 `git push`。不限参数和工作目录 |
+| `script` | 完整的命令。解析不了命令名称时使用，之后只有完全相同的命令才沿用 |
+| `directory`、`file` | 文件所在的目录，包括子目录。直接放在用户主目录或根目录里的文件只记住文件本身 |
+| `deploy` | 部署方式：网页，或者后台服务 |
+
+- 范围由审核函数写在 `ReviewDecision.permissions` 里，前端只能选择是否记住，不能修改范围。
+- 允许过的操作只省去询问，不能推翻拒绝。智能体设置为直接拒绝时，只有完全访问和工具白名单能放行。
+- 一次操作涉及多项时，每一项都允许过才不再询问。
+- 每次操作都重新读取会话设置，修改后立即生效。打开完全访问时，正在等待的审批一起通过。
+- 创建智能体要用户确认方案，不能记住，只有完全访问时直接创建。打开完全访问之前已经显示的方案仍然由用户确认。
+- 子会话创建时复制来源会话的全部设置，之后各自独立。
+
+### 用 git 管理代码
+
+智能体通过 `bash` 执行 git，规则写在工具说明里，具体步骤在技能 `skills/git_version_control.md`：
+
+- 系统新建的工作目录：没有仓库时先 `git init`，每完成一部分就提交到本地。
+- 用户指定的已有目录：用户要求时才提交。
+- 推送、改写提交和丢弃改动，都要用户要求。推送和会丢代码的命令还按高危命令审批，规则在 `domain/command_risk.py`：`push`、`reset --hard`、`clean`、`checkout` 和 `restore` 覆盖文件、`branch -D`、`stash drop`、强制的 `switch`、`rm`、`worktree remove`，以及 `reflog expire`。
+- `git checkout <文件名>` 不写 `--` 时和切换分支无法区分，不会询问。
+
+`bash` 把 `GIT_CEILING_DIRECTORIES` 设为 `workspace.root`。受管目录没有仓库时，git 不会找到外层的仓库。需要密码或编辑器的 git 命令会立即失败。
+
+更换 `workspace.root` 时，停止服务，把原来的目录整个移到新位置，再启动。受管目录的路径按当前配置计算，不用修改数据库。
+
+## 知识库
+
+用户上传资料，智能体回答时用工具查找并注明出处。支持 PDF、DOCX、Markdown、TXT、HTML 和 CSV。扫描版 PDF 没有文字，需要先做文字识别。
+
+**处理资料。** 上传后立即返回，后台同时处理最多两份，状态保存在 MongoDB，进程重启后继续：
+
+```
+保存原文件 → 解析（单独的子进程，最长 3 分钟）→ 按标题和段落切分
+→ 保存段落 → 计算向量（配置了向量服务时）→ 可以使用
 ```
 
-运行时由 `infra/config.py` 完成构建与事件总线注入：
+- 同一个知识库里内容相同的文件只保存一份。
+- 向量计算失败时，资料仍然可以用关键词查到，用户可以重试。
+- 每份资料不超过 50 MiB、200 万字，每个用户最多 10000 段。
+
+**检索。** 关键词使用 BM25，向量使用余弦相似度，两边的名次合并后取前 8 段。没有配置向量服务或服务出错时，只用关键词。
+
+索引在内存里，按用户建立，第一次查找时从 MongoDB 读取，之后只更新变化的资料。用真实的 Markdown 文档测量，带 1024 维向量时 5000 段约占 50 MB，一次查找不到 10 毫秒（不含向量服务的时间）。
+
+**向量服务。** 在配置的 `knowledge.embedding` 里填写，兼容 OpenAI 的 `/embeddings` 接口即可，例如百炼，或本机的 Ollama。使用外部服务时，资料的内容和查找的问题会发给它。更换 `base_url` 或 `model` 后，启动时重新计算全部向量。
+
+**范围。** `StartRun` 的 `options.knowledge` 决定这次运行可以查哪些：全部、指定的几个，或者不查。指定的知识库都已删除时什么都查不到，不会变成全部。请来的智能体使用相同的范围。智能体只能看到这个范围里的知识库名称和说明，查找和阅读都会再检查一次。
+
+## 模型
+
+`llm.providers` 配置模型服务，目前验证过 DeepSeek 的接口格式。智能体的 `metadata.model_kind` 为 `vlm` 时使用 `vision_model`，可以查看图片。
+
+- 连接超时 10 秒，首次输出 180 秒，输出中断 90 秒，总计 900 秒。
+- 正文开始之前最多重试 3 次，正文开始之后不重发。只重试当前这次调用，不重跑工具。
+- 图片先上传到模型服务，再用文件编号引用，不进入提示词、记忆和事件，运行结束时删除。支持 JPEG、PNG、GIF、WebP，单张最大 64 MiB。
+
+上下文的构建、压缩和用量统计见 [CONTEXT_RUNTIME.md](CONTEXT_RUNTIME.md)。
+
+## 模型性能
+
+任务里的每次模型调用结束后，在后台写入 MongoDB，供前端的「性能」页面使用。不经过 Redis 和事件流，写入失败只记日志，不影响任务。
+
+| 集合 | 内容 | 用途 |
+| --- | --- | --- |
+| `model_calls` | 每次调用一条 | 重新累计 |
+| `model_call_hours` | 按用户、模型和小时累计的计数 | 页面查询，耗时和调用次数无关 |
+| `model_call_versions` | 累计使用的指标版本 | 判断是否需要重新累计 |
+
+- 首 token 时间在模型网关里测量：从发出请求到第一个有效片段，包括思考内容和工具调用。重试时只算最后一次请求。
+- P95 用计数桶估算，相邻两个桶的上限相差约 4%，结果的误差不超过 2%。桶在 `application/metrics/histogram.py`。
+- 缓存命中率按 token 总数计算，读取模型服务返回的 `usage`。没有返回命中数量时记为空，不当作 0。
+- 时区与 UTC 相差不是整小时时，分组边界上的调用按整点归入相邻的一组。
+- 记录包含模型、用途、状态、耗时和 token 数，不包含提示词和回复，90 天后自动删除。删除会话不会删除记录。
+- 记忆提取的调用不统计。
+
+增加指标时，在 `application/metrics/definitions.py` 的 `METRICS` 里加一项，接口和前端都不用改。增加指标或修改 `version` 后，下次启动会用 `model_calls` 重新累计，以前的数据也会显示。需要新的测量内容时，再修改 `application/ports/metrics.py` 的 `CallMetrics`。
+
+## 导出训练数据
+
+把任务的完整过程导出成 OpenAI 微调的格式，包括系统提示词、工具定义、工具调用和结果。
+
+**保存过程。** 每次模型调用成功后，在后台把实际发送的内容和回复写入 `training_turns` 集合，每次调用一条。
+
+- 同一段执行只保存新增的消息，内容压缩后保存。一次任务的大小大约是它的事件的三分之一。
+- 写入失败只记日志，不影响任务。缺少任何一次调用的执行不导出。
+- 发给模型的图片另外保存在 `storage.root` 的 `training` 目录，每个任务各存一份。模型服务里的图片在任务结束后就删除了，工作目录里的图片也可能修改。
+- 和任务一起删除。配置 `training.record` 设为 `false` 后不再保存，以后也不能导出这段时间的任务。
+- 只支持原生工具调用方式，JSON 方式不保存。规划智能体最后的汇总和历史压缩不使用工具，也不保存。
+
+**导出内容。** ZIP 里有：
+
+```
+train.jsonl                  训练数据
+files/<摘要>/<文件名>         数据引用的图片和文件，相同的内容只放一份
+manifest.json                每一行来自哪个任务和智能体、用到哪些文件，以及没有导出的内容和原因
+```
+
+| 格式 | 一行 | 字段 |
+| --- | --- | --- |
+| `openai_sft` | 一个智能体的一段执行。历史压缩后分成几行 | `messages`、`tools` |
+| `openai_rft` | 一个智能体的一段执行 | `messages` 到任务开头为止；`tools`；给评分程序用的 `reference_answer`、`reference_tool_calls`、`trajectory`（完整过程）、`outcome`（状态、好评差评、调用和失败次数） |
+
+- `openai_sft` 里 `weight` 为 0 的回复不参与训练：参数不是 JSON 的工具调用、没有完成任务被系统提醒的回复，以及压缩前的行里已经出现过的回复。工具执行失败后改正的过程保留。
+- 默认只导出执行成功的任务。`include_failed` 包括失败的，`include_reasoning` 在回复里加上 `reasoning_content`，它不是 OpenAI 的字段，给开源的训练工具使用。
+- 模型看到的图片写成 `{"type": "image_url", "image_url": {"url": "files/…/图.png"}}`。用户上传的附件在提示词、工具参数和结果里的位置，也换成 `files/` 开头的相对路径。
+- 没有保存图片内容的执行不导出，例如这个功能上线之前的任务。附件已经删除时，文字照常导出，保留它在工作目录里的位置。
+- 智能体自己创建的文件不单独导出，内容在它的工具调用里。
+- 工具超过 128 个的执行不导出。
+- 配置里的密钥，以及能识别的令牌和密码会遮盖，规则和 Langfuse 相同，在 `infra/observability/secrets.py`。
+- 图片和文件原样导出，不遮盖。
+- 一次最多 500 个任务，图片和文件一共不超过 1 GB。
+
+**上传到 OpenAI。** OpenAI 只接受公网地址或 base64 的图片，不接受相对路径，每行最多 10 张，每张不超过 10 MB，不支持 GIF。上传前在解压后的目录里转换：
 
 ```python
-bus = EventBus()
-factory = ToolEventFactory(prefix="infra")._build()._resigister_bus(bus)
+import base64, json, mimetypes
+from pathlib import Path
+
+with open("upload.jsonl", "w", encoding="utf-8") as output:
+    for line in Path("train.jsonl").read_text(encoding="utf-8").splitlines():
+        row = json.loads(line)
+        for message in row["messages"] + row.get("trajectory", []):
+            for part in message["content"] if isinstance(message.get("content"), list) else []:
+                if part["type"] == "image_url":
+                    path = Path(part["image_url"]["url"])
+                    data = base64.b64encode(path.read_bytes()).decode()
+                    part["image_url"]["url"] = f"data:{mimetypes.guess_type(path.name)[0]};base64,{data}"
+        output.write(json.dumps(row, ensure_ascii=False) + "\n")
 ```
 
-
-### 工具调用链
-
-1. ReACT executor 在 `_think()` 中生成 `tool_calls`。
-2. `AgentBase._execute_tools()` 并发执行本轮 tool calls。
-3. `AgentBase._run_one()` 通过事件工厂发布工具 called 事件：
-   ```python
-   await self.tool_factory.tool(tc.tool_name).emit_called(
-       {**tc.arguments, "agent_id": self.id}
-   )
-   ```
-4. `On_bind` 找到对应工具实现并执行。
-5. 工具实现返回 `factory.tool(name).succeeded(respond)` 或 `failed(respond)`。
-6. `tools_attach_methods.py` 中的 `*.succeeded` / `*.failed` 统一回调：
-   ```python
-   await agent.on_tool_call(tool_name=..., success=True, respond=...)
-   ```
-7. `AgentBase.on_tool_call()` 更新 executor 自己的 state 与 memory。
-
-
-### 工具实现绑定
-
-单工具事件绑定：
+**调用方式。** 现在通过 `TrainingService` 导出，页面使用它。`application/training/service.py` 的 `TrainingExportService` 不依赖 gRPC 和 HTTP，命令行工具可以直接调用：
 
 ```python
-@on_tool.on(factory.tool("bash").called())
-async def bash_called(**kwargs) -> Event:
-    command = kwargs.get("command", "")
-    agent_id = kwargs.get("agent_id", "")
-    ...
+query = TrainingQuery(format="openai_sft", since=time.time() - 7 * 86400)  # 不填 owner_id 时包括所有用户
+with open("train.zip", "wb") as output:
+    summary = await container.training.export(query, output)
 ```
 
-模式匹配绑定：
+增加格式时，在 `application/training/formats.py` 写一个类并加到 `FORMATS`。
 
-```python
-@on_tool.on_pattern("*.succeeded")
-async def on_tool_success(**kwargs):
-    agent_id = kwargs.get("agent_id")
-    agent = agent_dict.get(agent_id)
-    await agent.on_tool_call(...)
+## 文件和部署
+
+- 工作目录由本服务创建在 `workspace.root`（默认是 AgentHub 旁边的 `AgentHub-workspaces`），或者使用用户填写的本机目录。后者必须在 `workspace.allowed_roots` 里。
+- 对外只使用工作目录编号和相对路径，不返回本机路径。符号链接不能指到目录外面。
+- 其他人的工作目录、文件和部署按不存在处理。
+- 部署使用 8200–8399 端口，监听所有网卡，没有登录校验。30 分钟没有访问心跳，或运行满 6 小时会自动停止；服务重启后需要重新部署。
+
+## Langfuse
+
+填写 `langfuse.base_url` 和两个密钥后启用。一次运行对应一条记录，包含每个智能体、模型调用和工具调用。
+
+- `content: full` 上报完整内容，`metadata` 只报模型、耗时、token、工具名和错误。`env: prod` 只能用 `metadata`。
+- 配置里的密钥在上报前遮盖。
+- 在后台发送，Langfuse 不可用时只丢失监控数据，不影响任务。
+
+## 契约
+
+`.proto` 文件在 `../proto/agentflow/v1/`，修改后重新生成两边的代码：
+
+```bash
+PYTHON=$PWD/.venv/bin/python bash ../scripts/generate-proto.sh
 ```
 
-单事件绑定用于具体工具实现；模式绑定用于统一成功 / 失败回调、日志、中间件等横切逻辑。
+业务错误转换成 gRPC 状态：参数错误为 `INVALID_ARGUMENT`，不存在或不属于当前用户为 `NOT_FOUND`，状态冲突为 `FAILED_PRECONDITION`，MongoDB、Redis 或模型不可用为 `UNAVAILABLE`。
 
+## 测试
 
-### 工具执行前的人类确认
-
-
-
-
-如果某些工具在执行前需要人类确认，例如 `bash`、文件写入、外部发送、删除、发布等
-
-在`Tool`中添加` metadata={"require_human_confirm": True}`如
-
-```python
-from domain.tool import Tool
-
-BASH = Tool(
-    name="bash",
-    description="执行 bash 命令，执行前会审核高危命令和工作路径",
-    field="system",
-    input_schema={
-        "type": "object",
-        "properties": {
-            "command": {"type": "string", "description": "要执行的 bash 命令"}
-        },
-        "required": ["command"],
-    },
-    metadata={"require_human_confirm": True}
-)
+```bash
+.venv/bin/pip install -r requirements-dev.txt
+.venv/bin/python -m pytest -q
+PYTHON=$PWD/.venv/bin/python bash ../scripts/check-agent-flow.sh
 ```
 
-可自行编辑人工交互行为函数，并绑定到工具上，如
-
-绑定事件，事件名为`human.{tool_name}`,如
-```python
-@on_tool.on(Event("human.bash"))
-async def confirm(**kwargs) -> Event:
-```
-
-其中`kwargs`包含
-
-```python
-{
-    "tool_name": tool_name,
-    "called_event_name": event.name,
-    "arguments": arguments, # arguments包含工具input_schema 与 agent_id
-}
-```
-
-通用用户确认函数为
-`ask_human_input`
-
-
-
-## 上下文管理流程
-
-### 流程示意图
-
-![alt text](assets/上下文管理.png)
-
-### 涉及文件
-
-1. `domain/context/context.py`
-   - 定义 `ContextEngine`。
-   - 按 providers 注册顺序拼接 prompt。
-
-2. `domain/context/providers.py`
-   - 定义通用 providers。
-   - 包括 `UserPromptProvider`、`StateProvider`、`AvailableToolsProvider`、`HistoryProvider`、`ToolOutputProvider`。
-
-3. `domain/agent/plan/providers.py`
-   - 定义 Plan 模式专属 providers。
-   - 包括 `ExecutorStatusProvider`、`PlanStepPromptProvider`、`PlanObservationProvider`。
-
-4. `domain/context/strategy.py`
-   - 定义上下文策略和 `|` 管道组合。
-
-5. `domain/memory/short/default_short_term_memory.py`
-   - 默认短期记忆实现。
-
-
-### Provider 分类
-
-静态 Provider：数据来自传入的 state，不直接读取 memory。
-
-| Provider | 文件 | 注入内容 |
-|---|---|---|
-| `UserPromptProvider` | `domain/context/providers.py` | 用户原始需求 |
-| `StateProvider` | `domain/context/providers.py` | 当前执行状态 |
-| `AvailableToolsProvider` | `domain/context/providers.py` | 当前可用工具列表 |
-| `AvailableExecutorsProvider` | `domain/agent/plan/providers.py` | PlanAgent 可用执行者名称与能力描述 |
-| `ExecutorStatusProvider` | `domain/agent/plan/providers.py` | Orchestrator 中的 executor 状态 |
-| `PlanStepPromptProvider` | `domain/agent/plan/providers.py` | 单个计划步骤的执行 prompt |
-| `PlanObservationProvider` | `domain/agent/plan/providers.py` | 已完成 / 失败 / 跳过步骤 observation |
-
-动态 Provider：数据来自 `ShortTermMemory`，并经过 strategy 处理。
-
-| Provider | 记忆字段 | 默认策略 |
-|---|---|---|
-| `ToolOutputProvider` | `tool_respond` | `FullHistoryStrategy()` |
-| `HistoryProvider` | `agent_history` | `FullHistoryStrategy()` |
-
-
-### ContextEngine 组装
-
-ReACT executor 使用执行型上下文：
-
-```python
-providers = [
-    UserPromptProvider(),
-    StateProvider(),
-    AvailableToolsProvider(["system", "search", "memory", "write_agent"]),
-    HistoryProvider(memory, "agent_history", FullHistoryStrategy()),
-    ToolOutputProvider(memory, "tool_respond", FullHistoryStrategy()),
-]
-
-engine = ContextEngine(providers=providers, memory=memory)
-```
-
-PlanAgent 使用编排型上下文：
-
-```python
-plan_providers = [
-    UserPromptProvider(),
-    StateProvider(),
-    ExecutorStatusProvider(),
-    PlanObservationProvider(),
-    HistoryProvider(memory, "agent_history", FullHistoryStrategy()),
-    ToolOutputProvider(memory, "tool_respond", FullHistoryStrategy()),
-]
-
-plan_engine = ContextEngine(providers=plan_providers, memory=memory)
-```
-
-PlanOrchestrator 给 executor 构造单步任务 prompt 时使用：
-
-```python
-step_context_engine = ContextEngine(
-    providers=[PlanStepPromptProvider()],
-    memory=memory,
-)
-```
-
-
-## Agent 体系
-
-### 流程示意图
-
-![alt text](assets/编排者执行者流.png)
-
-### AgentBase
-
-文件：`domain/agent_base.py`
-
-`AgentBase` 是 ReACT executor 的基础类，负责：
-
-- 保存 agent 自己的 `states`。
-- 通过 `ContextEngine.build(state)` 构造 prompt。
-- 调用 LLM 生成结构化决策。
-- 解析 `tool_calls`。
-- 通过 `ToolEventFactory` 发布工具调用事件。
-- 在 `on_tool_call()` 中接收工具执行结果，更新自身 state 和 memory。
-
-`AgentBase` 不持有 `EventBus`。工具事件总线由 `ToolEventFactory` 和 `infra/config.py` 注入。
-
-
-### ReACT Executor Agent
-
-示例：`domain/agent/write/writeAgent.py`
-
-`WriteAgent` 继承 `AgentBase`，重写 `_build_agent_prompt()`，继续复用：
-
-- 工具注册工厂
-- ContextEngine
-- memory
-- 工具事件回调 `on_tool_call()`
-
-executor 的执行入口仍然是：
-
-```python
-await executor.start(prompt)
-```
-
-
-### PlanAgent
-
-文件：`domain/agent/plan/planAgent.py`
-
-`PlanAgent` 不再是工具，也不再执行工具调用。它是 planner 能力对象，负责：
-
-- `generate_plan(state, executor_ids)`：生成结构化计划。
-- `replan_after_observation(plan, state)`：根据 observation 判断 continue / replan / finish。
-- `summarize_result(state)`：汇总最终结果。
-
-计划结构：
-
-```json
-{
-  "steps": [
-    {
-      "step_id": "A",
-      "title": "读 README",
-      "detail": "读取 README 并提取项目说明",
-      "executor_id": "writer_001",
-      "depends_on": []
-    }
-  ]
-}
-```
-
-
-### PlanOrchestrator
-
-文件：`domain/agent/plan/orchestrator.py`
-
-`PlanOrchestrator` 是多 Agent 编排者，持有：
-
-- `planner: PlanAgent`
-- `executors: dict[str, AgentBase]`
-- `state: OrchestratorState`
-- `step_context_engine: ContextEngine`
-- `event_bus: EventBusPort | None`
-
-`OrchestratorState` 是编排状态，不替代 executor agent 自己的 `states`：
-
-```python
-@dataclass
-class OrchestratorState:
-    prompt: str = ""
-    executors: dict[str, dict] = field(default_factory=dict)
-    plan: dict = field(default_factory=dict)
-    current_step: dict | None = None
-    final: str = ""
-    is_finished: bool = False
-    finish_reason: str = ""
-```
-
-`PlanOrchestrator` 的完整入口：
-
-```python
-await orchestrator.start(prompt)
-```
-
-执行流程：
-
-1. `_dispatch({"event_dispatch": "workflow.started", "playload": {...}})` 初始化编排状态。
-2. 调用 `planner.generate_plan(...)` 生成计划。
-3. `_dispatch({"event_dispatch": "plan.generated", "playload": {"plan": plan}})` 保存计划快照。
-4. 按 `depends_on` 找出 ready steps。
-5. 同一轮 ready steps 使用 `asyncio.gather()` 并发执行。
-6. 每个 executor 收到局部 step state 生成的 prompt，不写共享 `current_step`。
-7. executor 完成后同步读取 executor state，写入 step observation。
-8. wave 完成后 `_dispatch({"event_dispatch": "wave.completed", ...})` 刷新编排快照。
-9. 调用 `planner.replan_after_observation(...)` 动态判断是否继续、更新 pending step 或提前结束。
-10. 所有步骤完成后调用 `planner.summarize_result(...)`，写入 final。
-
-
-### Orchestrator State Dispatch
-
-Orchestrator 内部状态统一通过 `_dispatch(action)` 更新。
-
-action 结构：
-
-```python
-{
-    "event_dispatch": "workflow.started",
-    "playload": {
-        "prompt": "用户需求"
-    }
-}
-```
-
-当前支持的 `event_dispatch`：
-
-- `workflow.started`
-- `plan.generated`
-- `wave.completed`
-- `plan.replanned`
-- `workflow.finished`
-
-注意：这里的 `playload` 是当前代码中的字段名。
-
-
-## 多 Agent 编排示例
-
-```python
-from domain.agent.plan.orchestrator import OrchestratorState, PlanOrchestrator
-from domain.agent.plan.planAgent import PlanAgent
-from domain.agent.plan.providers import PlanStepPromptProvider
-from domain.agent.write.writeAgent import WriteAgent
-from domain.context.context import ContextEngine
-
-planner = PlanAgent(
-    id="planner_001",
-    name="Planner",
-    llm=llm_client,
-    context=plan_engine,
-)
-
-writer_001 = WriteAgent(
-    id="writer_001",
-    name="Writer 1",
-    llm=llm_client,
-    context=engine,
-)
-
-step_context_engine = ContextEngine(
-    providers=[PlanStepPromptProvider()],
-    memory=memory,
-)
-
-orchestrator = PlanOrchestrator(
-    planner=planner,
-    executors={"writer_001": writer_001},
-    state=OrchestratorState(),
-    step_context_engine=step_context_engine,
-    event_bus=bus,
-)
-
-await orchestrator.start("请分析项目并生成总结")
-print(orchestrator.state.final)
-```
-
-
-## 目录速览
-
-FastAPI 后端接口、请求体、SSE 事件和启动方式请跳转到：[api/README.md](api/README.md)。
-
-```text
-api/
-  index.py                         # FastAPI app、CORS、/health、业务路由挂载
-  README.md                        # FastAPI 接口与启动说明
-  core/
-    config.py                      # API 配置、MongoDB、CORS origins
-    dependencies.py                # ServiceContainer 与依赖注入
-  tools/
-    router.py                      # 工具查询、上传、删除
-    schemas.py                     # 工具 API 请求体
-  contexts/
-    router.py                      # ContextEngine catalog、创建、查询、删除
-    schemas.py                     # Context API 请求体
-  agents/
-    router.py                      # Agent 查询、创建、删除
-    schemas.py                     # Agent API 请求体
-  runs/
-    router.py                      # React/Plan run、SSE、确认、中断
-    schemas.py                     # Run API 请求体
-  conversations/
-    router.py                      # 会话、消息、会话消息启动 run、删除会话
-    schemas.py                     # 会话 API 请求体
-
-application/
-  services/
-    tools.py                       # 工具加载、上传、删除与事件 spec 刷新
-    contexts.py                    # ContextEngine catalog、模板、provider/strategy 管道组装
-    agents.py                      # Planner/Executor 工厂与运行时实例管理
-    runs.py                        # React/Plan run 创建、执行、取消、历史写回
-    conversations.py               # 会话与消息管理
-    events.py                      # 前端 SSE 事件持久化、队列与格式化
-    llm_streaming.py               # LLM 流式输出转前端事件
-  events/
-    bridge.py                      # 内部事件到前端 SSE 的桥接
-    human_confirmation.py          # 网页人类确认 pending/resolve 管理
-    schemas.py                     # 前端事件 payload 构造
-  agent/
-    bash_agent.py                  # bash ReACT agent 应用示例
-    story_write_agent.py           # 故事写作 ReACT agent 应用示例
-    orchestrator_executors.py      # 编排者-执行者应用示例
-
-domain/
-  agent_base.py                    # ReACT executor 基类
-  tool.py                          # Tool / Tool_respond
-  event.py                         # Event / EventBusPort / ToolEventFactory
-  state.py                         # Agent_state / Plan / PlanStep
-  runtime_hooks.py                 # 运行时端口：工具事件观察、人类确认、run context
-  agent/
-    plan/
-      planAgent.py                 # Planner 能力对象
-      orchestrator.py              # 多 Agent 编排者
-      providers.py                 # Plan 专属 providers
-  context/
-    context.py                     # ContextEngine
-    providers.py                   # 通用 providers
-    strategy.py                    # Context strategies
-  memory/
-    short/
-      default_short_term_memory.py
-
-infra/
-  config.py                        # 运行时依赖装配
-  eventbus.py                      # EventBus 具体实现
-  event_bind.py                    # 事件绑定器
-  LLM/
-    LLM_infra.py                   # LLM 客户端与流式基础能力
-  db/
-    mongodb.py                     # MongoDB + 内存 fallback 文档存储
-    milvus_rag.py                  # Milvus/RAG 基础设施
-  context/
-    db_strategy.py                 # 文件/数据库相关 context strategy
-  tool/
-    builtin/
-      declare.py                   # 通用工具声明
-      system.py                    # bash 工具声明和实现
-      story_write.py               # 写作工具声明、注册和实现
-    tools_attach_methods.py        # 通用中间件与工具成功/失败回调
-    common_func.py                 # 工具事件辅助函数
-```
-
-## Redis 运行时
-
-事件服务使用 `redis.asyncio` 和 Redis Streams，配置为 `REDIS_URL`、`REDIS_KEY_PREFIX`
-（参见根目录 `redis.env.example`）。`publish()` / `no_store_publish()` 以及运行创建、
-查询和取消均为异步接口。工具内部事件总线保持原有机制；前端镜像需要等待 Redis 写入。
-
-`GET /api/runs/{run_id}/events` 支持 `Last-Event-ID`，不会在第一条终态历史事件处结束，
-而是保持连接并发送心跳。事件由 Redis Stream 消费组异步归档到 Mongo；完整历史缓存按用户/服务身份隔离，闲置两天过期。
-运行状态仍以 Mongo 为准，RunStateCache 保持先写 DB、再失效/回填缓存。
-SSE 同时支持 `last_id` 查询参数，游标为带代次的不透明字符串；详情见 [事件缓存与归档](../im_backend/README.md#事件缓存与异步归档v3)。
-部署、续传和验证方式见 [IM 后端说明](../im_backend/README.md#redis-运行时第一阶段)。
-
-## VLM 与临时委托
-
-创建或编辑 Executor 时可选择 `LLM / VLM`，保存为 `metadata.model_kind`；旧记录默认 `llm`，Planner 仅支持 LLM。VLM 使用 `deepseek-flash` 和已有的 `LLM_Client`，配置 `DEEPSEEK_API`，可用 `DEEPSEEK_BASE_URL` 覆盖默认地址 `https://api.deepseek.com`。普通 LLM 继续使用原有配置。
-
-图片沿用聊天附件上传和历史文件选择入口。当前消息、回复/引用消息中的图片自动加载；普通聊天历史只保留图片引用，VLM 可调用 `load_images` 再次查看。工作目录内新生成的图片可直接按路径加载，本次不自动登记进历史文件列表。
-
-两个内置工具的调用参数：
-
-```json
-{"tool_name":"delegate_agent","arguments":{"agent_type":"vlm","task":"提取图片中的表格，保留列名","images":[{"kind":"upload","value":"本地聊天文件ID"}]}}
-```
-
-```json
-{"tool_name":"load_images","arguments":{"images":[{"kind":"path","value":"output/chart.png"},{"kind":"url","value":"https://example.com/image.png"}]}}
-```
-
-`delegate_agent` 的 `agent_type` 支持 `react`、`vlm`，`images` 可省略；`react` 不接受图片。临时子智能体使用独立上下文和记忆，只接收明确传入的任务与图片，不继承聊天历史。其工具限于默认模板工具与父智能体工具的交集，禁止再次委托；VLM 另外具备 `load_images`。子智能体结果作为工具反馈返回，运行事件归入父任务，不创建独立聊天回复或持久化 Agent。
-
-所有图片均先上传至 DeepSeek Files API，推理只传 `file_id`，Base64 不进入提示词、记忆和事件。上传支持 JPEG、PNG、GIF、WebP，单图上限 64 MiB；聊天附件本身的 100 MiB 上传上限不代表模型可读取同样大小的图片。相同任务及其子智能体按图片内容复用上传结果，结束、失败或取消时清理远端文件，并设置 24 小时过期兜底。图像 token 按每图 1024 tokens 的保守上界估算，单独展示。
-
-独立脚本可显式注入图片能力（需像现有脚本一样设置 `agent_flow` 导入路径）：
-
-```python
-import asyncio
-
-from domain.agent.vlm import Vlm
-from infra.config import vlm_client
-from infra.LLM.images import ImageRuntime
-from infra.tool.builtin import system, ask_user, delegate_agent
-import infra.tool.tools_attach_methods
-from infra.context.runtime import bind_context_runtime
-
-images = ImageRuntime(vlm_client)
-agent = Vlm(id="vision", name="图像解析", llm=vlm_client,
-            work_path="/absolute/workspace",
-            image_loader=images.load, image_scope=images.scope)
-bind_context_runtime(agent)
-async def main():
-    await agent.start("描述图中的趋势", images=[{"kind": "path", "value": "chart.png"}])
-
-asyncio.run(main())
-```
-
-这里的 `upload` 引用由 IM 任务按当前会话解析；独立脚本使用工作目录路径或公网 URL。
-
-委托的创建、工具范围限制、执行和清理统一实现在 `infra/tool/builtin/delegate_agent.py` 的 `DelegateAgentTool` 中。内置 handler 默认使用 `infra.config` 的模型客户端，独立脚本无需创建应用层工厂；也可显式配置：
-
-```python
-from infra.config import llm_client, vlm_client
-from infra.tool.builtin.delegate_agent import DelegateAgentTool
-
-agent.delegate_tool = DelegateAgentTool(
-    text_llm=llm_client, vision_llm=vlm_client, image_runtime=images,
-)
-```
-
-默认委托工具会复用当前任务中使用同一视觉客户端的图片会话；客户端不同则使用自己的会话，避免混用不同账号的远端文件 ID。
-
-IM/API 入口由 `AgentFactoryService` 注入模型、带文件权限解析能力的图片服务，以及可选的 `wrap_llm(base_llm, child, parent)`、`publish_context(name, payload)` 回调。前者接入模型流，后者接入上下文用量与压缩事件；工具模块不导入 application，也不调用工厂的私有方法。独立脚本未注入回调时仍可执行委托并获得结果。
-
-子智能体继承父任务的 `run_id`、当前 `execution_id` 和取消机制，使用独立 `agent_id`，通过 `parent_agent_id`、`temporary=true` 关联轨迹。内部工具结果只回灌子智能体，委托结束后只将最终结果回灌父智能体；不新增子 run 或子 execution，也不持久化恢复子智能体的完整 states/memory。
-
-## 网关调用保护
-
-`LLM_Client` 使用 `LLMCallPolicy` 管理模型网关请求：连接超时 10 秒，首次有效片段超时 180 秒，流停滞超时 90 秒，总预算 900 秒。思考片段和正文都会更新进度，SSE keep-alive 不算有效片段；思考正文不进入决策 JSON 或调用状态。
-
-首次请求之外最多重试 3 次，重试前依次等待 10、15、22.5 秒，总预算包含这些等待。连接异常、超时及 HTTP 408/409/429/5xx 沿用 SDK 的可重试分类；SDK 显式 `x-should-retry` 标记也保留。正文开始后不自动重发，取消立即传播。只重试当前模型请求，不重跑工具，不改变工具参数错误、业务失败反馈或智能体决策解析。
-
-上述策略仅应用到模型请求，模型请求的 SDK 隐式重试关闭；共享客户端的 Files API 超时和重试设置保持不变。可通过构造参数 `call_policy=LLMCallPolicy(...)` 覆盖默认值。
-
-模型调用可以通过可选的同步 `progress` 回调报告元数据；回调不能执行网络 I/O。应用层流式包装器将元数据放入本地缓冲，独立发送 `llm.call.updated` 事件，状态上报异常不会触发重新请求模型。状态事件只包含调用身份、尝试次数、退避时间和失败原因，不包含正文、思考正文或工具参数。
-
-聊天界面只显示“等待输出、重试中、调用失败”。首段正文、正常完成或取消清除等待状态；业务执行和人工问答沿用现有展示。状态事件投影到原有会话事件流，可随事件回放恢复；通过 `call_id`、`status_sequence` 和父子智能体身份区分并发调用，终态和新调用优先于迟到事件。流式正文仍不归档到 MongoDB，也不进入浏览器事件持久化缓存。
+测试使用假模型。涉及完整运行的用例需要 `TEST_MONGO_URL` 和 `TEST_REDIS_URL`，没有设置时跳过。它们会新建数据库和键，只能指向临时实例。

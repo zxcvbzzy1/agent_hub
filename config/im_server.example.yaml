@@ -1,0 +1,22 @@
+# 复制为 config/im_server.yaml 后填写。真实配置不提交到 git。
+# 相对路径以这个文件所在的目录为准。
+env: dev                      # dev 或 prod
+http:
+  listen: 127.0.0.1:8010
+  allowed_origins: []         # 前端与后端不同源时才填写
+agent_flow:
+  address: 127.0.0.1:50051
+  token: ""                   # 必填，与 agent_flow 相同，用 openssl rand -hex 32 生成
+  tls_ca: ""                  # 签发 agent_flow 证书的 CA（PEM），两个服务不在同一台机器时填写
+mongo:
+  url: mongodb://127.0.0.1:27017
+  database: agenthub_im_dev
+redis:
+  url: ""                     # 必填，例如 redis://主机:6379/0
+  key_prefix: agenthub-dev:im # 必须是 agenthub-{env}:im
+auth:
+  session_ttl: 168h
+storage:
+  root: ../data/blobs
+plugins:
+  disabled: []                # 要关闭的插件：content、artifact、mode、question、creation、favorite，默认全部启用

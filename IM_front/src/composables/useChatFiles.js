@@ -3,11 +3,17 @@ import { message } from 'ant-design-vue'
 import { filesApi } from '@/api/files'
 import { createUUID } from '@/utils/uuid'
 
-export function useChatFiles(targetKey) {
-  const drafts = reactive({})
-  function forKey(key) {
-    return drafts[key] ||= { requestId: createUUID(), text: '', items: [], mentions: [], reply: null, quote: null, selection: null }
-  }
+/** 消息里的附件，放回输入框时直接使用，不用再上传。 */
+export function fileItem(part) {
+  return { key: createUUID(), file: { file_id: part.file_id, original_name: part.name, size: part.size }, name: part.name,
+    size: part.size, reused: true, state: part.metadata?.file_status === 'delete' ? 'deleted' : 'ready' }
+}
+
+export function useChatFiles(targetKey, retainedDrafts = null) {
+  const drafts = reactive(retainedDrafts || {})
+  const emptyDraft = () => ({ requestId: createUUID(), attempt: '', text: '', items: [], mentions: [], reply: null, quote: null, selection: null })
+  function forKey(key) { return drafts[key] ||= emptyDraft() }
+  function clearDraft(value) { Object.assign(value, emptyDraft()) }
   function moveDraft(from, key) { drafts[key] = from }
   const draft = computed(() => forKey(targetKey.value))
   const busy = computed(() => draft.value.items.some((item) => item.state !== 'ready'))
@@ -64,5 +70,5 @@ export function useChatFiles(targetKey) {
       }
     }
   }
-  return { draft, busy, forKey, moveDraft, uploadFiles, addExisting, removeItem, retry: uploadItem, markDeleted }
+  return { draft, busy, moveDraft, clearDraft, uploadFiles, addExisting, removeItem, retry: uploadItem, markDeleted }
 }

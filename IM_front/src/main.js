@@ -7,6 +7,9 @@ import { createPinia } from 'pinia'
 import App from './App.vue'
 import router from './router'
 import Antd from 'ant-design-vue'
+import { removeLegacyEventCache } from './utils/legacyEventCache.js'
+
+removeLegacyEventCache()
 
 const app = createApp(App)
 

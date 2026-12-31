@@ -1,0 +1,9 @@
+# 只生成 Go 代码。Python 代码由 scripts/generate-proto.sh 里的 grpc_tools 生成。
+version: v2
+plugins:
+  - local: protoc-gen-go
+    out: im_server/gen
+    opt: paths=source_relative
+  - local: protoc-gen-go-grpc
+    out: im_server/gen
+    opt: paths=source_relative

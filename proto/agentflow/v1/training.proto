@@ -1,0 +1,45 @@
+syntax = "proto3";
+
+package agentflow.v1;
+
+import "google/protobuf/struct.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "agenthub/gen/agentflow/v1;agentflowv1";
+
+// 把任务的完整过程导出成训练数据。
+service TrainingService {
+  // 统计能导出多少内容，以及不能导出的原因。
+  rpc PreviewTrainingExport(PreviewTrainingExportRequest) returns (PreviewTrainingExportResponse);
+  rpc ExportTrainingData(ExportTrainingDataRequest) returns (stream ExportTrainingDataResponse);
+}
+
+message TrainingQuery {
+  string owner_id = 1;                   // 只导出这个用户的任务
+  string format = 2;                     // openai_sft 或 openai_rft
+  repeated string run_ids = 3;           // 为空时按开始时间选择
+  google.protobuf.Timestamp since = 4;
+  google.protobuf.Timestamp until = 5;
+  bool include_failed = 6;               // 包括执行失败的任务
+  bool include_reasoning = 7;            // 包括模型的思考内容
+}
+
+message PreviewTrainingExportRequest {
+  TrainingQuery query = 1;
+}
+
+message PreviewTrainingExportResponse {
+  google.protobuf.Struct item = 1;  // 任务数、行数、token 数、图片和文件的数量和大小，以及没有导出的原因和数量
+}
+
+message ExportTrainingDataRequest {
+  TrainingQuery query = 1;
+}
+
+// ZIP 压缩包，包括数据，以及数据引用的图片和文件。
+message ExportTrainingDataResponse {
+  oneof item {
+    bytes chunk = 1;
+    string sha256 = 2;  // 最后发送
+  }
+}

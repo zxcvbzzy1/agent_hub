@@ -18,7 +18,7 @@ const valid = computed(() => Number.isInteger(draft.run_batch_size) && draft.run
 const names = { waiting: '等待组批', pending: '待处理', classifying: '分类中', extracting: '提取中', publishing: '发布中', finalizing: '结果保存中', completed: '已完成', failed: '失败', deleted: '已删除，等待清理' }
 const categoryNames = { user_preference: '用户偏好', project_state: '项目状态', user_fact: '稳定用户事实', decision: '用户／系统决策', reusable_conclusion: '可复用实验结论' }
 const stageNames = { waiting: '等待', classification: '筛选与分类', extraction: '分类提取与归并', publication: '发布', completed: '完成' }
-const color = (status) => ({ failed: 'red', completed: 'green', waiting: 'default', pending: 'gold', deleted: 'default' }[status] || 'blue')
+const color = (status) => ({ failed: 'error', completed: 'success', waiting: 'default', pending: 'warning', deleted: 'default' }[status] || 'processing')
 const date = (value) => value ? new Date(value * 1000).toLocaleString('zh-CN', { hour12: false }) : '—'
 async function loadSettings() {
   loading.value = true; settingsError.value = false
@@ -124,7 +124,7 @@ onBeforeUnmount(() => { clearInterval(timer); ++listSequence; ++detailSequence }
 <template>
   <div class="generation-layout">
     <section class="generation-panel">
-      <div class="panel-title"><h2>生成配置</h2><a-tag :color="dirty ? 'orange' : 'green'">{{ dirty ? '未保存草稿' : '已保存配置' }}</a-tag></div>
+      <div class="panel-title"><h2>生成配置</h2><a-tag :color="dirty ? 'warning' : 'success'">{{ dirty ? '未保存草稿' : '已保存配置' }}</a-tag></div>
       <p class="muted">先归档原文，再筛选、分类和批量提取。仅处理新 run，已有记忆保持原样。</p>
       <a-alert v-if="settingsError" type="error" message="配置加载失败" show-icon><template #action><a-button size="small" @click="loadSettings">重试</a-button></template></a-alert>
       <a-spin :spinning="loading">
@@ -133,7 +133,7 @@ onBeforeUnmount(() => { clearInterval(timer); ++listSequence; ++detailSequence }
           <label>每批 run 数<a-input-number v-model:value="draft.run_batch_size" :disabled="!saved || saving || draft.mode === 'rules'" :min="1" :max="100" :precision="0" /></label>
           <label>Noul 收录阈值<a-input-number v-model:value="draft.noul_threshold" :disabled="!saved || saving || draft.mode === 'rules'" :min="0" :max="1" :step="0.05" /></label>
         </fieldset>
-        <p class="rule-note">同一账号跨房间、跨会话组批。最早待处理 run 等待满 <strong>24 小时</strong>时，即使数量不足也会处理。成功、失败和取消的 run 均计数。</p>
+        <p class="rule-note">同一账号跨会话组批。最早待处理 run 等待满 <strong>24 小时</strong>时，即使数量不足也会处理。成功、失败和取消的 run 均计数。</p>
         <a-alert v-if="saved && (!server.jev_ready || !server.extraction_ready)" type="warning" show-icon message="模型配置未就绪" :description="`${!server.jev_ready ? 'JEV 凭据未配置。' : ''}${!server.extraction_ready ? '提取模型凭据未配置。' : ''}请在服务端配置后重试失败批次；不会自动切换规则模式。`" />
         <p v-if="saved" class="muted">JEV：{{ server.jev_model }} · {{ server.jev_ready ? '已配置凭据' : '缺少凭据' }}<br>提取：{{ server.extraction_model }} · {{ server.extraction_ready ? '已配置凭据' : '缺少凭据' }}</p>
         <div class="actions"><a-button :disabled="!saved || saving" @click="Object.assign(draft, defaults)">恢复默认</a-button><a-button type="primary" :loading="saving" :disabled="!dirty || !valid" @click="save">保存配置</a-button></div>
@@ -170,7 +170,7 @@ onBeforeUnmount(() => { clearInterval(timer); ++listSequence; ++detailSequence }
         <h3>筛选与分类</h3><p>{{ detail.classified_count }} / {{ detail.candidate_count }} 个候选完成，{{ detail.accepted_count }} 个收录</p>
         <h3>各类别提取进度</h3>
         <div v-for="(name, key) in categoryNames" :key="key" class="category-row"><span>{{ name }}</span><span v-if="detail.category_progress[key]">{{ detail.category_progress[key].completed }} / {{ detail.category_progress[key].total }} 子批 · {{ detail.category_progress[key].status === 'completed' ? '完成' : detail.status === 'failed' ? '暂停（本批失败）' : '提取中' }}</span><span v-else class="muted">{{ detail.stage === 'classification' || detail.stage === 'waiting' ? '等待全批分类完成' : '等待本类提取' }}</span></div>
-        <h3>来源 run</h3><p v-for="source in detail.sources" :key="source.source_id" class="identifier">{{ source.run_id }} · {{ source.run_status }} · {{ source.room_id }} / {{ source.conversation_id }}</p>
+        <h3>来源 run</h3><p v-for="source in detail.sources" :key="source.source_id" class="identifier">{{ source.run_id }} · {{ source.run_status }} · {{ source.conversation_name || source.conversation_id }}</p>
         <h3>候选诊断</h3><p v-if="detail.candidates_truncated" class="muted">展示前 100 条，完整记录保存在数据库中。</p>
         <a-collapse>
           <a-collapse-panel v-for="candidate in detail.candidates" :key="candidate.candidate_id" :header="`${candidate.status === 'accepted' ? '收录' : candidate.status === 'rejected' ? '拒绝' : '等待'} · ${candidate.summary.slice(0, 45)}`">
@@ -186,21 +186,21 @@ onBeforeUnmount(() => { clearInterval(timer); ++listSequence; ++detailSequence }
 
 <style scoped>
 .generation-layout { display: grid; grid-template-columns: 340px minmax(0, 1fr); gap: 22px; align-items: start; }
-.generation-panel { background: #fff; border: 1px solid #e4eaf3; border-radius: 18px; padding: 24px; min-width: 0; }
+.generation-panel { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius-md); padding: 24px; min-width: 0; }
 .panel-title { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
 h2 { font-size: 17px; margin: 0; } h3 { font-size: 15px; margin-top: 26px; }
 small, time, .muted { color: var(--muted); font-size: 12px; line-height: 1.8; }
 .generation-fields { border: 0; padding: 0; margin: 20px 0; display: grid; gap: 18px; min-width: 0; }
 label { display: grid; gap: 8px; font-size: 12px; color: var(--muted); }
 .generation-fields :deep(.ant-input-number), .generation-fields :deep(.ant-select) { width: 100%; }
-.rule-note { padding: 14px; border-radius: 10px; background: #f5f8fd; font-size: 12px; line-height: 1.9; }
+.rule-note { padding: 14px; border-radius: 10px; background: var(--panel-soft); font-size: 12px; line-height: 1.9; }
 .actions { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 16px; }
-.batch-card { border: 1px solid #e4eaf3; border-radius: 12px; padding: 18px; margin-top: 14px; }
+.batch-card { border: 1px solid var(--line); border-radius: 12px; padding: 18px; margin-top: 14px; }
 .batch-counts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-top: 18px; font-size: 12px; color: var(--muted); }
 .batch-counts b { display: block; color: var(--text); font-size: 22px; font-weight: 600; }
-.error-text { font-size: 12px; color: #bd303b; overflow-wrap: anywhere; }
+.error-text { font-size: 12px; color: var(--danger); overflow-wrap: anywhere; }
 .pagination { margin-top: 22px; display: flex; justify-content: flex-end; flex-wrap: wrap; }
-.category-row { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid #edf1f6; font-size: 12px; }
+.category-row { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); font-size: 12px; }
 .identifier { overflow-wrap: anywhere; font-size: 12px; color: var(--muted); line-height: 1.8; }
 .retry { margin-top: 12px; }.candidate-text { white-space: pre-wrap; overflow-wrap: anywhere; }
 @media (max-width: 900px) { .generation-layout { grid-template-columns: minmax(0,1fr); gap: 16px; }.generation-panel { padding: 18px; }.batch-card { padding: 14px; }.panel-title { flex-wrap: wrap; } }

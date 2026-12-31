@@ -1,0 +1,223 @@
+syntax = "proto3";
+
+package agentflow.v1;
+
+import "google/protobuf/struct.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "agenthub/gen/agentflow/v1;agentflowv1";
+
+// 工作目录里的文件、发给智能体的文件、修改记录和部署。
+// 只传编号和相对路径。文件按 256 KiB 分块传输，结束时校验 SHA-256。
+service WorkspaceService {
+  rpc CreateWorkspace(CreateWorkspaceRequest) returns (CreateWorkspaceResponse);
+  rpc DeleteWorkspace(DeleteWorkspaceRequest) returns (DeleteWorkspaceResponse);
+  rpc ListFiles(ListFilesRequest) returns (ListFilesResponse);
+  rpc ReadFile(ReadFileRequest) returns (stream ReadFileResponse);
+  rpc WriteFile(stream WriteFileRequest) returns (WriteFileResponse);
+
+  rpc ListMissingInputFiles(ListMissingInputFilesRequest) returns (ListMissingInputFilesResponse);
+  rpc UploadInputFile(stream UploadInputFileRequest) returns (UploadInputFileResponse);
+  rpc DeleteInputFile(DeleteInputFileRequest) returns (DeleteInputFileResponse);
+
+  rpc ApplyEdit(ApplyEditRequest) returns (ApplyEditResponse);
+  rpc SaveText(SaveTextRequest) returns (SaveTextResponse);
+
+  rpc ListDeployments(ListDeploymentsRequest) returns (ListDeploymentsResponse);
+  rpc StopDeployment(StopDeploymentRequest) returns (StopDeploymentResponse);
+  rpc RestartDeployment(RestartDeploymentRequest) returns (RestartDeploymentResponse);
+  rpc KeepAliveDeployment(KeepAliveDeploymentRequest) returns (KeepAliveDeploymentResponse);
+  rpc DownloadDeployment(DownloadDeploymentRequest) returns (stream DownloadDeploymentResponse);
+}
+
+message WorkspaceRef {
+  string workspace_id = 1;
+  string owner_id = 2;
+}
+
+message CreateWorkspaceRequest {
+  string owner_id = 1;
+  string path = 2;  // 可选，agent_flow 所在机器上的已有目录，必须在允许的范围内
+}
+
+message CreateWorkspaceResponse {
+  string workspace_id = 1;
+  bool managed = 2;  // 由系统创建的目录，删除时会清除文件
+}
+
+message DeleteWorkspaceRequest {
+  WorkspaceRef workspace = 1;
+}
+
+message DeleteWorkspaceResponse {}
+
+message FileInfo {
+  string path = 1;
+  bool is_dir = 2;
+  int64 size = 3;
+  google.protobuf.Timestamp modified_at = 4;
+  string sha256 = 5;  // 只在读取文件时返回
+}
+
+message ListFilesRequest {
+  WorkspaceRef workspace = 1;
+  string path = 2;
+  bool recursive = 3;
+}
+
+message ListFilesResponse {
+  repeated FileInfo files = 1;
+}
+
+message ReadFileRequest {
+  WorkspaceRef workspace = 1;
+  string path = 2;
+}
+
+message ReadFileResponse {
+  oneof item {
+    FileInfo info = 1;  // 最先发送
+    bytes chunk = 2;
+  }
+}
+
+message WriteFileHeader {
+  WorkspaceRef workspace = 1;
+  string path = 2;
+  // 读取时的摘要，文件已被修改就拒绝写入。空字符串表示文件必须还不存在，不设置表示直接覆盖。
+  optional string base_sha256 = 3;
+}
+
+message WriteFileRequest {
+  oneof item {
+    WriteFileHeader header = 1;  // 最先发送
+    bytes chunk = 2;
+    string sha256 = 3;  // 最后发送
+  }
+}
+
+message WriteFileResponse {
+  string sha256 = 1;
+}
+
+message InputFileRef {
+  string file_id = 1;
+  string sha256 = 2;
+}
+
+message ListMissingInputFilesRequest {
+  string owner_id = 1;
+  repeated InputFileRef files = 2;
+}
+
+message ListMissingInputFilesResponse {
+  repeated string file_ids = 1;
+}
+
+message UploadInputFileHeader {
+  string owner_id = 1;
+  string file_id = 2;
+  string name = 3;
+  string mime_type = 4;
+}
+
+message UploadInputFileRequest {
+  oneof item {
+    UploadInputFileHeader header = 1;  // 最先发送
+    bytes chunk = 2;
+    string sha256 = 3;  // 最后发送
+  }
+}
+
+message UploadInputFileResponse {}
+
+message DeleteInputFileRequest {
+  string owner_id = 1;
+  string file_id = 2;
+}
+
+message DeleteInputFileResponse {}
+
+message ApplyEditRequest {
+  WorkspaceRef workspace = 1;
+  string edit_id = 2;
+}
+
+message ApplyEditResponse {
+  google.protobuf.Struct result = 1;
+}
+
+message SaveTextRequest {
+  WorkspaceRef workspace = 1;
+  string path = 2;
+  string content = 3;
+  string base_sha256 = 4;  // 可选，读取时内容的摘要
+}
+
+message SaveTextResponse {
+  google.protobuf.Struct result = 1;
+}
+
+message Deployment {
+  string deployment_id = 1;
+  string workspace_id = 2;
+  string run_id = 3;
+  string agent_id = 4;
+  string kind = 5;  // static 或 command
+  string title = 6;
+  string url = 7;
+  int32 port = 8;
+  string status = 9;
+  string command = 10;
+  string command_template = 11;
+  string entry = 12;
+  string error = 13;
+  google.protobuf.Timestamp created_at = 14;
+  google.protobuf.Timestamp last_seen = 15;
+}
+
+message ListDeploymentsRequest {
+  string owner_id = 1;
+}
+
+message ListDeploymentsResponse {
+  repeated Deployment deployments = 1;
+}
+
+message StopDeploymentRequest {
+  string owner_id = 1;
+  string deployment_id = 2;
+}
+
+message StopDeploymentResponse {
+  Deployment deployment = 1;
+}
+
+message RestartDeploymentRequest {
+  string owner_id = 1;
+  string deployment_id = 2;
+}
+
+message RestartDeploymentResponse {
+  Deployment deployment = 1;
+}
+
+message KeepAliveDeploymentRequest {
+  string owner_id = 1;
+  string deployment_id = 2;
+}
+
+message KeepAliveDeploymentResponse {}
+
+message DownloadDeploymentRequest {
+  string owner_id = 1;
+  string deployment_id = 2;
+}
+
+// ZIP 压缩包。
+message DownloadDeploymentResponse {
+  oneof item {
+    bytes chunk = 1;
+    string sha256 = 2;  // 最后发送
+  }
+}

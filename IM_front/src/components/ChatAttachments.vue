@@ -31,8 +31,8 @@ function selected(event) {
 
 <template>
   <div class="chat-attachments">
+    <input ref="input" type="file" multiple hidden @change="selected" />
     <a-space wrap>
-      <input ref="input" type="file" multiple hidden @change="selected" />
       <a-button :disabled="disabled" @click="input.click()"><CloudUploadOutlined /> 上传文件</a-button>
       <a-button :disabled="disabled" @click="pick"><FileTextOutlined /> 选择已上传文件</a-button>
       <span class="attachment-limit">最多 10 个，每个 100 MiB</span>
@@ -66,14 +66,14 @@ function selected(event) {
 
 <style scoped>
 .chat-attachments { margin: 8px 0 12px; }
-.attachment-limit { font-size: 12px; color: #888; }
+.attachment-limit { font-size: 12px; color: var(--muted); }
 .draft-file { 
   display: flex; 
   align-items: center; 
   gap: 8px; 
   padding: 8px 10px; 
   margin-top: 6px; 
-  border: 1px solid var(--border-color, #e8e8e8); 
+  border: 1px solid var(--line); 
   border-radius: 8px; 
 
 }
@@ -86,5 +86,5 @@ function selected(event) {
   margin-top: 8px; 
 }
 .file-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.file-error { color: #c33; }
+.file-error { color: var(--danger); }
 </style>

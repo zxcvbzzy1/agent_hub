@@ -1,0 +1,78 @@
+/* 登录和注册 */
+
+.auth-page {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 430px;
+  gap: 44px;
+  align-items: center;
+  min-height: 100vh;
+  padding: 50px max(50px, calc((100vw - 1200px) / 2));
+  background: var(--bg);
+}
+
+.auth-copy {
+  max-width: 700px;
+}
+
+.auth-logo {
+  width: 52px;
+  height: 52px;
+  margin-bottom: 22px;
+  border-radius: var(--radius-md);
+  font-weight: 600;
+  font-size: 18px;
+}
+
+.auth-copy h1 {
+  margin: 0;
+  color: var(--text);
+  font-size: 44px;
+  font-weight: 600;
+  line-height: 1.1;
+}
+
+.auth-copy p {
+  max-width: 540px;
+  margin: 16px 0 0;
+  color: var(--muted);
+  font-size: 17px;
+  line-height: 1.7;
+}
+
+.auth-highlights {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 28px;
+}
+
+.auth-highlights span {
+  padding: 6px 12px;
+  color: var(--text);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+}
+
+.auth-card {
+  width: 100%;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+}
+
+.auth-card h2 {
+  margin: 0 0 22px;
+  font-weight: 600;
+}
+
+.auth-switch {
+  margin: 18px 0 0;
+  text-align: center;
+  color: var(--muted);
+}
+
+.auth-switch a {
+  text-decoration: underline;
+}

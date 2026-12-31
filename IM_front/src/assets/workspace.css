@@ -1,0 +1,209 @@
+/* 会话页的二级边栏、标题栏和消息区 */
+
+.chat-hero h1,
+.drawer-section h3 {
+  margin: 0;
+  color: var(--text);
+  font-weight: 600;
+}
+
+.section-title,
+.nav-card small,
+.feed-item small,
+.feed-item span,
+.chat-hero p,
+.message-meta {
+  color: var(--muted);
+}
+
+.section-title {
+  margin: 0 0 4px;
+  padding: 4px 8px;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.nav-section,
+.side-feed {
+  min-width: 0;
+}
+
+.nav-card,
+.feed-item {
+  display: grid;
+  width: 100%;
+  min-width: 0;
+  margin-bottom: 2px;
+  padding: 8px;
+  color: var(--text);
+  text-align: left;
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: background 0.16s ease;
+}
+
+.nav-card {
+  grid-template-columns: 32px minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: center;
+}
+
+.nav-actions {
+  display: inline-flex;
+  gap: 2px;
+  align-items: center;
+}
+
+.nav-delete,
+.nav-edit {
+  width: 28px;
+  height: 28px;
+  opacity: 0;
+}
+
+.nav-edit {
+  color: var(--muted);
+}
+
+.nav-card:hover .nav-delete,
+.nav-card:hover .nav-edit,
+.nav-delete:focus-visible,
+.nav-edit:focus-visible {
+  opacity: 1;
+}
+
+.nav-card:hover,
+.feed-item:hover {
+  background: var(--hover);
+}
+
+.nav-card.active,
+.feed-item.active {
+  background: var(--accent-soft);
+}
+
+.nav-card:focus-visible,
+.feed-item:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.nav-card strong,
+.nav-card small,
+.feed-item strong,
+.feed-item span,
+.feed-item small {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.nav-card strong,
+.feed-item strong {
+  font-weight: 500;
+}
+
+.nav-card.active strong,
+.feed-item.active strong {
+  font-weight: 600;
+}
+
+.feed-item > span,
+.feed-item small {
+  font-size: 12px;
+}
+
+.side-feed-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 4px;
+}
+
+.side-feed-head .section-title {
+  margin-bottom: 0;
+}
+
+.feed-item {
+  position: relative;
+  gap: 2px;
+  padding-right: 42px;
+}
+
+.chat-main {
+  /* 消息和输入框共用一列，宽屏时居中，最宽 960px。 */
+  --chat-gutter: max(24px, calc((100% - 960px) / 2));
+
+  position: relative;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
+  min-width: 0;
+  height: 100%;
+  overflow: hidden;
+  background: var(--bg);
+}
+
+.chat-hero {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  z-index: 12;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: var(--header-height);
+  padding: 10px 24px;
+  background: var(--panel);
+  border-bottom: 1px solid var(--line);
+}
+
+.hero-title {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  min-width: 0;
+}
+
+.hero-title > div {
+  min-width: 0;
+}
+
+.hero-actions {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 8px;
+  align-items: center;
+}
+
+.chat-hero h1 {
+  overflow: hidden;
+  font-size: 16px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chat-hero p {
+  margin: 2px 0 0;
+  font-size: 12px;
+}
+
+.chat-body {
+  position: relative;
+  display: flex;
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.message-list {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: auto;
+}

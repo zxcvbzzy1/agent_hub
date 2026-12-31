@@ -19,3 +19,7 @@ export function updateSkill(id, payload) {
 export function deleteSkill(id) {
   return http.delete(`/api/im/skills/${id}`)
 }
+
+export function copySkill(id) {
+  return http.post(`/api/im/skills/${id}/copy`)
+}

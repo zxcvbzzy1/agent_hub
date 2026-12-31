@@ -15,15 +15,19 @@ from application.services.agents import AgentFactoryService  # type: ignore  # n
 from application.services.contexts import ContextService  # type: ignore  # noqa: E402
 from application.services.conversations import ConversationService as RuntimeConversationService  # type: ignore  # noqa: E402
 from application.services.events import EventStreamService  # type: ignore  # noqa: E402
-from application.services.long_memory import build_long_memory  # type: ignore  # noqa: E402
 from application.services.runs import RunOrchestrationService  # type: ignore  # noqa: E402
 from application.services.tools import ToolRegistryService  # type: ignore  # noqa: E402
+from bootstrap.long_memory import build_long_memory  # type: ignore  # noqa: E402
 from domain.runtime_hooks import (  # type: ignore  # noqa: E402
     register_human_approval_provider,
     register_run_context_provider,
     register_tool_event_observer,
 )
+from infra.agent_capabilities import NativeAgentCapabilities  # type: ignore  # noqa: E402
 from infra.config import factory, llm_client  # type: ignore  # noqa: E402
+from infra.context.runtime import clarify_invalid_replan  # type: ignore  # noqa: E402
+from infra.runtime import RedisRuntime  # type: ignore  # noqa: E402
+from infra.tool.catalog import EventToolCatalog  # type: ignore  # noqa: E402
 from domain.memory.long.models import MemoryScope
 from im_backend.infra.storage.memory import MemoryManagementRepository
 from im_backend.infra.agent_flow_bridge.runtime_options import IMAgentFactoryService, IMRunMemoryCoordinator
@@ -40,20 +44,21 @@ class AgentFlowBridge:
     def __init__(self, *, store, repo_root: str | Path, runtime=None) -> None:
         self._store = store
         self._root_dir = Path(repo_root).resolve()
-        self.events = EventStreamService(self._store, runtime)
+        self.events = EventStreamService(self._store, runtime or RedisRuntime())
         self.runtime = self.events.runtime
         self.frontend_bridge = FrontendEventBridge(self.events, factory)
         self.human_confirmations = HumanConfirmationService(self.events)
         register_tool_event_observer(self.frontend_bridge)
         register_human_approval_provider(self.human_confirmations)
         register_run_context_provider(self.frontend_bridge)
-        self.tools = ToolRegistryService(self._store, self._root_dir / "agent_flow")
+        self.tools = ToolRegistryService(self._store, self._root_dir / "agent_flow", EventToolCatalog())
         self.contexts = ContextService(self._store)
         self.agents = IMAgentFactoryService(
             self._store,
             self.contexts,
             llm_client,
             self.events,
+            capabilities=NativeAgentCapabilities(),
         )
         self.memory_management_repository = MemoryManagementRepository(self._store)
         self.long_memory = build_long_memory(self._store, self._root_dir / "agent_flow" / "store",
@@ -66,6 +71,7 @@ class AgentFlowBridge:
             self.frontend_bridge,
             long_memory=self.long_memory,
             memory_coordinator=IMRunMemoryCoordinator(self.long_memory, self._store, self.events),
+            on_invalid_replan=clarify_invalid_replan,
         )
         # agent_flow 侧的 runtime 会话服务，与 im_backend 的 ConversationService 同名，用别名区分。
         self.conversations = RuntimeConversationService(self._store, self.runtime, long_memory=self.long_memory)

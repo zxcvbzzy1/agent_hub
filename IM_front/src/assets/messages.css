@@ -1,0 +1,329 @@
+/* 消息、任务流程和预览 */
+
+.preview-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--line);
+}
+
+.preview-title {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  min-width: 0;
+  color: var(--accent);
+}
+
+.preview-title strong {
+  display: block;
+  color: var(--text);
+  font-weight: 600;
+}
+
+.preview-title small {
+  display: block;
+  color: var(--muted);
+}
+
+.preview-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  padding: 14px;
+}
+
+.message-preview-modal .ant-modal {
+  top: 0;
+  width: calc(100vw - 32px) !important;
+  max-width: none;
+  margin: 16px auto;
+  padding-bottom: 0;
+}
+
+.message-preview-modal .ant-modal-content {
+  display: flex;
+  flex-direction: column;
+  height: calc(100vh - 32px);
+  min-height: 0;
+  overflow: hidden;
+  padding: 0;
+}
+
+.message-preview-modal .ant-modal-body {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+  padding: 0;
+}
+
+.message-preview-modal .preview-head {
+  flex: 0 0 auto;
+  padding: 14px 18px;
+}
+
+.message-preview-modal .preview-body {
+  flex: 1 1 auto;
+  max-width: 1120px;
+  width: 100%;
+  margin: 0 auto;
+  padding: 22px;
+}
+
+.message-preview-modal .text-part {
+  font-size: 14px;
+  line-height: 1.8;
+}
+
+.message-preview-modal .code-part,
+.message-preview-modal .diff-card pre {
+  max-height: none;
+}
+
+.message-preview-modal .image-part {
+  max-width: 100%;
+}
+
+/* 输入框展开：接近全屏的弹窗编辑器，大编辑区填满高度。 */
+.composer-expand-modal .ant-modal {
+  top: 0;
+  width: min(960px, calc(100vw - 32px)) !important;
+  max-width: none;
+  margin: 24px auto;
+  padding-bottom: 0;
+}
+
+.composer-expand-modal .ant-modal-content {
+  display: flex;
+  flex-direction: column;
+  height: calc(100vh - 48px);
+  min-height: 0;
+  overflow: hidden;
+}
+
+.composer-expand-modal .ant-modal-body {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+}
+
+.composer-expand-modal .composer-expand-editor {
+  flex: 1 1 auto;
+  min-height: 0;
+  height: 100% !important;
+  resize: none;
+  font-size: 15px;
+  line-height: 1.7;
+}
+
+.composer-expand-foot {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.message-row {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr);
+  gap: 12px;
+  margin-bottom: 24px;
+}
+
+.message-row.mine {
+  grid-template-columns: minmax(0, 720px) 32px;
+  justify-content: end;
+}
+
+.message-row.mine .message-avatar {
+  grid-column: 2;
+  grid-row: 1;
+}
+
+.message-row.mine .message-bubble {
+  grid-column: 1;
+  grid-row: 1;
+  justify-self: end;
+  padding: 12px 14px;
+  background: var(--accent-soft);
+  border-radius: var(--radius-md);
+}
+
+/* 智能体的回复没有边框和底色，正文直接排在页面上。自己发的消息才有气泡。 */
+.message-bubble {
+  min-width: 0;
+  max-width: 100%;
+}
+
+/* 名字和左侧头像对齐 */
+.message-row:not(.mine) .message-meta {
+  min-height: 32px;
+  margin-bottom: 4px;
+}
+
+.message-row .text-part {
+  font-size: 15px;
+  line-height: 1.75;
+}
+
+/* 页面底色和代码块、表头原来的底色一样，换成白底加细线。 */
+.message-row:not(.mine) .text-part pre,
+.message-row:not(.mine) .code-part {
+  background: var(--panel);
+  border: 1px solid var(--line);
+}
+
+.message-row .text-part pre {
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.message-row:not(.mine) .text-part p {
+  margin-block: 0.7em;
+}
+
+.message-row:not(.mine) .text-part td {
+  background: var(--panel);
+}
+
+.message-row:not(.mine) .text-part th {
+  background: var(--hover);
+}
+
+.trace-card {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  margin: 0 0 24px 44px;
+  padding-right: 6px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  transition: border-color 0.16s ease;
+}
+
+.trace-card:hover {
+  border-color: var(--line-strong);
+}
+
+.trace-summary {
+  display: flex;
+  flex: 1;
+  gap: 12px;
+  align-items: center;
+  min-width: 0;
+  padding: 10px 8px 10px 14px;
+  color: var(--text);
+  text-align: left;
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-md);
+  cursor: pointer;
+}
+
+.trace-summary:focus-visible {
+  outline: 2px solid var(--accent);
+}
+
+.trace-summary .ant-tag {
+  flex: none;
+  margin: 0;
+}
+
+.trace-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.trace-main > * {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.trace-main > strong {
+  font-weight: 600;
+}
+
+.trace-main > span,
+.trace-open {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.trace-open {
+  flex: none;
+}
+
+.message-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 8px;
+  font-size: 12px;
+}
+
+.message-meta strong {
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.part + .part {
+  margin-top: 10px;
+}
+
+.text-part {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.code-part,
+.diff-card pre {
+  margin: 0;
+  padding: 10px 12px;
+  overflow: auto;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+.image-part {
+  display: block;
+  max-width: min(100%, 520px);
+  border-radius: 12px;
+  border: 1px solid var(--line);
+}
+
+.diff-card {
+  display: block;
+  padding: 12px;
+  color: var(--text);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  text-decoration: none;
+}
+
+.card-title {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 8px;
+  font-weight: 600;
+}
+
+.card-title .ant-btn {
+  margin-left: auto;
+}

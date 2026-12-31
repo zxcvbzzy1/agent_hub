@@ -1,0 +1,78 @@
+/* 窄屏布局，放在最后覆盖前面的规则 */
+
+@media (max-width: 760px) {
+  .chat-main {
+    --chat-gutter: 12px;
+  }
+
+  .chat-hero {
+    padding: 10px 12px;
+  }
+
+  .chat-body {
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  .message-preview-modal .ant-modal {
+    width: calc(100vw - 16px) !important;
+    margin: 8px auto;
+  }
+
+  .message-preview-modal .ant-modal-content {
+    height: calc(100vh - 16px);
+    border-radius: 16px;
+  }
+
+  .message-preview-modal .preview-body {
+    padding: 14px;
+  }
+
+  .message-row,
+  .message-row.mine {
+    grid-template-columns: 32px minmax(0, 1fr);
+    justify-content: stretch;
+  }
+
+  .message-row.mine .message-avatar {
+    grid-column: 1;
+  }
+
+  .message-row.mine .message-bubble {
+    grid-column: 2;
+    justify-self: stretch;
+  }
+
+  .trace-card {
+    margin-left: 0;
+  }
+
+  .trace-open {
+    display: none;
+  }
+
+  .trace-modal .ant-modal {
+    width: 100vw !important;
+    max-width: none;
+    margin: 0;
+  }
+
+  .trace-modal .ant-modal-content {
+    height: 100vh;
+    height: 100dvh;
+    border-radius: 0;
+  }
+
+  .trace-modal .ant-modal-header {
+    padding: 12px 52px 12px 16px;
+  }
+
+  .auth-page {
+    grid-template-columns: 1fr;
+    padding: 24px;
+  }
+
+  .auth-copy h1 {
+    font-size: 36px;
+  }
+}

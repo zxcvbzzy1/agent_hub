@@ -1,7 +1,6 @@
 """Redis checkpoints and leases; MongoDB terminal results and absorbing deletion markers."""
 import hashlib
 import json
-import os
 import time
 import uuid
 
@@ -9,7 +8,12 @@ from pymongo.errors import DuplicateKeyError
 from redis import Redis
 from redis.exceptions import WatchError
 
-from domain.memory.long.processing import ProcessingConfig, ProcessingLeaseLost, validate_batch_transition
+from domain.memory.long.processing import (
+    UNFINISHED_BATCHES,
+    ProcessingConfig,
+    ProcessingLeaseLost,
+    validate_batch_transition,
+)
 from infra.memory.settings import MongoMemorySettings
 
 BATCHES = "long_memory_batches"
@@ -23,25 +27,13 @@ def encode(value):
     return json.dumps(value, ensure_ascii=False)
 
 
-def matches(row, query):
-    return all(row.get(key) in value["$in"] if isinstance(value, dict) and "$in" in value
-               else row.get(key) == value for key, value in query.items())
-
-
 class MemoryProcessingRepository:
-    def __init__(self, store, *, redis_client=None, runtime=None, lease_seconds=60):
-        self.store = store
-        self.user_settings = MongoMemorySettings(store)
-        self.lease_seconds = lease_seconds
-        self._owns_client = redis_client is None
-        self.redis = redis_client if redis_client is not None else Redis.from_url(
-            runtime.url if runtime else os.getenv("REDIS_URL", "redis://localhost:6379/0"),
-            decode_responses=True, socket_connect_timeout=5, socket_timeout=5)
-        prefix = runtime.prefix if runtime else os.getenv("REDIS_KEY_PREFIX", "agenthub")
+    def __init__(self, store, settings: MongoMemorySettings, redis_client: Redis, prefix: str, *, lease_seconds=60):
+        self.store, self.user_settings = store, settings
+        self.redis, self.lease_seconds = redis_client, lease_seconds
         # Database identity prevents cross-deployment collisions; one Cluster slot
         # makes ownership checks and checkpoint writes a single transaction.
-        namespace = getattr(store, "event_namespace", "default")
-        self.prefix = f"{prefix}:memory:{{{namespace}}}"
+        self.prefix = f"{prefix}:memory:{{{store.event_namespace}}}"
         self.live_key = f"{self.prefix}:batches"
         for collection, key in ((BATCHES, "batch_id"), (CANDIDATES, "candidate_id"), (DELETIONS, "batch_id")):
             store.ensure_index(collection, [(key, 1)], unique=True)
@@ -50,17 +42,10 @@ class MemoryProcessingRepository:
         store.ensure_index(DELETIONS, [("cleanup_pending", 1), ("user_id", 1)])
 
     def close(self):
-        if self._owns_client:
-            self.redis.close()
+        self.redis.close()
 
     def start(self):
         self.redis.ping()
-        self.user_settings.migrate_legacy()
-        # Old workers must be stopped for the storage-format upgrade.
-        self.store.delete_many("long_memory_processing_leases", {})
-
-    def legacy_users(self):
-        return {row["user_id"] for row in self.store.find_many(BATCHES, {"schema_version": {"$ne": 2}})}
 
     def lease_key(self, user_id):
         return f"{self.prefix}:lease:{hashlib.sha256(user_id.encode()).hexdigest()}"
@@ -147,8 +132,17 @@ class MemoryProcessingRepository:
                 except WatchError:
                     continue
 
-    def batches(self, query):
-        persisted_query = {"user_id": query["user_id"]} if "user_id" in query else {}
+    def user_batches(self, user_id):
+        return [row for row in self._batches({"user_id": user_id}) if row["user_id"] == user_id]
+
+    def unfinished_batches(self):
+        return [row for row in self._batches({}) if row["status"] in UNFINISHED_BATCHES]
+
+    def get_batch(self, user_id, batch_id):
+        return next((row for row in self.user_batches(user_id) if row["batch_id"] == batch_id), None)
+
+    def _batches(self, persisted_query):
+        """Merge terminal results with live checkpoints, oldest first."""
         rows = {b["batch_id"]: b for b in self.store.find_many(BATCHES, persisted_query)}
         for raw in self.redis.hvals(self.live_key):
             row = json.loads(raw)
@@ -161,8 +155,7 @@ class MemoryProcessingRepository:
                 rows.pop(bid, None)
             elif bid in rows:
                 rows[bid].update(status="deleted", deleted_at=deleted["deleted_at"], cleanup_pending=True)
-        return sorted((row for row in rows.values() if matches(row, query)),
-                      key=lambda row: (row["created_at"], row["batch_id"]))
+        return sorted(rows.values(), key=lambda row: (row["created_at"], row["batch_id"]))
 
     def check_not_deleted(self, batch_id):
         if self.store.find_one(DELETIONS, {"batch_id": batch_id}):
@@ -172,10 +165,9 @@ class MemoryProcessingRepository:
         previous = self.store.find_one(DELETIONS, {"user_id": user_id, "batch_id": batch_id})
         if previous:
             return previous
-        rows = self.batches({"user_id": user_id, "batch_id": batch_id})
-        if not rows:
+        batch = self.get_batch(user_id, batch_id)
+        if not batch:
             raise KeyError(batch_id)
-        batch = rows[0]
         marker = {"batch_id": batch_id, "user_id": user_id, "source_ids": batch["source_ids"],
                   "deleted_at": time.time(), "cleanup_pending": True, "status": "deleted"}
         # Write the durable, absorbing state first. No user lease is required:
@@ -219,7 +211,7 @@ class MemoryProcessingRepository:
             "$set": {"cleanup_pending": False, "cleaned_at": time.time()}, "$unset": {"source_ids": ""}})
 
     def page_batches(self, user_id, page, page_size):
-        rows = sorted(self.batches({"user_id": user_id}), key=lambda b: (-b["created_at"], b["batch_id"]))
+        rows = sorted(self.user_batches(user_id), key=lambda b: (-b["created_at"], b["batch_id"]))
         return {"items": [{k: v for k, v in row.items() if k not in RUNTIME_FIELDS}
                           for row in rows[(page - 1) * page_size:page * page_size]],
                 "total": len(rows), "page": page, "page_size": page_size}
@@ -294,40 +286,17 @@ class MemoryProcessingRepository:
         # Mongo acknowledgement precedes cleanup; failed checkpoints stay for retry.
         self._change(batch_id, owner, {"status": outcome, "publication_blocks": [], "outcome": ""}, acknowledge=True)
 
-    def migrate_legacy(self, user_id, owner):
-        """Import old checkpoints before removing nonterminal Mongo documents.
-
-        Deploy with old workers stopped: the old Mongo lease is no longer used.
-        """
-        rows = self.store.find_many(BATCHES, {"user_id": user_id, "schema_version": {"$ne": 2}})
-        for row in rows:
-            if row["status"] == "deleted":
-                continue
-            if not self.renew(user_id, owner):
-                raise ProcessingLeaseLost("迁移时处理租约已失效")
-            candidates = self.store.find_many(CANDIDATES, {"batch_id": row["batch_id"]})
-            migrated = {**row, "owner": owner, "attempt": row.get("attempt", 1), "schema_version": 2}
-            if row["status"] != "completed":
-                self._change(row["batch_id"], owner, initial=migrated, claim=True, seed_candidates=candidates)
-            if row["status"] in TERMINAL:
-                result = {k: v for k, v in migrated.items() if k not in RUNTIME_FIELDS}
-                self._archive(BATCHES, "batch_id", result)
-            else:
-                self.store.delete_one(BATCHES, {"batch_id": row["batch_id"], "schema_version": {"$ne": 2}})
-                self.store.delete_many(CANDIDATES, {"batch_id": row["batch_id"], "attempt": {"$exists": False}})
-
     def retry(self, user_id, batch_id):
-        rows = self.batches({"user_id": user_id, "batch_id": batch_id})
-        if not rows:
+        batch = self.get_batch(user_id, batch_id)
+        if not batch:
             raise KeyError(batch_id)
-        if rows[0]["status"] == "deleted":
+        if batch["status"] == "deleted":
             raise ValueError("已删除批次不能重试")
         owner = str(uuid.uuid4())
         if not self.acquire(user_id, owner):
             raise ValueError("当前用户已有处理任务，请稍后重试")
         try:
-            self.migrate_legacy(user_id, owner)
-            row = self.batches({"user_id": user_id, "batch_id": batch_id})[0]
+            row = self.get_batch(user_id, batch_id)
             if row["status"] != "failed":
                 raise ValueError("只有失败批次可以重试；运行中或已完成批次不能重复触发")
             return self._change(batch_id, owner, {"status": "pending", "error": "", "outcome": "",

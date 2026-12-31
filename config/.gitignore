@@ -1,0 +1,4 @@
+# 真实配置含密钥，只提交示例文件
+*
+!.gitignore
+!*.example.yaml

@@ -1,25 +1,22 @@
+"""计划相关的上下文来源。"""
 from __future__ import annotations
 
-from domain.context.providers import ContextProvider
+from domain.ctx import ContextProvider, Ctx
 
 
 class AvailableExecutorsProvider(ContextProvider):
     """可用执行者能力说明，供 PlanAgent 选择合适 executor。"""
     name = "available_executors"
 
-    def get(self, state: dict) -> list[str]:
-        executors = state.get("executors", {})
+    def get(self, c: Ctx) -> list[str]:
+        executors = c.plan.executors
         if not executors:
             return ["## 可用执行者\n当前没有可用执行者。"]
 
         parts = ["## 可用执行者"]
         for executor_id, executor in executors.items():
-            if isinstance(executor, dict):
-                name = executor.get("name") or executor_id
-                description = executor.get("description") or ""
-            else:
-                name = getattr(executor, "name", executor_id)
-                description = getattr(executor, "description", "")
+            name = executor.get("name") or executor_id
+            description = executor.get("description") or ""
 
             line = f"- executor_id: {executor_id}; name: {name}"
             if description:
@@ -33,32 +30,16 @@ class ExecutorStatusProvider(ContextProvider):
     """当前可用执行者状态，供 PlanAgent 规划和编排。"""
     name = "executors"
 
-    def get(self, state: dict) -> list[str]:
-        executors = state.get("executors", {})
+    def get(self, c: Ctx) -> list[str]:
+        executors = c.plan.executors
         if not executors:
             return ["## 执行者状态\n当前没有可用执行者。"]
 
         parts = ["## 执行者状态"]
         for executor_id, executor in executors.items():
-            if isinstance(executor, dict):
-                name = executor.get("name", executor_id)
-                is_finished = executor.get("is_finished", False)
-                recent_result = (
-                    executor.get("final")
-                    or executor.get("finish_reason")
-                    or executor.get("last_result")
-                    or ""
-                )
-            else:
-                name = getattr(executor, "name", executor_id)
-                executor_state = getattr(executor, "states", {})
-                is_finished = executor_state.get("is_finished", False)
-                recent_result = (
-                    executor_state.get("final")
-                    or executor_state.get("finish_reason")
-                    or ""
-                )
-
+            name = executor.get("name", executor_id)
+            is_finished = executor.get("is_finished", False)
+            recent_result = executor.get("final") or executor.get("finish_reason") or ""
             status = "finished" if is_finished else "available"
             line = f"- executor_id: {executor_id}; name: {name}; status: {status}"
             if recent_result:
@@ -72,8 +53,8 @@ class PlanObservationProvider(ContextProvider):
     """输出当前计划和已完成/失败步骤的 result_observation，供 replan 和 summary 使用。"""
     name = "plan_observations"
 
-    def get(self, state: dict) -> list[str]:
-        steps = state.get("plan", {}).get("steps", [])
+    def get(self, c: Ctx) -> list[str]:
+        steps = c.plan.plan.get("steps", [])
         observed_steps = [
             step for step in steps
             if step.get("status") in {"done", "failed", "skipped"}
@@ -115,24 +96,16 @@ class PlanStepPromptProvider(ContextProvider):
     """构造发送给 ReACT executor 的单步任务上下文。"""
     name = "plan_step_prompt"
 
-    def get(self, state: dict) -> list[str]:
-        step = state.get("current_step")
+    def get(self, c: Ctx) -> list[str]:
+        step = c.plan.current_step
         if not step:
             return []
 
-        if isinstance(step, dict):
-            step_id = step.get("step_id", "")
-            title = step.get("title", "")
-            instruction = step.get("instruction", "")
-            depends_on = step.get("depends_on", [])
-        else:
-            step_id = getattr(step, "step_id", "")
-            title = getattr(step, "title", "")
-            instruction = getattr(step, "instruction", "")
-            depends_on = getattr(step, "depends_on", [])
+        step_id, title = step.get("step_id", ""), step.get("title", "")
+        instruction, depends_on = step.get("instruction", ""), step.get("depends_on", [])
 
         dependency_observations = []
-        for plan_step in state.get("plan", {}).get("steps", []):
+        for plan_step in c.plan.plan.get("steps", []):
             result_observation = plan_step.get("result_observation", "")
             if plan_step.get("step_id") in depends_on and result_observation:
                 dependency_observations.append(
@@ -142,8 +115,6 @@ class PlanStepPromptProvider(ContextProvider):
 
         return [
             "\n".join([
-                # f"原始用户需求：\n{state.get('prompt', '')}",
-                # "",
                 "你是一个严格执行当前计划步骤的agent，请根据以下信息完成当前步骤：",
                 "当前计划步骤：",
                 f"- step_id: {step_id}",
@@ -154,6 +125,41 @@ class PlanStepPromptProvider(ContextProvider):
                 "依赖步骤观察结果：",
                 "\n".join(dependency_observations) if dependency_observations else "无",
                 "",
-                "请严格只完成当前步骤，并在完成时输出 is_finished=true。",
+                "请严格只完成当前步骤，完成后直接给出这一步的结果。",
             ])
         ]
+
+
+class DelegatesProvider(ContextProvider):
+    """主智能体可以请来协助的智能体。没有可选对象时不输出。"""
+    name = "delegates"
+
+    def get(self, c: Ctx) -> list[str]:
+        if not c.material.delegates:
+            return []
+        parts = ["## 可以请来协助的智能体"]
+        for item in c.material.delegates:
+            line = f"- agent_id: {item.agent_id}; name: {item.name}"
+            if item.description:
+                line += f"; description: {item.description}"
+            if item.required:
+                line += "; 用户点名，必须请它参与"
+            parts.append(line)
+        return ["\n".join(parts)]
+
+
+class PeerConversationsProvider(ContextProvider):
+    """同一组里的其他会话。没有时不输出。"""
+    name = "peer_conversations"
+
+    def get(self, c: Ctx) -> list[str]:
+        if not c.material.peers:
+            return []
+        # 有来源会话时，当前会话自己是子会话，名单里其余的是和它并行的子会话。
+        nested = any(item.lead for item in c.material.peers)
+        parts = ["## 可以联系的其他会话" if nested else "## 已经派发的子会话"]
+        for item in c.material.peers:
+            role = f"; role: {'主智能体' if item.lead else '并行的子会话'}" if nested else ""
+            status = "running" if item.running else "idle"
+            parts.append(f"- conversation_id: {item.conversation_id}; title: {item.title}{role}; status: {status}")
+        return ["\n".join(parts)]

@@ -1,287 +1,62 @@
 <script setup>
-import { computed, onMounted, onUnmounted, ref } from 'vue'
-import { useRouter, useRoute } from 'vue-router'
-import { LogoutOutlined, MessageOutlined, BookOutlined, ToolOutlined, DatabaseOutlined } from '@ant-design/icons-vue'
+import { computed, onMounted, onUnmounted, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { Grid } from 'ant-design-vue'
+import { MenuOutlined, PlusOutlined } from '@ant-design/icons-vue'
+import MainSidebar from '@/components/layout/MainSidebar.vue'
+import { clearAuthedUrls } from '@/composables/useAuthedUrl'
+import { useAgentStore } from '@/stores/agents'
 import { useAuthStore } from '@/stores/auth'
-import { useIMStore } from '@/stores/im'
+import { useChatStore } from '@/stores/chat'
+import { useConversationStore } from '@/stores/conversations'
+import { useLayoutStore } from '@/stores/layout'
 
 const auth = useAuthStore()
-const im = useIMStore()
-const router = useRouter()
+const chat = useChatStore()
+const layout = useLayoutStore()
 const route = useRoute()
-const displayName = computed(() => auth.user?.display_name || auth.user?.username || 'operator')
-const imHeaderCollapsed = ref(false)
+const router = useRouter()
+const screens = Grid.useBreakpoint()
+// 中等宽度放不下两级边栏和内容，一级边栏固定只显示图标。
+const compact = computed(() => screens.value.lg === false)
 
-const activeNav = computed(() => route.name)
-
-function handleImSidebarCollapse(event) {
-  imHeaderCollapsed.value = Boolean(event.detail?.collapsed)
+function startChat() {
+  chat.openDraft()
+  router.push({ name: 'chat' })
 }
-
 async function logout() {
-  if (im.source) {
-    im.source.close()
-    im.source = null
-  }
-  im.$reset()
   await auth.logout()
+  // 换一个用户登录时不能看到上一个用户的内容。
+  const conversations = useConversationStore()
+  chat.closeStream()
+  conversations.stopPolling()
+  for (const store of [chat, conversations, useAgentStore()]) store.$reset()
+  clearAuthedUrls()
   router.push('/login')
 }
+function closeOnEscape(event) { if (event.key === 'Escape') layout.setDrawer(false) }
 
-onMounted(() => {
-  window.addEventListener('im-sidebar-collapse', handleImSidebarCollapse)
-})
-
+// 窄屏时换到有二级边栏的页面，抽屉留着，方便继续选。在二级边栏里选好后由各页面收起。
+watch(() => route.fullPath, () => { if (!route.meta.sub) layout.setDrawer(false) })
+onMounted(() => window.addEventListener('keydown', closeOnEscape))
 onUnmounted(() => {
-  window.removeEventListener('im-sidebar-collapse', handleImSidebarCollapse)
+  window.removeEventListener('keydown', closeOnEscape)
+  layout.setDrawer(false)
 })
 </script>
 
 <template>
-  <div class="app-layout" :class="{ 'im-header-collapsed': imHeaderCollapsed }">
-    <header class="app-topbar">
-      <!-- left: brand -->
-      <div class="topbar-brand">
-        <div class="topbar-mark"><MessageOutlined /></div>
-        <div>
-          <strong>Agent IM</strong>
-          <span>Multi-Agent Workspace</span>
-        </div>
-      </div>
-
-      <!-- center: capsule segmented nav -->
-      <nav class="topbar-nav" aria-label="主导航">
-        <div class="topbar-pill">
-          <RouterLink
-            :to="{ name: 'chat' }"
-            class="topbar-pill-seg"
-            :class="{ 'topbar-pill-seg--active': activeNav === 'chat' }"
-          >
-            <MessageOutlined class="pill-icon" />
-            <span>聊天</span>
-          </RouterLink>
-          <RouterLink
-            :to="{ name: 'skills' }"
-            class="topbar-pill-seg"
-            :class="{ 'topbar-pill-seg--active': activeNav === 'skills' }"
-          >
-            <BookOutlined class="pill-icon" />
-            <span>技能库</span>
-          </RouterLink>
-          <RouterLink
-            :to="{ name: 'tools' }"
-            class="topbar-pill-seg"
-            :class="{ 'topbar-pill-seg--active': activeNav === 'tools' }"
-          >
-            <ToolOutlined class="pill-icon" />
-            <span>工具</span>
-          </RouterLink>
-          <RouterLink :to="{ name: 'memory' }" class="topbar-pill-seg" :class="{ 'topbar-pill-seg--active': activeNav === 'memory' }">
-            <DatabaseOutlined class="pill-icon" />
-            <span>记忆</span>
-          </RouterLink>
-        </div>
-      </nav>
-
-      <!-- right: user area -->
-      <div class="topbar-user-area">
-        <a-space :size="10" class="topbar-user-shell">
-          <a-avatar class="topbar-avatar">{{ displayName.slice(0, 1).toUpperCase() }}</a-avatar>
-          <span class="topbar-user">{{ displayName }}</span>
-          <span class="topbar-divider"></span>
-          <a-button type="text" class="topbar-logout" @click="logout">
-            <template #icon><LogoutOutlined /></template>
-            退出
-          </a-button>
-        </a-space>
-      </div>
+  <div class="app-layout" :class="{ 'main-shut': compact || !layout.mainOpen, 'main-compact': compact, 'sub-shut': !layout.subOpen, 'drawer-open': layout.drawerOpen }">
+    <header class="mobile-bar">
+      <a-button type="text" aria-label="打开边栏" :aria-expanded="layout.drawerOpen" @click="layout.setDrawer(true)"><template #icon><MenuOutlined /></template></a-button>
+      <strong>Agent IM</strong>
+      <a-button type="text" aria-label="新会话" @click="startChat"><template #icon><PlusOutlined /></template></a-button>
     </header>
-    <RouterView />
+    <div class="app-side">
+      <MainSidebar @logout="logout" />
+      <aside id="sub-sidebar" class="sub-sidebar" aria-label="二级边栏"></aside>
+    </div>
+    <div class="app-shade" @click="layout.setDrawer(false)"></div>
+    <div class="app-page"><RouterView /></div>
   </div>
 </template>
-
-<style scoped>
-/* Three-section topbar: brand | nav (centered) | user-area */
-.app-topbar {
-  position: sticky;
-  top: 0;
-  z-index: 40;
-  display: grid;
-  grid-template-columns: 1fr auto 1fr;
-  align-items: center;
-  column-gap: 18px;
-  background:
-    linear-gradient(135deg, rgba(255, 255, 255, 0.78), rgba(245, 250, 255, 0.58)),
-    rgba(255, 255, 255, 0.48);
-  border-bottom-color: rgba(255, 255, 255, 0.86);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.92),
-    0 14px 38px rgba(27, 39, 66, 0.10);
-  backdrop-filter: blur(22px) saturate(1.22);
-  -webkit-backdrop-filter: blur(22px) saturate(1.22);
-}
-
-.topbar-brand {
-  min-width: 0;
-}
-
-.topbar-brand strong {
-  letter-spacing: 0;
-}
-
-.topbar-brand span {
-  margin-top: 1px;
-  font-weight: 650;
-}
-
-.topbar-user-area {
-  display: flex;
-  justify-content: flex-end;
-  min-width: 0;
-}
-
-.topbar-user-shell {
-  padding: 5px 7px 5px 5px;
-  background: rgba(255, 255, 255, 0.54);
-  border: 1px solid rgba(255, 255, 255, 0.76);
-  border-radius: 999px;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.82),
-    0 8px 22px rgba(27, 39, 66, 0.06);
-}
-
-.topbar-avatar {
-  color: #fff;
-  background: linear-gradient(135deg, var(--accent-5), var(--accent));
-  box-shadow: 0 8px 18px rgba(53, 120, 255, 0.18);
-}
-
-.topbar-divider {
-  width: 1px;
-  height: 18px;
-  background: rgba(95, 111, 139, 0.16);
-}
-
-.topbar-logout {
-  height: 30px;
-  padding: 0 9px;
-  border-radius: 999px;
-  color: var(--muted);
-  font-weight: 700;
-}
-
-.topbar-logout:hover {
-  color: #b42318;
-  background: rgba(255, 255, 255, 0.68);
-}
-
-/* ── capsule pill ── */
-.topbar-nav {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.topbar-pill {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 5px;
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.72), rgba(246, 250, 255, 0.54)),
-    rgba(255, 255, 255, 0.50);
-  border: 1px solid rgba(255, 255, 255, 0.82);
-  border-radius: 999px;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.90),
-    0 10px 26px rgba(27, 39, 66, 0.09);
-  backdrop-filter: blur(16px) saturate(1.18);
-  -webkit-backdrop-filter: blur(16px) saturate(1.18);
-}
-
-.topbar-pill-seg {
-  position: relative;
-  z-index: 1;
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  min-width: 92px;
-  justify-content: center;
-  padding: 7px 16px;
-  border-radius: 999px;
-  font-size: 13.5px;
-  font-weight: 700;
-  color: var(--muted);
-  text-decoration: none;
-  transition:
-    color 0.18s ease,
-    background 0.18s ease,
-    box-shadow 0.18s ease,
-    transform 0.14s ease;
-  white-space: nowrap;
-  user-select: none;
-}
-
-.topbar-pill-seg:hover {
-  color: var(--text);
-  background: rgba(255, 255, 255, 0.66);
-}
-
-.topbar-pill-seg--active {
-  color: #fff;
-  background:
-    linear-gradient(135deg, rgba(255, 255, 255, 0.18), transparent 38%),
-    linear-gradient(135deg, var(--accent), var(--accent-2) 58%, var(--accent-5));
-  box-shadow:
-    0 8px 20px rgba(53, 120, 255, 0.30),
-    inset 0 1px 0 rgba(255, 255, 255, 0.28);
-  transform: translateY(-0.5px);
-}
-
-.topbar-pill-seg--active:hover {
-  color: #fff;
-  background:
-    linear-gradient(135deg, rgba(255, 255, 255, 0.18), transparent 38%),
-    linear-gradient(135deg, var(--accent), var(--accent-2) 58%, var(--accent-5));
-}
-
-.pill-icon {
-  font-size: 14px;
-}
-
-/* ── responsive: stack vertically on narrow screens ── */
-@media (max-width: 760px) {
-  .app-topbar {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    height: auto;
-    gap: 10px;
-    padding: 12px 14px;
-  }
-
-  .topbar-brand span {
-    display: none;
-  }
-
-  .topbar-nav {
-    align-self: stretch;
-    width: 100%;
-    justify-content: stretch;
-  }
-
-  .topbar-pill {
-    width: 100%;
-  }
-
-  .topbar-pill-seg {
-    flex: 1 1 0;
-    min-width: 0;
-  }
-
-  .topbar-user-area {
-    align-self: flex-end;
-  }
-}
-</style>

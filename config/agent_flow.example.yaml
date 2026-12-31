@@ -1,0 +1,50 @@
+# 复制为 config/agent_flow.yaml 后填写。真实配置不提交到 git。
+# 相对路径以这个文件所在的目录为准。
+env: dev                      # dev 或 prod
+grpc:
+  listen: 127.0.0.1:50051     # 改成其他地址时必须同时填写下面的证书
+  token: ""                   # 必填，与 im_server 相同，用 openssl rand -hex 32 生成
+  tls_cert: ""                # PEM 证书和私钥的路径，两个服务不在同一台机器时填写
+  tls_key: ""
+mongo:
+  url: mongodb://127.0.0.1:27017
+  database: agentflow_dev
+redis:
+  url: "redis://127.0.0.1:6379/0"  # 改成实际地址
+  key_prefix: agenthub-dev:flow
+  archive_interval: 60  # 每隔多少秒把运行事件成批写入 MongoDB，攒够 500 条时提前写
+llm:
+  default: deepseek
+  providers:
+    deepseek:
+      base_url: https://api.deepseek.com
+      model: deepseek-flash
+      vision_model: ""        # 看图时使用的模型，留空时与 model 相同
+      api_key: ""             # 必填，留空时可以启动，但不能执行任务
+runner:
+  max_turns: 100              # 一个智能体最多推理多少轮
+  max_parallel_agents: 3      # 同时执行的智能体数量
+  max_delegations: 10         # 一个任务最多邀请多少次
+  max_replan_rounds: 3
+workspace:
+  root: ../../AgentHub-workspaces  # 智能体的工作目录，放在 AgentHub 之外，避免智能体的 git 命令改到 AgentHub 的仓库
+  allowed_roots: []           # 允许使用的本机已有目录，例如 ["/Users/me/projects"]
+storage:
+  root: ../data/agent_flow
+memory:
+  typesafe_api_key: ""        # 留空时不整理长期记忆
+  model: ""                   # 提取记忆的模型，留空时使用 llm.default
+  base_url: ""
+  api_key: ""
+knowledge:
+  embedding:                  # 向量服务，OpenAI 兼容的 /embeddings 接口。留空时知识库只用关键词检索
+    base_url: ""              # 例如 https://dashscope.aliyuncs.com/compatible-mode/v1，或本机 Ollama 的 http://127.0.0.1:11434/v1
+    model: ""                 # 例如 text-embedding-v4；更换后启动时会重新计算全部向量
+    api_key: ""
+training:
+  record: true                # 保存每次模型调用的完整过程，用来导出训练数据；关闭后新的任务不能导出
+langfuse:
+  base_url: ""                # 留空时不上报
+  public_key: ""
+  secret_key: ""
+  content: full               # full 上报完整内容，metadata 只报元数据；prod 只能用 metadata

@@ -1,0 +1,81 @@
+# Langfuse 云端部署配置，对应 chart 2.4.3。标“改”的 4 处要按集群修改。
+langfuse:
+  encryptionKey:
+    secretKeyRef: {name: langfuse, key: encryption-key}
+  salt:
+    secretKeyRef: {name: langfuse, key: salt}
+  nextauth:
+    url: https://langfuse.example.com        # 改：访问地址
+    secret:
+      secretKeyRef: {name: langfuse, key: nextauth-secret}
+  features:
+    telemetryEnabled: false
+    signUpDisabled: false                    # 建好第一个账号后改为 true
+  ingress:
+    enabled: true
+    className: nginx                         # 改：kubectl get ingressclass
+    annotations: {}
+    hosts:
+      - host: langfuse.example.com           # 改：域名，与上面一致
+        paths:
+          - path: /
+            pathType: Prefix
+    tls:
+      enabled: true
+      secretName: langfuse-tls               # 证书所在的 Secret
+  resources:
+    requests: {cpu: 500m, memory: 1Gi}
+    limits: {memory: 4Gi}
+
+postgresql:
+  auth:
+    existingSecret: langfuse
+    secretKeys:
+      adminPasswordKey: postgresql-password
+      userPasswordKey: postgresql-password
+  settings:
+    existingSecret: langfuse
+  userDatabase:
+    existingSecret: langfuse
+  storage:
+    requestedSize: 10Gi
+    className: &sc CHANGE_ME                 # 改：kubectl get storageclass，其余存储自动沿用
+
+redis:
+  auth:
+    existingSecret: langfuse
+    existingSecretPasswordKey: redis-password
+    usersExistingSecret: langfuse
+  dataStorage:
+    enabled: true
+    requestedSize: 2Gi
+    className: *sc
+
+clickhouse:
+  auth:
+    existingSecret: langfuse
+    existingSecretKey: clickhouse-password
+  cluster:
+    replicas: 1
+    storage: {size: 50Gi, className: *sc}
+  keeper:
+    replicas: 1
+    storage: {size: 5Gi, className: *sc}
+
+s3:
+  auth:
+    existingSecret: langfuse
+    rootUserSecretKey: s3-user
+    rootPasswordSecretKey: s3-password
+  # 这两项要求浏览器能访问对象存储，自带的存储只在集群内开放，所以关闭
+  batchExport:
+    enabled: false
+  mediaUpload:
+    enabled: false
+  allInOne:
+    s3:
+      existingConfigSecret: langfuse
+    data:
+      type: persistentVolumeClaim
+      size: 20Gi
+      storageClass: *sc

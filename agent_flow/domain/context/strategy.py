@@ -1,11 +1,13 @@
-# domain/context/strategy.py
 from __future__ import annotations
+
 import asyncio
 from abc import ABC, abstractmethod
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
-from typing import Callable
-from domain.memory.short.short_term_memory import ShortTermMemory, memory_field
+from typing import Any
 
+from domain.context.short_term_memory import ShortTermMemory, memory_field
+from domain.ctx import Ctx
 
 
 @dataclass
@@ -31,13 +33,13 @@ class ContextStrategy(ABC):
     """
 
     @abstractmethod
-    def apply(self, memory: ShortTermMemory, field: memory_field, state: dict) -> list[ContextItem]:
+    def apply(self, memory: ShortTermMemory, field: memory_field, c: Ctx) -> list[ContextItem]:
         ...
 
-    def __or__(self, other: "ContextStrategy") -> "StrategyPipeline":
+    def __or__(self, other: ContextStrategy) -> StrategyPipeline:
         return StrategyPipeline([self, other])
 
-    async def prepare(self, memory, field, state, *, summarize=None, notify=None):
+    async def prepare(self, memory, field, c, *, summarize=None, notify=None):
         """Optional asynchronous preparation; rendering remains synchronous."""
         return None
 
@@ -48,13 +50,13 @@ class ItemStrategy(ContextStrategy, ABC):
     Pipeline 中第二个及之后的策略应继承此类。
     """
 
-    def apply(self, memory: ShortTermMemory, field: memory_field, state: dict) -> list[ContextItem]:
+    def apply(self, memory: ShortTermMemory, field: memory_field, c: Ctx) -> list[ContextItem]:
         # 单独使用时从 memory 拿指定 field 的原文再变换
-        items = FullHistoryStrategy().apply(memory, field, state)
-        return self.transform(items, state)
+        items = FullHistoryStrategy().apply(memory, field, c)
+        return self.transform(items, c)
 
     @abstractmethod
-    def transform(self, items: list[ContextItem], state: dict) -> list[ContextItem]:
+    def transform(self, items: list[ContextItem], c: Ctx) -> list[ContextItem]:
         ...
 
 class StrategyPipeline(ContextStrategy):
@@ -67,24 +69,24 @@ class StrategyPipeline(ContextStrategy):
     def __init__(self, strategies: list[ContextStrategy]) -> None:
         self._strategies = strategies
 
-    def apply(self, memory: ShortTermMemory, field: memory_field, state: dict) -> list[ContextItem]:
+    def apply(self, memory: ShortTermMemory, field: memory_field, c: Ctx) -> list[ContextItem]:
         # 第一个策略从 memory 产出初始 items
-        items = self._strategies[0].apply(memory, field, state)
+        items = self._strategies[0].apply(memory, field, c)
         # 后续策略对 items 做变换，用 ItemStrategy 包装
         for s in self._strategies[1:]:
             if isinstance(s, ItemStrategy):
-                items = s.transform(items, state)
+                items = s.transform(items, c)
             else:
                 # 非 ItemStrategy 重新从 memory 读，结果追加
-                items = s.apply(memory, field, state)
+                items = s.apply(memory, field, c)
         return items
 
-    def __or__(self, other: "ContextStrategy") -> "StrategyPipeline":
+    def __or__(self, other: ContextStrategy) -> StrategyPipeline:
         return StrategyPipeline([*self._strategies, other])
 
-    async def prepare(self, memory, field, state, **callbacks):
+    async def prepare(self, memory, field, c, **callbacks):
         for strategy in self._strategies:
-            await strategy.prepare(memory, field, state, **callbacks)
+            await strategy.prepare(memory, field, c, **callbacks)
 
 
 
@@ -95,7 +97,7 @@ class StrategyPipeline(ContextStrategy):
 class FullHistoryStrategy(ContextStrategy):
     """透传所有输出原文，不做任何处理。"""
 
-    def apply(self, memory: ShortTermMemory, field: memory_field, state: dict) -> list[ContextItem]:
+    def apply(self, memory: ShortTermMemory, field: memory_field, c: Ctx) -> list[ContextItem]:
         items: list[ContextItem] = []
 
         counts = {}
@@ -109,6 +111,23 @@ class FullHistoryStrategy(ContextStrategy):
         return items
 
 
+async def summarize_history(summarize, history: list[tuple[str, str]], recent: list[tuple[str, str]]) -> str:
+    """最多尝试三次，仍失败时抛出异常，由调用方保留原文。"""
+    if summarize is None:
+        raise RuntimeError("未配置上下文摘要回调")
+    for attempt in range(3):
+        try:
+            summary = await summarize(history, recent)
+            if not isinstance(summary, str) or not summary.strip():
+                raise ValueError("上下文摘要为空")
+            return summary.strip()
+        except Exception:
+            if attempt == 2:
+                raise
+            await asyncio.sleep(attempt + 1)
+    raise AssertionError("unreachable")
+
+
 class CompactHistoryStrategy(FullHistoryStrategy):
     """Summarize historical facts, retaining recent observations verbatim."""
 
@@ -119,7 +138,7 @@ class CompactHistoryStrategy(FullHistoryStrategy):
             raise ValueError("压缩阈值必须大于保留原文的条数")
         self.threshold, self.keep_recent = threshold, keep_recent
 
-    async def prepare(self, memory, field, state, *, summarize=None, notify=None):
+    async def prepare(self, memory, field, c, *, summarize=None, notify=None):
         snapshot = memory.iter_field(field)
         if len(snapshot) < self.threshold:
             return
@@ -129,23 +148,12 @@ class CompactHistoryStrategy(FullHistoryStrategy):
         await emit("started")
         recent = snapshot[-self.keep_recent:]
         try:
-            if summarize is None:
-                raise RuntimeError("未配置上下文摘要回调")
-            for attempt in range(3):
-                try:
-                    summary = await summarize(snapshot[:-self.keep_recent], recent)
-                    if not isinstance(summary, str) or not summary.strip():
-                        raise ValueError("上下文摘要为空")
-                    break
-                except Exception:
-                    if attempt == 2:
-                        raise
-                    await asyncio.sleep(attempt + 1)
+            summary = await summarize_history(summarize, snapshot[:-self.keep_recent], recent)
         except Exception as exc:
             await emit("failed", error=str(exc))
             return
         recent_text = "\n\n".join(f"### {name}\n{raw}" for name, raw in recent)
-        combined = ("## 先前工具反馈：重要事实、已有决策与未完成事项\n" + summary.strip() +
+        combined = ("## 先前工具反馈：重要事实、已有决策与未完成事项\n" + summary +
                     "\n\n## 最新工具反馈原文（矛盾时以较新反馈为准）\n" + recent_text)
         committed = memory.replace_prefix(field, snapshot, [(self.summary_key, combined)])
         try:
@@ -160,10 +168,19 @@ class CompactHistoryStrategy(FullHistoryStrategy):
             raise
 
 
+def history_compaction(providers: Iterable[Any]) -> CompactHistoryStrategy:
+    """工具反馈的压缩设置，沿用上下文配置里的；没有配置时使用默认值。"""
+    for provider in providers:
+        strategy = getattr(provider, "strategy", None)
+        if getattr(provider, "field", None) == "tool_respond" and isinstance(strategy, CompactHistoryStrategy):
+            return strategy
+    return CompactHistoryStrategy()
+
+
 class LatestOnlyStrategy(ContextStrategy):
     """只取最新一次输出。"""
 
-    def apply(self, memory: ShortTermMemory, field: memory_field, state: dict) -> list[ContextItem]:
+    def apply(self, memory: ShortTermMemory, field: memory_field, c: Ctx) -> list[ContextItem]:
         items: list[ContextItem] = []
         for key in memory.keys_by_field(field):
             raw = memory.get(field, key, 0)
@@ -189,7 +206,7 @@ class ConsumeOnceStrategy(ContextStrategy):
     而非只接收 items 的 ItemStrategy。仅用作 pipeline 的起始/唯一策略。
     """
 
-    def apply(self, memory: ShortTermMemory, field: memory_field, state: dict) -> list[ContextItem]:
+    def apply(self, memory: ShortTermMemory, field: memory_field, c: Ctx) -> list[ContextItem]:
         items: list[ContextItem] = []
         consumed_keys = list(memory.keys_by_field(field))
         for key in consumed_keys:
@@ -214,7 +231,7 @@ class TokenBudgetStrategy(ItemStrategy):
     def __init__(self, token_limit: int) -> None:
         self._limit = token_limit
 
-    def transform(self, items: list[ContextItem], state: dict) -> list[ContextItem]:
+    def transform(self, items: list[ContextItem], c: Ctx) -> list[ContextItem]:
         if sum(i.tokens for i in items) <= self._limit:
             return items
         # 从最旧（列表头部）开始丢
@@ -230,7 +247,7 @@ class RecencyStrategy(ItemStrategy):
     def __init__(self, keep_last: int) -> None:
         self._n = keep_last
 
-    def transform(self, items: list[ContextItem], state: dict) -> list[ContextItem]:
+    def transform(self, items: list[ContextItem], c: Ctx) -> list[ContextItem]:
         return items[-self._n:]
 
 
@@ -249,7 +266,7 @@ class SummarizeStrategy(ItemStrategy):
         self._threshold = threshold
         self._outline_fn = outline_fn
 
-    def transform(self, items: list[ContextItem], state: dict) -> list[ContextItem]:
+    def transform(self, items: list[ContextItem], c: Ctx) -> list[ContextItem]:
         result: list[ContextItem] = []
         for item in items:
             if len(item.content) <= self._threshold:
@@ -274,7 +291,7 @@ class FilterByToolStrategy(ItemStrategy):
     def __init__(self, names: list[str]) -> None:
         self._names = set(names)
 
-    def transform(self, items: list[ContextItem], state: dict) -> list[ContextItem]:
+    def transform(self, items: list[ContextItem], c: Ctx) -> list[ContextItem]:
         return [
             i for i in items
             if i.metadata.get("name") in self._names

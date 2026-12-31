@@ -1,2 +1,0 @@
-"""FastAPI HTTP adapter package."""
-

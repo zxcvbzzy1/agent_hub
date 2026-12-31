@@ -1,0 +1,23 @@
+syntax = "proto3";
+
+package agentflow.v1;
+
+import "google/protobuf/struct.proto";
+
+option go_package = "agenthub/gen/agentflow/v1;agentflowv1";
+
+// 模型性能统计。
+service MetricsService {
+  // 按模型和时间汇总一个用户的模型调用。
+  rpc GetModelPerformance(GetModelPerformanceRequest) returns (GetModelPerformanceResponse);
+}
+
+message GetModelPerformanceRequest {
+  string user_id = 1;
+  string range = 2;              // 24h、7d 或 30d
+  int32 utc_offset_minutes = 3;  // 用户所在时区与 UTC 相差的分钟数，分组从当地的整点或零点开始
+}
+
+message GetModelPerformanceResponse {
+  google.protobuf.Struct item = 1;  // 指标说明、每个模型的汇总和趋势
+}

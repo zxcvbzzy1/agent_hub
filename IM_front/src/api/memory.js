@@ -6,7 +6,7 @@ export const getMemoryBlock = (id) => http.get(`${root}/blocks/${encodeURICompon
 export const deleteMemoryBlock = (id) => http.delete(`${root}/blocks/${encodeURIComponent(id)}`)
 export const getMemoryDocument = () => http.get(`${root}/document`)
 export const getMemorySource = (id) => http.get(`${root}/sources/${encodeURIComponent(id)}`)
-export const getMemoryScopes = () => http.get(`${root}/scopes`)
+export const getMemoryConversations = () => http.get(`${root}/conversations`)
 export const getMemorySettings = () => http.get(`${root}/settings`)
 export const saveMemorySettings = (config) => http.put(`${root}/settings`, config)
 export const testMemoryRecall = (query, config) => http.post(`${root}/recall-test`, { query, config })

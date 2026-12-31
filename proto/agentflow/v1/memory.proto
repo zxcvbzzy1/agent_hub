@@ -1,0 +1,163 @@
+syntax = "proto3";
+
+package agentflow.v1;
+
+import "google/protobuf/struct.proto";
+
+option go_package = "agenthub/gen/agentflow/v1;agentflowv1";
+
+// 用户查看和管理自己的长期记忆。返回内容直接用于页面展示，所以不逐个定义字段。
+service MemoryService {
+  rpc ListMemories(ListMemoriesRequest) returns (ListMemoriesResponse);
+  rpc GetMemory(GetMemoryRequest) returns (GetMemoryResponse);
+  rpc DeleteMemory(DeleteMemoryRequest) returns (DeleteMemoryResponse);
+  rpc GetMemorySource(GetMemorySourceRequest) returns (GetMemorySourceResponse);
+  rpc GetMemoryDocument(GetMemoryDocumentRequest) returns (GetMemoryDocumentResponse);
+  rpc ListMemoryConversations(ListMemoryConversationsRequest) returns (ListMemoryConversationsResponse);
+  rpc GetRetrievalSettings(GetRetrievalSettingsRequest) returns (GetRetrievalSettingsResponse);
+  rpc UpdateRetrievalSettings(UpdateRetrievalSettingsRequest) returns (UpdateRetrievalSettingsResponse);
+  rpc TestRecall(TestRecallRequest) returns (TestRecallResponse);
+  rpc GetProcessingSettings(GetProcessingSettingsRequest) returns (GetProcessingSettingsResponse);
+  rpc UpdateProcessingSettings(UpdateProcessingSettingsRequest) returns (UpdateProcessingSettingsResponse);
+  rpc ListMemoryBatches(ListMemoryBatchesRequest) returns (ListMemoryBatchesResponse);
+  rpc GetMemoryBatch(GetMemoryBatchRequest) returns (GetMemoryBatchResponse);
+  rpc RetryMemoryBatch(RetryMemoryBatchRequest) returns (RetryMemoryBatchResponse);
+  rpc DeleteMemoryBatch(DeleteMemoryBatchRequest) returns (DeleteMemoryBatchResponse);
+}
+
+message ListMemoriesRequest {
+  string user_id = 1;
+  string query = 2;
+  string status = 3;
+  string conversation_id = 4;
+  int32 page = 5;
+  int32 page_size = 6;
+}
+
+message ListMemoriesResponse {
+  google.protobuf.Struct result = 1;
+}
+
+message GetMemoryRequest {
+  string user_id = 1;
+  string block_id = 2;
+}
+
+message GetMemoryResponse {
+  google.protobuf.Struct result = 1;
+}
+
+message DeleteMemoryRequest {
+  string user_id = 1;
+  string block_id = 2;
+}
+
+message DeleteMemoryResponse {
+  google.protobuf.Struct result = 1;
+}
+
+message GetMemorySourceRequest {
+  string user_id = 1;
+  string source_id = 2;
+}
+
+message GetMemorySourceResponse {
+  google.protobuf.Struct result = 1;
+}
+
+message GetMemoryDocumentRequest {
+  string user_id = 1;
+}
+
+message GetMemoryDocumentResponse {
+  google.protobuf.Struct result = 1;
+}
+
+message ListMemoryConversationsRequest {
+  string user_id = 1;
+}
+
+message ListMemoryConversationsResponse {
+  repeated string conversation_ids = 1;
+}
+
+message GetRetrievalSettingsRequest {
+  string user_id = 1;
+}
+
+message GetRetrievalSettingsResponse {
+  google.protobuf.Struct result = 1;
+}
+
+message UpdateRetrievalSettingsRequest {
+  string user_id = 1;
+  google.protobuf.Struct settings = 2;
+}
+
+message UpdateRetrievalSettingsResponse {
+  google.protobuf.Struct result = 1;
+}
+
+message TestRecallRequest {
+  string user_id = 1;
+  string query = 2;
+  google.protobuf.Struct settings = 3;  // 不填时使用已保存的设置
+}
+
+message TestRecallResponse {
+  google.protobuf.Struct result = 1;
+}
+
+message GetProcessingSettingsRequest {
+  string user_id = 1;
+}
+
+message GetProcessingSettingsResponse {
+  google.protobuf.Struct result = 1;
+}
+
+message UpdateProcessingSettingsRequest {
+  string user_id = 1;
+  google.protobuf.Struct settings = 2;
+}
+
+message UpdateProcessingSettingsResponse {
+  google.protobuf.Struct result = 1;
+}
+
+message ListMemoryBatchesRequest {
+  string user_id = 1;
+  int32 page = 2;
+  int32 page_size = 3;
+}
+
+message ListMemoryBatchesResponse {
+  google.protobuf.Struct result = 1;
+}
+
+message GetMemoryBatchRequest {
+  string user_id = 1;
+  string batch_id = 2;
+}
+
+message GetMemoryBatchResponse {
+  google.protobuf.Struct result = 1;
+}
+
+message RetryMemoryBatchRequest {
+  string user_id = 1;
+  string batch_id = 2;
+}
+
+message RetryMemoryBatchResponse {
+  google.protobuf.Struct result = 1;
+}
+
+message DeleteMemoryBatchRequest {
+  string user_id = 1;
+  string batch_id = 2;
+}
+
+message DeleteMemoryBatchResponse {
+  google.protobuf.Struct result = 1;
+}

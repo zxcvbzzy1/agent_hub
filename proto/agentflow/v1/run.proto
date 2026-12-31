@@ -1,0 +1,282 @@
+syntax = "proto3";
+
+package agentflow.v1;
+
+import "google/protobuf/struct.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "agenthub/gen/agentflow/v1;agentflowv1";
+
+// 运行的启动、观察、取消，以及审批和提问。
+service RunService {
+  // 同一个 run_id 只执行一次，重复调用返回已有的运行。
+  rpc StartRun(StartRunRequest) returns (StartRunResponse);
+  // 先补发历史，再持续推送新事件，运行结束后关闭。
+  rpc WatchRun(WatchRunRequest) returns (stream WatchRunResponse);
+  rpc GetRun(GetRunRequest) returns (GetRunResponse);
+  rpc CancelRun(CancelRunRequest) returns (CancelRunResponse);
+  rpc DeleteRun(DeleteRunRequest) returns (DeleteRunResponse);
+  rpc ListRunEvents(ListRunEventsRequest) returns (ListRunEventsResponse);
+  rpc GetContextUsage(GetContextUsageRequest) returns (GetContextUsageResponse);
+  // 智能体最近一次发给模型的内容，按发送的顺序分类。
+  rpc GetContextSnapshot(GetContextSnapshotRequest) returns (GetContextSnapshotResponse);
+  // 保存用户对结果的评价，导出训练数据时使用。
+  rpc RateRun(RateRunRequest) returns (RateRunResponse);
+  rpc ListConfirmations(ListConfirmationsRequest) returns (ListConfirmationsResponse);
+  rpc ResolveConfirmation(ResolveConfirmationRequest) returns (ResolveConfirmationResponse);
+  rpc AnswerQuestion(AnswerQuestionRequest) returns (AnswerQuestionResponse);
+  // 把一条消息放进运行的队列，主智能体下一次调用模型时读到。相同的 message_id 只入队一次。
+  rpc SendRunMessage(SendRunMessageRequest) returns (SendRunMessageResponse);
+  // 撤回还没有读到的消息。
+  rpc WithdrawRunMessage(WithdrawRunMessageRequest) returns (WithdrawRunMessageResponse);
+}
+
+enum RunMode {
+  RUN_MODE_UNSPECIFIED = 0;
+  RUN_MODE_REACT = 1;
+  RUN_MODE_PLAN = 2;
+}
+
+enum RunStatus {
+  RUN_STATUS_UNSPECIFIED = 0;
+  RUN_STATUS_PENDING = 1;
+  RUN_STATUS_RUNNING = 2;
+  RUN_STATUS_FINISHED = 3;
+  RUN_STATUS_FAILED = 4;
+  RUN_STATUS_CANCELLED = 5;
+}
+
+message Run {
+  string run_id = 1;
+  RunStatus status = 2;
+  RunMode mode = 3;
+  string lead_agent_id = 4;
+  string final = 5;
+  string finish_reason = 6;
+  string error = 7;
+  string error_code = 8;
+  bool cancel_requested = 9;
+  google.protobuf.Struct plan = 10;              // 计划模式的步骤和状态
+  google.protobuf.Struct execution_health = 11;  // 执行进程的健康状态
+  google.protobuf.Timestamp started_at = 12;
+  google.protobuf.Timestamp finished_at = 13;
+}
+
+enum RunRating {
+  RUN_RATING_UNSPECIFIED = 0;  // 没有评价
+  RUN_RATING_GOOD = 1;
+  RUN_RATING_BAD = 2;
+}
+
+message RunEvent {
+  string event_id = 1;
+  string name = 2;
+  string agent_id = 3;
+  string execution_id = 4;
+  google.protobuf.Struct payload = 5;
+  google.protobuf.Timestamp created_at = 6;
+}
+
+message HistoryMessage {
+  string role = 1;
+  string content = 2;
+}
+
+// 文件内容要先用 WorkspaceService.UploadInputFile 上传。
+message InputFile {
+  string file_id = 1;
+  string sha256 = 2;
+}
+
+message RunOptions {
+  string owner_id = 1;  // 发起任务的用户
+  string workspace_id = 2;
+  bool memory_write = 3;
+  KnowledgeScope knowledge = 4;  // 不填时不能查知识库
+  bool allow_dispatch = 5;       // 主智能体可以派发子会话
+}
+
+// 这次运行可以查哪些知识库。只在发起任务的用户自己的知识库里生效。
+message KnowledgeScope {
+  bool all = 1;                  // 全部知识库，包括以后新建的
+  repeated string base_ids = 2;  // all 为 false 时使用；为空表示关闭
+}
+
+message MemoryScope {
+  string user_id = 1;
+  string conversation_id = 2;
+}
+
+// 同一组里的另一个会话，写进主智能体的上下文。来源会话和它派发的子会话是一组，可以互相发消息。
+message PeerConversation {
+  string conversation_id = 1;
+  string title = 2;
+  bool running = 3;
+  bool lead = 4;  // 是派发当前会话的来源会话
+}
+
+message StartRunRequest {
+  string run_id = 1;  // 由调用方生成，用于幂等
+  RunMode mode = 2;
+  string prompt = 3;
+  string user_question = 4;
+  string lead_agent_id = 5;                 // 主智能体；计划模式时是规划智能体
+  repeated string available_agent_ids = 6;  // 主智能体可以请的智能体
+  repeated HistoryMessage history = 7;
+  repeated string pinned_context = 8;
+  repeated InputFile input_files = 9;
+  RunOptions options = 10;
+  MemoryScope memory_scope = 11;
+  repeated string required_agent_ids = 12;  // 用户点名的智能体，必须参与
+  repeated PeerConversation peer_conversations = 13;  // 同一组里的其他会话
+}
+
+message StartRunResponse {
+  Run run = 1;
+}
+
+message WatchRunRequest {
+  string run_id = 1;
+  string cursor = 2;    // 断线后从这里继续
+  string agent_id = 3;  // 可选，只看一个智能体；运行结束事件总会返回
+}
+
+// 没有 item 时只更新游标，或者表示连接仍然有效。
+message WatchRunResponse {
+  string cursor = 1;
+  oneof item {
+    RunEvent event = 2;
+    StreamReset reset = 3;
+    StreamReady ready = 4;
+  }
+}
+
+// 之前收到的内容作废，后面会重新发送完整历史。
+message StreamReset {
+  string reason = 1;
+}
+
+// 历史已经发完，后面是实时事件。
+message StreamReady {}
+
+message GetRunRequest {
+  string run_id = 1;
+}
+
+message GetRunResponse {
+  Run run = 1;
+}
+
+message CancelRunRequest {
+  string run_id = 1;
+}
+
+message CancelRunResponse {
+  Run run = 1;
+}
+
+message DeleteRunRequest {
+  string run_id = 1;
+}
+
+message DeleteRunResponse {}
+
+message ListRunEventsRequest {
+  string run_id = 1;
+}
+
+message ListRunEventsResponse {
+  repeated RunEvent events = 1;
+}
+
+message GetContextUsageRequest {
+  string run_id = 1;
+}
+
+message GetContextUsageResponse {
+  repeated google.protobuf.Struct items = 1;  // 每个智能体一项
+}
+
+message GetContextSnapshotRequest {
+  string run_id = 1;
+  string agent_id = 2;
+}
+
+message GetContextSnapshotResponse {
+  google.protobuf.Struct item = 1;
+}
+
+message ListConfirmationsRequest {
+  string run_id = 1;
+}
+
+message ListConfirmationsResponse {
+  repeated google.protobuf.Struct items = 1;
+}
+
+message ResolveConfirmationRequest {
+  string run_id = 1;
+  string confirmation_id = 2;
+  bool approved = 3;
+  string reason = 4;
+  google.protobuf.Struct result = 5;  // 同意创建方案时必填：创建的智能体和会话
+}
+
+message ResolveConfirmationResponse {
+  google.protobuf.Struct item = 1;
+}
+
+message QuestionAnswer {
+  string question_id = 1;
+  repeated string selected_option_ids = 2;
+  string text = 3;
+}
+
+message AnswerQuestionRequest {
+  string run_id = 1;
+  string confirmation_id = 2;
+  repeated QuestionAnswer answers = 3;
+  repeated InputFile attachments = 4;
+}
+
+message AnswerQuestionResponse {
+  google.protobuf.Struct item = 1;
+}
+
+enum RunMessageStatus {
+  RUN_MESSAGE_STATUS_UNSPECIFIED = 0;
+  RUN_MESSAGE_STATUS_QUEUED = 1;
+  RUN_MESSAGE_STATUS_DELIVERED = 2;  // 主智能体已经读到
+  RUN_MESSAGE_STATUS_WITHDRAWN = 3;
+  RUN_MESSAGE_STATUS_CLOSED = 4;  // 运行已经结束或正在取消，不再接收消息
+}
+
+message SendRunMessageRequest {
+  string run_id = 1;
+  string message_id = 2;
+  string text = 3;
+  repeated InputFile input_files = 4;
+  // 谁发的，决定向模型怎样说明。为空表示用户自己发的。
+  string source = 5;
+}
+
+message SendRunMessageResponse {
+  RunMessageStatus status = 1;
+}
+
+message WithdrawRunMessageRequest {
+  string run_id = 1;
+  string message_id = 2;
+}
+
+message WithdrawRunMessageResponse {
+  RunMessageStatus status = 1;
+}
+
+message RateRunRequest {
+  string run_id = 1;
+  string owner_id = 2;
+  RunRating rating = 3;
+}
+
+message RateRunResponse {}

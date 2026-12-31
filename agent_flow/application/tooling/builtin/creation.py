@@ -1,0 +1,93 @@
+"""创建智能体的工具。只提出方案，用户确认后由 im_server 创建，这里等待结果。"""
+from __future__ import annotations
+
+from collections.abc import Collection
+from typing import Any, Protocol
+
+from application.catalog.drafts import agent_draft, conversation_draft
+from application.tooling.binding import ToolBinding, ToolContext
+from domain.agent.agent import Agent
+from domain.tool import CREATION_TOOL, Tool, ToolError
+
+_CONVERSATION = {
+    "title": {"type": "string", "description": "会话标题"},
+    "member_agent_ids": {"type": "array", "items": {"type": "string"},
+                         "description": "可以参与的其他智能体，只能从上下文列出的名单里选；不填表示不限制"},
+    "mode": {"type": "string", "enum": ["react", "plan"], "description": "react 边想边做，plan 先制定计划，默认 react"},
+    "message": {"type": "string", "description": "交给它的第一条消息，写清楚背景、任务和期望的结果。完成后结果会作为新消息送回当前会话。不填表示只建会话"}}
+
+
+class Proposals(Protocol):
+    async def propose(self, agent: Agent, tool: Tool, proposal: dict[str, Any]) -> dict[str, Any]: ...
+
+
+def _create_agent(tools: Collection[str]) -> Tool:
+    return Tool(
+        name=CREATION_TOOL, assignable=False, approval_configurable=False, field="write_agent",
+        description="为用户新建一个可以反复使用的智能体，可以同时新建由它处理的会话。方案以卡片展示给用户，用户修改并确认后才会创建；会话打开完全访问时直接创建。"
+                    "已有合适的智能体时不要新建。",
+        input_schema={"type": "object", "properties": {
+            "name": {"type": "string", "description": "名称，简短，说明它做什么"},
+            "description": {"type": "string", "description": "它擅长什么，其他智能体据此决定要不要请它"},
+            "role_prompt": {"type": "string", "description": "角色提示词：职责、做事的方法、输出要求"},
+            "tool_names": {"type": "array", "items": {"type": "string", "enum": list(tools)},
+                           "description": "完成职责必需的工具，不需要的不要选。提问工具始终可用，不用填写"},
+            "agent_type": {"type": "string", "enum": ["executor", "planner"],
+                           "description": "executor 执行任务，planner 只负责制定计划，默认 executor"},
+            "model_kind": {"type": "string", "enum": ["llm", "vlm"], "description": "需要看图时用 vlm，默认 llm"},
+            "tags": {"type": "array", "items": {"type": "string"}, "maxItems": 2, "description": "1～2 个能力短词"},
+            "conversation": {"type": "object", "properties": _CONVERSATION, "required": ["title"],
+                             "description": "同时新建的会话，由新智能体处理。用户只想创建智能体时不填"}},
+            "required": ["name", "description", "role_prompt", "tool_names"]})
+
+
+def _known_agents(context: ToolContext) -> Collection[str]:
+    scope = context.agent.delegation
+    if scope is None:
+        raise ToolError("只有主智能体可以创建智能体")
+    return scope.available
+
+
+def _next_step(started: bool, dispatched: bool) -> str:
+    if not dispatched:  # 当前会话自己也是子会话
+        return "第一条消息已经发出，由那个会话里的智能体继续处理，你不用重复完成。" if started else "会话里还没有消息。"
+    if not started:
+        return "会话里还没有消息。需要它做事时，用 send_conversation_message 交代任务。"
+    return ("任务已经交给它，正在执行。完成后结果会作为新消息送回，不要等待，也不要自己重复完成。"
+            "需要补充时用 send_conversation_message。")
+
+
+def _summary(result: dict[str, Any]) -> str:
+    agent, conversation = result.get("agent") or {}, result.get("conversation") or {}
+    lines = ["创建完成。内容可能被用户修改过，以下面为准。"]
+    if agent:
+        lines.append(f"智能体：{agent.get('name')}（agent_id: {agent.get('agent_id')}）")
+    if conversation:
+        lines.append(f"会话：{conversation.get('title')}（conversation_id: {conversation.get('conversation_id')}）")
+        lines.append(_next_step(bool(conversation.get("run_id")), bool(conversation.get("dispatched"))))
+    return "\n".join([*lines, "用户可以在卡片上打开它们。"])
+
+
+async def _propose(proposals: Proposals, context: ToolContext, tool: Tool, proposal: dict[str, Any]) -> str:
+    answer = await proposals.propose(context.agent, tool, proposal)
+    if not answer["approved"]:
+        raise ToolError(f"没有创建：{answer['reason']}")
+    return _summary(answer["result"])
+
+
+def create_agent_tool(proposals: Proposals, tools: Collection[Tool]) -> ToolBinding:
+    """tools 是已经登记的工具，方案只能从中选择可以分配的。"""
+    assignable = [tool.name for tool in tools if tool.assignable]
+    tool = _create_agent(assignable)
+
+    async def handle(context: ToolContext, arguments: dict[str, Any]) -> str:
+        known, conversation = _known_agents(context), arguments.get("conversation")
+        try:
+            agent = agent_draft(arguments, assignable)
+            chat = conversation_draft(conversation, known) if isinstance(conversation, dict) else None
+        except ValueError as exc:
+            raise ToolError(str(exc)) from exc
+        if chat and agent["agent_type"] == "planner":
+            chat["mode"] = "plan"  # 规划者只能在计划模式里带队。
+        return await _propose(proposals, context, tool, {"agent": agent, "conversation": chat})
+    return ToolBinding(tool, handle)
