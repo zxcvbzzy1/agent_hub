@@ -37,24 +37,23 @@ class AgentPlanCrew:
         self._runner, self._executor, self._model = runner, executor, model
         self._events, self._observer, self._progress = events, observer, progress
 
-    async def generate_plan(self, planner: Agent, state: dict, executor_ids: list[str]) -> list[dict]:
+    async def generate_plan(self, planner: Agent, executor_ids: list[str]) -> list[dict]:
         async with self._events.execution(planner, phase="generate_plan"):
             with self._observer.agent(planner, "generate_plan"):
-                return await self._runner.generate_plan(planner, state, executor_ids)
+                return await self._runner.generate_plan(planner, executor_ids)
 
-    async def replan(self, planner: Agent, state: dict) -> dict[str, Any]:
+    async def replan(self, planner: Agent) -> dict[str, Any]:
         async with self._events.execution(planner, phase="replan"):
             with self._observer.agent(planner, "replan"):
-                return await self._runner.replan(planner, state)
+                return await self._runner.replan(planner)
 
-    async def summarize(self, planner: Agent, state: dict) -> str:
+    async def summarize(self, planner: Agent) -> str:
         async with self._events.execution(planner, phase="summarize"):
             with self._observer.agent(planner, "summarize"):
-                merged = {**planner.states, **state}
-                await planner.context_engine.prepare(merged)
+                await planner.context_engine.prepare(planner.ctx)
                 final = await self._model.complete(planner, [
                     {"role": "system", "content": f"{planner.system_prompt()}\n\n{PLAN_SUMMARY}"},
-                    {"role": "user", "content": planner.context_engine.build(merged)},
+                    {"role": "user", "content": planner.context_engine.build(planner.ctx)},
                     *({"role": "user", "content": text} for text in planner.guidance or [])], role=SUMMARY_ROLE)
                 await self._events.publish_agent(planner, "planner.final", {"planner_id": planner.id, "final": final})
                 return final

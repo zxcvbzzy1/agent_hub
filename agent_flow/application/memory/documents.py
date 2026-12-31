@@ -11,9 +11,9 @@ import uuid
 from datetime import UTC, datetime
 
 from application.ports.memory import MemoryConsolidator, MemoryDocumentRepository, MemoryRepository, UserLeases
-from domain.memory.long.document import MemoryDocumentSnapshot
-from domain.memory.long.policies import TokenCounter
+from domain.ctx_data import MemoryDocumentSnapshot
 from domain.memory.long.retrieval import effective_status
+from domain.text import TokenCounter
 
 log = logging.getLogger(__name__)
 

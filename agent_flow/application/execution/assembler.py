@@ -3,18 +3,18 @@ from __future__ import annotations
 
 import uuid
 from collections.abc import Sequence
-from dataclasses import asdict
+from dataclasses import replace
 from typing import Any, Protocol
 
 from application.execution.compaction import ContextCompactor
-from domain.agent.agent import Agent, RunScope
+from domain.agent.agent import Agent
 from domain.agent.definition import DEFAULT_EXECUTOR_ID, AgentDefinition
 from domain.agent.plan.providers import ChildConversationsProvider, DelegatesProvider
 from domain.agent.prompts import DELEGATION_GUIDE, DISPATCH_GUIDE, TEMPORARY_ROLE
 from domain.context.context import ContextEngine
-from domain.context.providers import ContextProvider
+from domain.ctx import ContextProvider
+from domain.ctx_data import ChildConversation, Delegate, MaterialData, RunScope
 from domain.knowledge.providers import KnowledgeProvider
-from domain.memory.long.providers import MemoryDocumentProvider
 from domain.tool import (
     CONVERSATION_TOOLS,
     CREATION_TOOL,
@@ -49,10 +49,7 @@ class AgentAssembler:
         """用户创建的智能体。被别人请来时传入 parent，它不能再请别人。lead 表示由它直接带队完成任务。"""
         agent = Agent(definition, self._contexts.build_for(definition, run.owner_id), run,
                       parent_agent_id=parent.id if parent else "")
-        agent.states["pinned_context"] = list(run.pinned_context)
-        for provider in agent.context_engine.providers:
-            if isinstance(provider, MemoryDocumentProvider):
-                provider.content = run.memory.content
+        agent.ctx.material = MaterialData(pinned=run.pinned_context, memory=run.memory.content)
         if run.memory_enabled:
             agent.grant_tools(MEMORY_TOOL)
         for message in history:
@@ -89,14 +86,14 @@ class AgentAssembler:
     def _allow_knowledge(agent: Agent) -> None:
         """只给执行者开放。会话没有选择知识库，或者里面还没有资料时，看不到这些工具。"""
         agent.grant_tools(*KNOWLEDGE_TOOLS)
-        agent.states["knowledge"] = [asdict(item) for item in agent.run.knowledge]
         _insert_after_tools(agent, KnowledgeProvider())
 
     @staticmethod
     def allow_dispatch(agent: Agent, children: Sequence[dict[str, Any]]) -> None:
         """只给主智能体开放。children 是当前会话已经派发的子会话。"""
         agent.grant_tools(*CONVERSATION_TOOLS)
-        agent.states["child_conversations"] = [dict(item) for item in children]
+        agent.ctx.material = replace(agent.ctx.material, children=tuple(
+            ChildConversation(item["conversation_id"], item["title"], bool(item.get("running"))) for item in children))
         _insert_after_tools(agent, ChildConversationsProvider())
         agent.guides.append(DISPATCH_GUIDE)
 
@@ -105,9 +102,9 @@ class AgentAssembler:
         """只给主智能体开放。可选对象写进上下文，规则写进角色提示词。"""
         agent.grant_tools(DELEGATE_TOOL)
         scope = agent.delegation
-        agent.states["delegates"] = [
-            {"agent_id": item.agent_id, "name": item.name, "description": item.description,
-             "required": item.agent_id in scope.required} for item in scope.available.values()]
+        agent.ctx.material = replace(agent.ctx.material, delegates=tuple(
+            Delegate(item.agent_id, item.name, item.description, item.agent_id in scope.required)
+            for item in scope.available.values()))
         _insert_after_tools(agent, DelegatesProvider())
         agent.guides.append(DELEGATION_GUIDE)
 

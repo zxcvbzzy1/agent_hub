@@ -10,6 +10,8 @@ from application.memory.commands import MemoryCommandService
 from application.memory.documents import MemoryDocumentService
 from application.memory.coordinator import RunMemoryCoordinator
 from domain.context.context import ContextEngine
+from domain.ctx import Ctx
+from domain.ctx_data import MaterialData, RunScope
 from domain.memory.long.models import MemoryScope
 from domain.memory.long.providers import MemoryDocumentProvider
 from infra.persistence.repositories import MongoRuns
@@ -157,7 +159,8 @@ async def test_static_injection_never_recalls_and_counts_once(document_memory, m
     store.insert_one("runs", record)
     coordinator = RunMemoryCoordinator(memory, MongoRuns(store), None)
     snapshot = await coordinator.prepare(record)
-    assert snapshot.content in ContextEngine([MemoryDocumentProvider(snapshot.content)], None).build({})
+    assert snapshot.content in ContextEngine([MemoryDocumentProvider()], None).build(
+        Ctx(RunScope("r", "/tmp"), MaterialData(memory=snapshot.content)))
     assert all(b["usage_count"] == 1 for b in stored_blocks(memory))
 
 

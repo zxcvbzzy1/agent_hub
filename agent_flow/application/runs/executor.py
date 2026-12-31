@@ -18,13 +18,13 @@ from application.memory.coordinator import RunMemoryCoordinator
 from application.ports.agents import AgentRunner, AgentTextModel, ImageRuntime, Observer
 from application.ports.runtime import ExecutionControl
 from application.runs.state import RunStates
-from domain.agent.agent import Agent, RunScope
+from domain.agent.agent import Agent
 from domain.agent.definition import DEFAULT_PLANNER_ID, AgentDefinition
 from domain.agent.delegation import DelegationScope
 from domain.agent.images import ImageReference
-from domain.agent.plan.orchestrator import PlanOrchestrator
+from domain.agent.plan.orchestrator import PLAN_FINISHED, PlanOrchestrator
+from domain.ctx_data import KnowledgeSource, RunScope
 from domain.execution import INTERNAL_REASONS, ExecutionRevoked, current_run_id, ensure_execution_active
-from domain.knowledge.models import KnowledgeSource
 
 log = logging.getLogger(__name__)
 STEP_CONTEXT_ID = "default_step"
@@ -120,7 +120,7 @@ class RunExecutor:
         async with self._events.execution(lead):
             with self._observer.agent(lead, "execute"):
                 await self._executor.execute(lead, prompt, images=images)
-        return {"final": lead.states["final"], "finish_reason": lead.states["finish_reason"] or "执行完成"}
+        return {"final": lead.ctx.task.final, "finish_reason": lead.ctx.task.finish_reason or "执行完成"}
 
     async def _run_plan(self, record: dict[str, Any], scope: RunScope, prompt: str,
                         images: list[ImageReference]) -> dict[str, Any]:
@@ -131,9 +131,8 @@ class RunExecutor:
         orchestrator = PlanOrchestrator(
             planner, executors, self._build_step_context(STEP_CONTEXT_ID), crew=crew, events=progress,
             on_invalid_replan=self._questions.clarify_replan, max_replan_rounds=self._limits.max_replan_rounds)
-        await orchestrator.start(prompt)
-        state = orchestrator.state
-        return {"final": state.final, "finish_reason": state.finish_reason, "plan": state.plan}
+        final = await orchestrator.start(prompt)
+        return {"final": final, "finish_reason": PLAN_FINISHED, "plan": planner.ctx.plan.plan}
 
     def _plan_agents(self, record: dict[str, Any], scope: RunScope) -> tuple[Agent, dict[str, Agent]]:
         """主智能体不是编排者时，由默认编排者规划，主智能体作为执行者。"""

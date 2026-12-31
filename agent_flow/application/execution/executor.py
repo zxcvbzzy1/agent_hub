@@ -28,8 +28,8 @@ class AgentExecutionService:
         if images and agent.visual:
             await self.load_images(agent, images)
         await self._runner.run(agent)
-        agent.remember_dialogue(prompt, agent.states["final"])
-        return agent.states["final"]
+        agent.remember_dialogue(prompt, agent.ctx.task.final)
+        return agent.ctx.task.final
 
     async def load_images(self, agent: Agent, images: Sequence[ImageReference]) -> None:
         await load_agent_images(self._images, agent, images)

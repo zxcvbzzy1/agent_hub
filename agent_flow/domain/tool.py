@@ -1,10 +1,12 @@
-"""工具的说明、审核结果和执行结果。执行方式由应用层和基础设施决定。"""
+"""工具的说明、可用范围、审核结果和执行结果。执行方式由应用层和基础设施决定。"""
 from __future__ import annotations
 
 import dataclasses
+import json
 from dataclasses import dataclass
-from typing import Any, Literal
+from typing import Any, Literal, Protocol
 
+from domain.ctx import ContextProvider, Ctx
 from domain.permission import Permission
 
 ToolField = Literal["system", "search", "memory", "human", "write_agent", "conversation"]
@@ -63,3 +65,42 @@ class ReviewDecision:
     verdict: Literal["allow", "reject", "ask"]
     reason: str = ""
     permissions: tuple[Permission, ...] = ()
+
+
+class ToolCatalog(Protocol):
+    """工具表的只读视图。"""
+
+    def tools(self) -> list[Tool]: ...
+
+
+class AvailableToolsProvider(ContextProvider):
+    """允许使用的工具：按 field 分组粗选，或按名称细选，二者取并集。"""
+    name = "available_tools"
+
+    def __init__(self, catalog: ToolCatalog, available_fields: list[str] | None = None,
+                 available_tools: list[str] | None = None) -> None:
+        self._catalog = catalog
+        self.fields = list(available_fields or [])
+        self.tool_names = list(available_tools or [])
+
+    def selected(self) -> list[Tool]:
+        return [tool for tool in self._catalog.tools() if tool.field in self.fields or tool.name in self.tool_names]
+
+    def names(self) -> list[str]:
+        return [tool.name for tool in self.selected()]
+
+    def restrict(self, allowed: set[str]) -> None:
+        self.tool_names = [name for name in self.names() if name in allowed]
+        self.fields = []
+
+    def grant(self, *names: str) -> None:
+        self.tool_names = list(dict.fromkeys([*self.tool_names, *names]))
+
+    def get(self, c: Ctx) -> list[str]:
+        tools = self.selected()
+        if not tools:
+            return []
+        lines = ["当前可用工具："]
+        lines += [f"{tool.name}\n{tool.description}\n{json.dumps(tool.input_schema, ensure_ascii=False)}\n"
+                  for tool in tools]
+        return ["\n".join(lines)]

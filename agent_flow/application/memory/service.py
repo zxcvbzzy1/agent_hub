@@ -12,11 +12,11 @@ from application.memory.documents import MemoryDocumentService
 from application.memory.hashing import digest, stable_id
 from application.memory.records import user_words
 from application.ports.memory import MemoryRepository, SourceFiles
-from domain.memory.long.chunking import EstimatedTokenCounter, LineChunker
 from domain.memory.long.models import MemoryBlock, MemoryScope, MemorySource
-from domain.memory.long.policies import AcceptAllRouter, MemoryRetriever, MemoryRouter, TokenCounter
-from domain.memory.long.providers import LongTermMemoryProvider
+from domain.memory.long.policies import AcceptAllRouter, MemoryRetriever, MemoryRouter
+from domain.memory.long.providers import render_recalled
 from domain.memory.long.retrieval import BM25Retriever, RecallOptions, RecallResult, effective_status
+from domain.text import EstimatedTokenCounter, LineChunker, TokenCounter
 
 logger = logging.getLogger(__name__)
 _UNSET = object()
@@ -42,7 +42,6 @@ class LongTermMemoryService:
         self.settings_loader = settings_loader
         self.counter = counter or EstimatedTokenCounter()
         self.chunker = LineChunker(self.counter, chunk_tokens)
-        self.provider = LongTermMemoryProvider()
         # The low-level service also supports rules-only hosts. The production
         # factory passes processing settings and defaults newly archived runs to JEV.
         self.processing_settings = processing_settings
@@ -205,7 +204,7 @@ class LongTermMemoryService:
         result.diagnostics_truncated = len(ranked) > 100
         for rank, block in enumerate(ranked, 1):
             candidate = result.selected + [block]
-            rendered = "\n\n".join(self.provider.get({"long_term_memory": candidate}))
+            rendered = render_recalled(candidate)
             if len(result.selected) >= selection_limit:
                 reason = "limit"
             elif self.counter.count(rendered) > budget:

@@ -5,11 +5,6 @@ from dataclasses import dataclass, field
 from typing import Protocol
 
 
-class TokenCounter(Protocol):
-    name: str
-    def count(self, text: str) -> int: ...
-
-
 @dataclass
 class RoutingDecision:
     include: bool = True

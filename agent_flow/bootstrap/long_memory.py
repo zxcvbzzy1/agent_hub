@@ -11,7 +11,7 @@ from application.memory.processing import MemoryProcessingService
 from application.memory.service import LongTermMemoryService
 from bootstrap.models import build_extractor
 from bootstrap.settings import Settings
-from domain.memory.long.chunking import EstimatedTokenCounter
+from domain.text import EstimatedTokenCounter
 from infra.jev import JevClient
 from infra.memory.documents import MongoMemoryDocuments
 from infra.memory.files import MarkdownSourceFiles

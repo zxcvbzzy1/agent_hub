@@ -127,7 +127,7 @@ class RunEvents:
                 await self.publish_agent(agent, "agent.execution.failed", {**payload, "error": str(exc)})
                 raise
             else:
-                failed = phase == "execute" and not agent.states["is_finished"]
+                failed = phase == "execute" and not agent.ctx.task.is_finished
                 await self.publish_agent(agent, "agent.execution.failed" if failed else "agent.execution.finished", payload)
         finally:
             current_execution_id.reset(token)

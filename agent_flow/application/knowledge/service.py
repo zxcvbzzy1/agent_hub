@@ -23,8 +23,9 @@ from application.ports.knowledge import (
     KnowledgeDocumentRepository,
     Record,
 )
+from domain.ctx_data import KnowledgeSource
 from domain.errors import StateConflict
-from domain.knowledge.models import Chunk, KnowledgeSource
+from domain.knowledge.models import Chunk
 
 MAX_FILE_BYTES = 50 * 1024 * 1024
 MAX_PAGE = 100

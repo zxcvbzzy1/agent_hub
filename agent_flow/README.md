@@ -23,11 +23,22 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 
 | 层 | 目录 | 职责 | 可以导入 |
 | --- | --- | --- | --- |
-| 领域 | `domain/` | 智能体、计划、上下文、知识库、记忆、技能、提问的规则 | 标准库、pydantic |
+| 领域 | `domain/` | 智能体、计划、上下文、知识库、记忆、技能、工具、提问的规则 | 标准库、pydantic |
 | 应用 | `application/` | 业务流程。需要的外部能力在 `ports/` 声明为接口 | `domain` |
 | 基础设施 | `infra/` | 实现接口：模型、工具、MongoDB、Redis、文件、监控 | `domain`、`application/ports`、第三方库 |
 | 入口 | `rpc/` | gRPC 接口、令牌检查、错误转换 | `domain`、`application`、`gen` |
 | 装配 | `bootstrap/` | 读取配置，创建全部对象并连接 | 所有层 |
+
+`domain/` 里 `agent`、`context`、`knowledge`、`memory`、`skill`、`tool` 互不导入。它们共用的信息放在 `domain/ctx.py` 的 `Ctx`，每个智能体在一次运行里一份，变量统一命名为 `c`。每组数据只由一处写入，其他地方只读：
+
+| 数据 | 内容 | 写入方 |
+| --- | --- | --- |
+| `c.run` | 运行编号、工作目录、用户、可以查的知识库。所有智能体共用，创建后不变 | `application/runs/` |
+| `c.material` | 固定上下文、长期记忆正文、可以请的智能体、子会话。临时智能体没有 | `application/execution/` |
+| `c.task` | 这一轮的问题、结果、工具调用次数和失败次数 | `domain/agent/agent.py` |
+| `c.plan` | 计划、执行者状态和当前步骤，只有编排者有 | `domain/agent/plan/` |
+
+各组数据在 `domain/ctx_data.py` 定义，都不能修改，更新时整组替换，例如 `self.ctx.task = replace(self.ctx.task, final=text)`。增加字段时先确定由谁写入；只有一个包使用的信息不放进 `Ctx`。写入方由 `scripts/check_agent_flow_rules.py` 检查。
 
 导入模块不会创建对象或建立连接，所有对象都在 `bootstrap/container.py` 创建，通过构造函数传入。
 

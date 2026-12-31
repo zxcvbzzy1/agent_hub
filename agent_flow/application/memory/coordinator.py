@@ -8,7 +8,7 @@ from typing import Any
 from application.events import RunEvents
 from application.memory.service import LongTermMemoryService
 from application.ports.repositories import RunRepository
-from domain.memory.long.document import MemoryDocumentSnapshot
+from domain.ctx_data import MemoryDocumentSnapshot
 
 log = logging.getLogger(__name__)
 

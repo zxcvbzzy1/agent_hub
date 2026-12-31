@@ -4,13 +4,14 @@
 
 - **L3**：`{storage.root}/long_memory/{user_id}/standalone/{conversation_id}/runs/{run_id}.md`，不可变 UTF-8 原文。更新、聚合写入同级 `derived/{source_id}.md`。
 - **L2**：MongoDB `long_memory_sources` 和 `long_memory_blocks`；结构见 `models.py`。文件路径相对 `long_memory` 目录；行号从 1 开始，首尾均包含。规则块正文等于文件对应完整行；JEV 提取块正文是提取结果，行号仅定位原文证据，不要求逐字相等。
-- **L1**：每用户一份逻辑 `MEMORY.md`，后台按新增 L2 增量整合。`MemoryDocumentProvider` 在运行开始绑定已发布文件快照，不按当前问题动态召回。
+- **L1**：每用户一份逻辑 `MEMORY.md`，后台按新增 L2 增量整合。`MemoryDocumentProvider` 使用运行开始时读取的文件快照（`c.material.memory`），不按当前问题动态召回。
 
 代码位置：
 
 | 目录 | 内容 |
 | --- | --- |
-| `domain/memory/long/` | 模型、分块、检索、批次状态、可替换的规则（`policies.py`）和版本化提示词 |
+| `domain/memory/long/` | 模型、检索、批次状态、可替换的规则（`policies.py`）和版本化提示词 |
+| `domain/text.py` | 按行分块和 token 估算，知识库也使用 |
 | `application/ports/memory.py` | 存储、文件、租约、分类和提取模型的接口。查询写成有名字的方法，例如 `batch_blocks` 是某一批次的记忆 |
 | `application/memory/` | `service.py` 归档、生命周期和召回；`processing.py` 后台批次；`documents.py` L1 整合；`management.py` 用户查看和管理；`commands.py` 用户明确要求的修改；`coordinator.py` 与运行的衔接 |
 | `infra/memory/`、`infra/jev/` | MongoDB 查询、管理页面的分页（`pages.py`）、文件、Redis 检查点、JEV SDK 和提取模型 |
@@ -60,7 +61,7 @@
 
 检索配置只影响 BM25 诊断与显式记忆查询，不改变运行时静态文件注入。已运行任务继续使用启动快照。查询页筛选不改变用户级共享范围。
 
-`recall_result(scope, query, config=...)` 接受运行时 `RecallOptions` 并返回 `RecallResult`，与 `recall(...)` 共用排序、预算选择和 Provider。管理接口先校验 `RetrievalSettings`，再转换为运行时选项。结果包含有效语料数、匹配数、选中块、前 100 条候选诊断、最终 L1 文本及 token 估算；超出 100 条有截断标识，所有已选块仍完整返回。诊断区分 `selected`、`limit`、`token_budget`；空结果区分 `no_memory`、`no_match`、`token_budget`。BM25 分数不是概率。
+`recall_result(scope, query, config=...)` 接受运行时 `RecallOptions` 并返回 `RecallResult`，与 `recall(...)` 共用排序、预算选择和格式化。管理接口先校验 `RetrievalSettings`，再转换为运行时选项。结果包含有效语料数、匹配数、选中块、前 100 条候选诊断、最终 L1 文本及 token 估算；超出 100 条有截断标识，所有已选块仍完整返回。诊断区分 `selected`、`limit`、`token_budget`；空结果区分 `no_memory`、`no_match`、`token_budget`。BM25 分数不是概率。
 
 测试是只读操作：不会生成 run、增加使用次数、保存配置或更新记忆。每次默认检索按本次配置创建独立 BM25 实例，不修改共享参数。自定义检索器可通过 `retriever_factory(config)` 扩展，原有显式 `retriever` 注入仍兼容。
 

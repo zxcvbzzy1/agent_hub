@@ -6,7 +6,7 @@ import pytest
 from application.ports.memory import MemoryBlockFilter
 from domain.memory.long.models import MemoryScope
 from domain.memory.long.policies import RoutingDecision
-from domain.memory.long.providers import LongTermMemoryProvider
+from domain.memory.long.providers import render_recalled
 from domain.memory.long.retrieval import BM25Retriever, effective_status, tokenize
 from infra.memory.pages import MongoMemoryPages
 from memory_support import stored_blocks, stored_sources, blocks, memory, run_record, think  # noqa: F401
@@ -37,12 +37,12 @@ def test_bm25_user_isolation_cross_room_budget_and_usage(memory):
     scope = MemoryScope("alice", "new-room", "new-conversation")
     result = memory.recall(scope, "Python 记忆", run_id="next")
     assert {b["run_id"] for b in result} == {"r1", "r2"}
-    assert "failed" in LongTermMemoryProvider().get({"long_term_memory": result})[0]
+    assert "failed" in render_recalled(result)
     memory.recall(scope, "Python 记忆", run_id="next")
     assert all(b["usage_count"] == 1 for b in stored_blocks(memory, user_id="alice"))
     assert memory.recall(scope, "unrelatedterm", run_id="x") == []
     assert memory.recall(scope, "Python", run_id="x", token_budget=2) == []
-    rendered = "\n\n".join(memory.provider.get({"long_term_memory": result}))
+    rendered = render_recalled(result)
     assert memory.counter.count(rendered) <= 4000
     assert "中文" in tokenize("中文，测试") and "文测" not in tokenize("中文，测试")
 

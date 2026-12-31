@@ -24,15 +24,6 @@ class Chunk:
 
 
 @dataclass(frozen=True)
-class KnowledgeSource:
-    """这次运行可以查的一个知识库。"""
-
-    base_id: str
-    name: str
-    description: str = ""
-
-
-@dataclass(frozen=True)
 class KnowledgeHit:
     """检索到的一段资料。没有被某种方式命中时，对应的分数为 None。"""
 

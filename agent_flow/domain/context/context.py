@@ -4,8 +4,8 @@ from __future__ import annotations
 import asyncio
 import logging
 
-from domain.context.providers import ContextProvider
-from domain.memory.short.default_short_term_memory import ShortTermMemory
+from domain.context.default_short_term_memory import ShortTermMemory
+from domain.ctx import ContextProvider, Ctx
 
 log = logging.getLogger(__name__)
 
@@ -24,23 +24,23 @@ class ContextEngine:
         self._prepare_lock = asyncio.Lock()
         self.last_sections = []
         self.last_text = ""
-        self.last_state = {}
+        self.last_ctx: Ctx | None = None
 
-    async def prepare(self, state: dict) -> None:
+    async def prepare(self, c: Ctx) -> None:
         async with self._prepare_lock:
             for provider in self.providers:
                 if provider.enabled and getattr(provider, 'field', None) == 'tool_respond':
-                    await provider.strategy.prepare(self._memory, 'tool_respond', state,
+                    await provider.strategy.prepare(self._memory, 'tool_respond', c,
                         summarize=self.summarize, notify=self.notify)
 
-    def build(self, state: dict, *, exclude: frozenset[str] = frozenset()) -> str:
+    def build(self, c: Ctx, *, exclude: frozenset[str] = frozenset()) -> str:
         self.last_sections = []
-        self.last_state = state
+        self.last_ctx = c
         for p in self.providers:
             if not p.enabled or p.name in exclude:
                 continue
             try:
-                text = "\n\n".join(piece for piece in p.get(state) if piece.strip())
+                text = "\n\n".join(piece for piece in p.get(c) if piece.strip())
                 if text:
                     self.last_sections.append({"name": p.name, "text": text, "provider": p})
             except Exception:
@@ -53,7 +53,7 @@ class ContextEngine:
         for section in self.last_sections:
             provider = section['provider']
             if getattr(provider, 'field', None) == 'tool_respond':
-                section['text'] = "\n\n".join(provider.get(self.last_state))
+                section['text'] = "\n\n".join(provider.get(self.last_ctx))
         self.last_text = "\n\n".join(s['text'] for s in self.last_sections if s['text'].strip())
         return self.last_text
 

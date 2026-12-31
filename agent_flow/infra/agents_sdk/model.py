@@ -109,8 +109,6 @@ class GatewayModel(Model):
 
     async def _publish_turn(self, output: list[Any]) -> None:
         session = self._session
-        if session.think:
-            session.agent.states["think"] += session.think + "\n"
         await self._events.think(session.agent, session.think)
         for item in output:
             if item.type == "function_call":

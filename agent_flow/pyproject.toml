@@ -23,6 +23,17 @@ source_modules = ["domain"]
 forbidden_modules = ["agents", "bashlex", "docx", "grpc", "httpx", "langfuse", "numpy", "openai", "PIL", "pymongo", "pypdf", "redis", "yaml", "gen"]
 
 [[tool.importlinter.contracts]]
+name = "领域层的各个包互不依赖，共用的信息放在 Ctx"
+type = "independence"
+modules = ["domain.agent", "domain.context", "domain.knowledge", "domain.memory", "domain.skill", "domain.tool"]
+
+[[tool.importlinter.contracts]]
+name = "Ctx 不依赖任何业务包"
+type = "forbidden"
+source_modules = ["domain.ctx", "domain.ctx_data", "domain.text"]
+forbidden_modules = ["domain.agent", "domain.context", "domain.knowledge", "domain.memory", "domain.skill", "domain.tool"]
+
+[[tool.importlinter.contracts]]
 name = "应用层不使用第三方客户端"
 type = "forbidden"
 source_modules = ["application"]
