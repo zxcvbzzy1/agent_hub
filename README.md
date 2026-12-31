@@ -141,6 +141,20 @@ agent_flow/
 
 请到其他智能体时，界面才显示智能体卡片。点击卡片可以查看它自己的流程。取消任务时，参与的智能体一起停止。
 
+### 任务进行中发消息
+
+一个会话同时只执行一个任务。任务进行中发送的消息先排队，显示在输入框上方，读到之前可以撤回：
+
+| 情况 | 结果 |
+| --- | --- |
+| 智能体还在工作 | 主智能体完成当前这一步后，在下一次调用模型之前读取，多条按发送的顺序 |
+| 正在等审批或回答 | 处理完以后再读取。新消息不会当作审批或回答 |
+| 计划模式 | 规划智能体在一批步骤完成后读取，由它决定要不要调整计划 |
+| 回答已经写完 | 先保存回复，再自动开始下一轮 |
+| 任务失败或被停止 | 标为“未送达”，不会自动发送，可以重新发送或删除 |
+
+被请来的智能体读不到这些消息，由主智能体转告。
+
 `agent_flow` 暂时不可用时，新任务会等待并重试启动，1 分钟后仍不可用就标为失败。`im_server` 重启后会从上次的位置继续跟踪；`agent_flow` 异常退出时，正在执行的任务会在 3 分钟左右标为失败，不会自动重跑。
 
 ## 接口
@@ -156,6 +170,7 @@ agent_flow/
 | 智能体 | `/agents` 增删改查，`/agents/:id/tool-config`、`/agents/:id/context-layout`，`/contexts`、`/tools` |
 | 知识库 | `/knowledge-bases` 增删改查，`/:id/search`，`/:id/documents`（上传、删除、`/retry`、`/chunks`、`/download`） |
 | 文件和产物 | `/files`、`/artifacts`、`/deployments` |
+| 消息 | `POST /conversations/:id/tasks` 发送消息，有任务在进行时返回 `queued: true`；`POST /messages/:id/withdraw` 撤回还没有送达的消息 |
 | 评价和训练数据 | `PUT /messages/:id/rating`，`POST /training-exports/preview`、`POST /training-exports`（下载 ZIP），见 [导出训练数据](agent_flow/README.md#导出训练数据) |
 | 其他 | `/favorites`、`/skills`、`/memory/*`、`/activity`，`/model-performance?range=`（`24h`、`7d`、`30d`） |
 

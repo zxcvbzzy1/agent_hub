@@ -58,6 +58,13 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 
 **计划模式。** 规划智能体先列出步骤，没有依赖的步骤同时执行，每批完成后决定继续、调整还是结束，最后汇总。同一个智能体一次只做一个步骤。调整后的计划要先通过校验，连续 3 次不合格时询问用户。
 
+**运行中的消息。** `SendRunMessage` 把用户的新消息放进这次运行的收件箱（Redis，`infra/runtime/inbox.py`），`WithdrawRunMessage` 撤回还没有读到的。
+
+- 只有主智能体读取。普通模式在每次调用模型之前，计划模式在生成计划、判断下一步和汇总之前，由 `application/execution/guidance.py` 取出全部新消息，并产生 `user.message.delivered` 事件。
+- 消息插在当时的位置，之后保持不变，压缩上下文时也保留原文。
+- 编号相同的消息只接收一次。运行结束或正在取消时返回 `CLOSED`，由 `im_server` 决定怎么处理。
+- 读到的消息记入长期记忆和训练数据。
+
 **取消和故障。** 运行状态以 MongoDB 为准，执行权限和取消信号在 Redis。取消时主智能体和它请来的智能体一起停止。进程异常退出后，超时的运行会标为失败，不会自动重跑。
 
 ## 运行事件的保存
