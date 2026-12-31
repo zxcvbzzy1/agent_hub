@@ -217,6 +217,18 @@ class User:
                          if m["metadata"].get("source") == "creation"), None)
         return wait_until(probe, "创建方案的卡片")
 
+    def dispatch_cards(self, conversation_id: str) -> list[dict]:
+        """主智能体派发的子会话卡片，先派发的在前。"""
+        return [m["metadata"]["dispatch"] for m in self.messages(conversation_id)["items"]
+                if m["metadata"].get("source") == "dispatch"]
+
+    def wait_results(self, conversation_id: str, count: int) -> list[dict]:
+        """等待子会话送回至少 count 个结果。"""
+        def probe():
+            items = [m for m in self.messages(conversation_id)["items"] if m["metadata"].get("source") == "conversation_result"]
+            return (items,) if len(items) >= count else None
+        return wait_until(probe, f"{count} 个子会话结果")[0]
+
     def agents(self) -> list[dict]:
         return self.ok(self.http.get(f"{API}/agents"))["items"]
 

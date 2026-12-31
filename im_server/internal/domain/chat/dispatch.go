@@ -189,12 +189,12 @@ func cutText(text string, limit int) (string, bool) {
 }
 
 // Excerpt 返回供主智能体查看的最近几条消息，每条最多 resultLimit 个字。
-func (s *MessageService) Excerpt(ctx context.Context, conversationID string, count int) ([]map[string]any, error) {
+func (s *MessageService) Excerpt(ctx context.Context, conversationID string, count int) ([]any, error) {
 	records, _, err := s.deps.Messages.ListWindow(ctx, conversationID, "", max(1, min(count, MaxWindow)))
 	if err != nil {
 		return nil, fmt.Errorf("list messages: %w", err)
 	}
-	items := make([]map[string]any, 0, len(records))
+	items := make([]any, 0, len(records)) // 要转换成 protobuf 的 Struct，只能用 []any
 	for _, message := range s.restoreAll(records) {
 		text := message.contextText()
 		short, cut := cutText(text, resultLimit)

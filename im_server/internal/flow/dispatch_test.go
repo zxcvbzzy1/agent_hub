@@ -203,13 +203,13 @@ func TestLeadAgentContinuesTheConversation(t *testing.T) {
 	a.request(t, originRun, "d3", map[string]any{"operation": "read", "conversation_id": childID(requestID), "count": 4})
 	result := a.decision(t).Result
 	assert.Equal(t, "idle", result["status"])
-	messages := result["messages"].([]map[string]any)
+	messages := result["messages"].([]any)
 	require.Len(t, messages, 4)
-	assert.Equal(t, "主智能体", messages[0]["from"])
-	assert.Equal(t, true, messages[1]["truncated"])
+	assert.Equal(t, "主智能体", messages[0].(map[string]any)["from"])
+	assert.Equal(t, true, messages[1].(map[string]any)["truncated"])
 
 	a.request(t, originRun, "d4", map[string]any{"operation": "read", "conversation_id": childID(requestID),
-		"message_id": messages[1]["message_id"], "offset": 8500})
+		"message_id": messages[1].(map[string]any)["message_id"], "offset": 8500})
 	assert.Equal(t, strings.Repeat("长", 500), a.decision(t).Result["content"])
 }
 
