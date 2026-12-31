@@ -56,7 +56,7 @@ npm run build     # 生产构建，输出到 dist/
 
 ## 通过对话创建智能体
 
-新会话默认交给内置的 AgentHub 助手。它提出的方案是一条 `metadata.source` 为 `creation` 的消息，由 `CreationCard.vue` 显示。用户可以先修改，确认后调用 `POST /api/im/runs/:id/confirmations/:confirmation_id/create`，由 `im_server` 创建。
+新会话默认交给内置的 AgentHub 助手。它提出的方案是一条 `metadata.source` 为 `creation` 的消息，由 `CreationCard.vue` 显示。用户可以先修改，确认后调用 `POST /api/im/runs/:id/confirmations/:confirmation_id/create`，由 `im_server` 创建。同时创建的会话按子会话处理。
 
 ## 子会话
 

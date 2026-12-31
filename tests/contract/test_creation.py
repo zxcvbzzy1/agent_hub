@@ -47,9 +47,19 @@ def test_confirm_uses_the_edited_content(user, chat):
     assert (saved["title"], saved["lead_agent_id"], saved["origin_conversation_id"]) == ("改过的标题", agent["agent_id"], chat)
     assert user.answer_of(opened["conversation_id"], opened["run_id"]) == "契约回复：echo"
     [first] = [m for m in user.messages(opened["conversation_id"])["items"] if m["sender_type"] == "user"]
-    assert first["metadata"]["source"] == "assistant"
+    assert first["metadata"]["source"] == "lead_agent"
     assert user.answer_of(chat, run_id) == "契约回复：tool"
     assert user.creation_card(chat)["status"] == "created"
+
+
+def test_result_returns_to_the_origin(user, chat):
+    _, card = propose(user, chat)
+    opened = user.ok(user.create_plan(card, card["proposal"]))["item"]["result"]["conversation"]
+    [result] = user.wait_results(chat, 1)
+    assert result["metadata"]["result"]["conversation_id"] == opened["conversation_id"]
+    assert "契约回复：echo" in result["content_parts"][0]["text"]
+    wait_until(lambda: user.wait_results(chat, 1)[0]["status"] in {"finished", "delivered"}, "主智能体处理结果")
+    assert [item["status"] for item in user.dispatch_cards(chat)] == ["finished"]
 
 
 def test_only_the_agent_can_be_kept(user, chat):

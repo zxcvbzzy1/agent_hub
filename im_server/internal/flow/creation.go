@@ -104,10 +104,19 @@ func (f *Flows) createPlannedConversation(c *domain.Ctx, creation *task.Creation
 	if plan == nil || creation.Result.Conversation != nil {
 		return nil
 	}
+	origin, err := f.Conversations.Get(c, c.User.ID, c.Task.Run.ConversationID())
+	if err != nil {
+		return err //nolint:wrapcheck // 错误里已经写明步骤
+	}
 	id := creation.NewID("conversation")
-	created, err := f.CreateConversation(c, c.User.ID, chat.ConversationDraft{ID: id, Title: plan.Title,
-		LeadAgentID: creation.LeadAgentID(), MemberAgentIDs: plan.MemberAgentIDs, Mode: plan.Mode,
-		OriginID: c.Task.Run.ConversationID()})
+	draft := chat.ConversationDraft{ID: id, Title: plan.Title, LeadAgentID: creation.LeadAgentID(),
+		MemberAgentIDs: plan.MemberAgentIDs, Mode: plan.Mode}
+	if origin.Dispatched() { // 子会话不能再派发，创建的是普通会话
+		draft.OriginID = origin.ID()
+	} else {
+		draft.DispatchedBy = origin.ID()
+	}
+	created, err := f.CreateConversation(c, c.User.ID, draft)
 	if fault.Is(err, fault.KindConflict) { // 上一次已经创建，只是没有来得及保存进度
 		existing, findErr := f.Conversations.Get(c, c.User.ID, id)
 		if findErr != nil {
@@ -118,29 +127,35 @@ func (f *Flows) createPlannedConversation(c *domain.Ctx, creation *task.Creation
 	if err != nil {
 		return err
 	}
-	creation.Result.Conversation = &task.CreatedConversation{ID: created.ID, Title: created.Title}
+	if created.Dispatched {
+		if err := f.Tasks.CopyPermissions(c, origin.ID(), id); err != nil {
+			return err //nolint:wrapcheck // 错误里已经写明步骤
+		}
+	}
+	creation.Result.Conversation = &task.CreatedConversation{ID: created.ID, Title: created.Title, Dispatched: created.Dispatched}
 	return nil
 }
 
-// sendPlannedMessage 以用户的名义发出第一条消息并启动任务。
+// sendPlannedMessage 发出第一条消息并启动任务。子会话由主智能体交代任务，完成后送回结果；普通会话以用户的名义发送。
 func (f *Flows) sendPlannedMessage(c *domain.Ctx, creation *task.Creation) error {
 	plan, conversation := creation.Draft.Conversation, creation.Result.Conversation
 	if plan == nil || plan.Message == "" || conversation.RunID != "" {
 		return nil
 	}
-	message, err := f.PostMessage(c, c.User.ID, chat.MessageDraft{ConversationID: conversation.ID,
-		Parts: []chat.Part{{Type: chat.PartText, Text: plan.Message}}, ClientID: creation.NewID("message"),
-		Source: chat.SourceAssistant})
+	target, err := f.Conversations.Get(c, c.User.ID, conversation.ID)
 	if err != nil {
-		return err
+		return err //nolint:wrapcheck // 错误里已经写明步骤
 	}
-	if message.RunID == "" {
-		started, err := f.StartTask(c, c.User.ID, Start{ConversationID: conversation.ID, MessageID: message.ID})
-		if err != nil {
+	var started Started
+	if target.Dispatched() {
+		if err := f.checkCapacity(c, target); err != nil {
 			return err
 		}
-		message.RunID = started.Run.ID
+		started, err = f.instruct(c, target, creation.NewID("message"), plan.Message)
+	} else {
+		started, err = f.deliver(c, chat.MessageDraft{ConversationID: conversation.ID, ClientID: creation.NewID("message"),
+			Parts: []chat.Part{{Type: chat.PartText, Text: plan.Message}}, Source: chat.SourceAssistant})
 	}
-	conversation.RunID = message.RunID
-	return nil
+	conversation.RunID = started.Run.ID
+	return err
 }

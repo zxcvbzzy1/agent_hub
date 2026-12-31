@@ -72,11 +72,12 @@ type CreatedAgent struct {
 	Name string `json:"name"`
 }
 
-// CreatedConversation 是已经创建的会话。没有第一条消息时 RunID 为空。
+// CreatedConversation 是已经创建的会话。没有第一条消息时 RunID 为空；Dispatched 表示它是来源会话的子会话，会送回结果。
 type CreatedConversation struct {
-	ID    string `json:"conversation_id"`
-	Title string `json:"title"`
-	RunID string `json:"run_id"`
+	ID         string `json:"conversation_id"`
+	Title      string `json:"title"`
+	RunID      string `json:"run_id"`
+	Dispatched bool   `json:"dispatched"`
 }
 
 // CreationResult 是已经创建的内容。
@@ -93,7 +94,7 @@ func (r CreationResult) Payload() map[string]any {
 	}
 	if r.Conversation != nil {
 		payload["conversation"] = map[string]any{"conversation_id": r.Conversation.ID, "title": r.Conversation.Title,
-			"run_id": r.Conversation.RunID}
+			"run_id": r.Conversation.RunID, "dispatched": r.Conversation.Dispatched}
 	}
 	return payload
 }

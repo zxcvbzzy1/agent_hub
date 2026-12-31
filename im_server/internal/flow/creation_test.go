@@ -75,12 +75,14 @@ func TestConfirmCreation(t *testing.T) {
 	conversation, err := a.Conversations.Get(t.Context(), user, created.Result.Conversation.ID)
 	require.NoError(t, err)
 	assert.Equal(t, agent.ID, conversation.LeadAgentID())
-	assert.Equal(t, origin, conversation.View().OriginID)
+	assert.True(t, conversation.Dispatched())
+	assert.Equal(t, origin, conversation.OriginID())
 	run := a.run(t, created.Result.Conversation.RunID)
 	assert.Equal(t, agent.ID, run.LeadAgentID)
 	assert.Equal(t, "写今天的日报", run.Prompt)
-	assert.Equal(t, chat.SourceAssistant, a.message(t, run.MessageID).Metadata["source"])
+	assert.Equal(t, chat.SourceLead, a.message(t, run.MessageID).Metadata["source"])
 	assert.Contains(t, a.dispatched, run.ID)
+	assert.Equal(t, "pending", a.dispatchCard(t, conversation.ID())["status"])
 
 	require.Len(t, a.w.Flow.Decisions, 1)
 	assert.Equal(t, "日报助手", a.w.Flow.Decisions[0].Result["agent"].(map[string]any)["name"])
@@ -96,6 +98,36 @@ func TestConfirmCreation(t *testing.T) {
 	assert.Equal(t, card, a.card(t))
 	assert.Len(t, a.w.Flow.Decisions, 1)
 	assert.Len(t, a.w.Runs.All(), 2)
+}
+
+func TestCreatedConversationReturnsTheResult(t *testing.T) {
+	a := newApp(t)
+	origin, runID := a.propose(t, map[string]any{"proposal": proposal()})
+	created, err := a.ConfirmCreation(t.Context(), user, runID, proposalID, plan())
+	require.NoError(t, err)
+	assert.Equal(t, true, a.decision(t).Result["conversation"].(map[string]any)["dispatched"])
+	a.settle(t, runID, finished("已经创建"))
+	a.settle(t, created.Result.Conversation.RunID, finished("日报写好了"))
+
+	results := a.results(origin)
+	require.Len(t, results, 1)
+	assert.Contains(t, results[0].Parts[0].Text, "日报写好了")
+	assert.Equal(t, origin, a.run(t, results[0].RunID).ConversationID, "唤醒主智能体")
+}
+
+func TestChildCreatesAnOrdinaryConversation(t *testing.T) {
+	a := newApp(t)
+	_, _, run := a.dispatch(t)
+	a.w.Flow.Questions[proposalID] = map[string]any{"confirmation_id": proposalID, "status": "pending"}
+	a.sync(t, run.ID, "human.confirmation.requested", map[string]any{"proposal": proposal()})
+	created, err := a.ConfirmCreation(t.Context(), user, run.ID, proposalID, plan())
+	require.NoError(t, err)
+	conversation, err := a.Conversations.Get(t.Context(), user, created.Result.Conversation.ID)
+	require.NoError(t, err)
+	assert.False(t, conversation.Dispatched())
+	assert.Equal(t, run.ConversationID, conversation.OriginID())
+	first := a.message(t, a.run(t, created.Result.Conversation.RunID).MessageID)
+	assert.Equal(t, chat.SourceAssistant, first.Metadata["source"])
 }
 
 func TestCreationContinuesAfterFailure(t *testing.T) {
