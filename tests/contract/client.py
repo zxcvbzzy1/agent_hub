@@ -214,6 +214,9 @@ class User:
         path = f"{API}/runs/{item['run_id']}/confirmations/{item['confirmation_id']}"
         return self.http.post(path, json={"approved": approved, "reason": reason, **fields})
 
+    def update_permissions(self, conversation_id: str, **changes) -> httpx.Response:
+        return self.http.patch(f"{API}/conversations/{conversation_id}/permissions", json=changes)
+
     def permissions(self, conversation_id: str) -> list[dict]:
         return self.ok(self.http.get(f"{API}/conversations/{conversation_id}/permissions"))["items"]
 

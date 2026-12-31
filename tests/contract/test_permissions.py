@@ -74,3 +74,39 @@ def test_only_approvals_can_be_remembered(user, chat):
     user.cancel_run(run_id)
     wait_until(lambda: run_id not in user.active_runs(), "任务已取消")
     assert user.permissions(chat) == []
+
+
+def names_of(user, run_id: str) -> list[str]:
+    return [event["name"] for event in user.run_events(run_id)]
+
+
+def test_full_access(user, other, chat):
+    _, run_id = user.ask(chat, script(remove("a"), remove("b")))
+    user.wait_question(run_id)
+    assert other.http.patch(f"{API}/conversations/{chat}/permissions", json={"full_access": True}).status_code == 404
+    # 等待中的审批一起通过，后面的不再询问
+    assert user.ok(user.update_permissions(chat, full_access=True)) == {"items": [], "full_access": True, "tools": {}}
+    user.answer_of(chat, run_id)
+    assert names_of(user, run_id).count("human.confirmation.requested") == 1
+    # 设置为直接拒绝的智能体也放行
+    strict = user.create_agent("bash", tool_settings={"bash": {"danger_policy": "reject"}})
+    user.ok(user.http.patch(f"{API}/conversations/{chat}", json={"lead_agent_id": strict}))
+    assert "tool.permitted" in names_of(user, user.run_tools(chat, remove()))
+    assert user.ok(user.update_permissions(chat, full_access=False))["full_access"] is False
+    assert "tool.permitted" not in names_of(user, user.run_tools(chat, remove()))
+
+
+def test_tool_rules(user, chat):
+    # 每次审批：普通命令也问，完全访问不影响
+    user.ok(user.update_permissions(chat, full_access=True, tools={"bash": "ask"}))
+    _, run_id = user.ask(chat, script(("bash", {"command": "echo hi"})))
+    item = user.wait_question(run_id)
+    assert item["permissions"] == [] and user.resolve(item, True, remember=True).status_code == 400
+    user.ok(user.resolve(item, True))
+    user.answer_of(chat, run_id)
+    # 不审批
+    assert user.ok(user.update_permissions(chat, full_access=False, tools={"bash": "allow"}))["tools"] == {"bash": "allow"}
+    assert "human.confirmation.requested" not in names_of(user, user.run_tools(chat, remove()))
+    assert user.ok(user.update_permissions(chat, tools={"bash": ""}))["tools"] == {}
+    for tools in ({"ask_user": "allow"}, {"unknown": "ask"}, {"bash": "other"}):
+        assert user.update_permissions(chat, tools=tools).status_code == 400
