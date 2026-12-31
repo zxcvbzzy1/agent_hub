@@ -75,7 +75,9 @@ type ConversationRecord struct {
 	Knowledge      KnowledgeScope
 	AvatarURL      string
 	// OriginID 是通过对话创建这个会话的来源会话，用户自己新建的为空。
-	OriginID   string
+	OriginID string
+	// Dispatched 表示由来源会话的主智能体派发，任务的结果要送回来源会话。
+	Dispatched bool
 	Pinned     bool
 	PinnedAt   clock.Seconds
 	Archived   bool
@@ -99,6 +101,10 @@ type ConversationRepository interface {
 	Touch(ctx context.Context, id string, at clock.Seconds) error
 	// RemoveAgent 把智能体从用户的会话设置里去掉。
 	RemoveAgent(ctx context.Context, ownerID, agentID string) error
+	// Detach 让来源会话派发的子会话变成普通会话。
+	Detach(ctx context.Context, ownerID, originID string) error
+	// WorkspaceInUse 判断除 exceptID 以外，还有没有会话使用这个工作目录。
+	WorkspaceInUse(ctx context.Context, ownerID, workspaceID, exceptID string) (bool, error)
 	MarkDeleting(ctx context.Context, id string) error
 	GetDeleting(ctx context.Context, id string) (ConversationRecord, error)
 	ListDeleting(ctx context.Context, limit int) ([]ConversationRecord, error)

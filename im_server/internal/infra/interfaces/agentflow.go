@@ -63,6 +63,13 @@ type InputFile struct {
 	SHA256 string
 }
 
+// ChildConversation 是主智能体派发的一个子会话。
+type ChildConversation struct {
+	ID      string
+	Title   string
+	Running bool
+}
+
 // StartRequest 是启动一次运行所需的全部内容。
 type StartRequest struct {
 	Run           RunRecord
@@ -71,6 +78,9 @@ type StartRequest struct {
 	History       []HistoryItem
 	PinnedContext []string
 	Files         []InputFile
+	// AllowDispatch 表示主智能体可以派发子会话；Children 是当前会话已经派发的。
+	AllowDispatch bool
+	Children      []ChildConversation
 }
 
 // RunGateway 控制 agent_flow 里的运行。

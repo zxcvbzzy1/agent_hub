@@ -7,10 +7,10 @@ import (
 )
 
 // Tracker 是后台执行的任务流程：启动、跟踪，并在结束后保存回复。
-type Tracker struct{ Services }
+type Tracker struct{ *Flows }
 
 // NewTracker 创建任务跟踪流程。
-func NewTracker(services Services) *Tracker { return &Tracker{Services: services} }
+func NewTracker(flows *Flows) *Tracker { return &Tracker{Flows: flows} }
 
 // Follow 跟踪一个任务直到结束。返回错误时由后台重试，会从保存的游标继续，重复执行没有影响。
 func (t *Tracker) Follow(ctx context.Context, runID string) error {
@@ -56,6 +56,7 @@ func (t *Tracker) start(c *domain.Ctx) (settled bool, err error) {
 		step("保存工作目录", t.Conversations.SaveWorkspace),
 		step("整理内容", t.Messages.Prepare),
 		step("读取固定上下文", t.Tasks.LoadContext),
+		step("读取子会话", t.Conversations.LoadChildren),
 		step("上传附件", func(c *domain.Ctx) error { return t.Files.Send(c, c.Chat.FileIDs) }),
 		step("启动任务", t.Tasks.Launch),
 	)
@@ -73,6 +74,8 @@ func (t *Tracker) handle(c *domain.Ctx) error {
 	return run(c,
 		step("更新消息状态", t.Messages.FollowRun),
 		step("同步提问", t.Tasks.SyncInteraction),
+		step("处理派发请求", t.serveDispatch),
+		step("更新子会话卡片", t.followDispatch),
 		step("转发事件", t.Tasks.Report),
 		step("发布事件", t.Events.Publish),
 	)
@@ -89,6 +92,8 @@ func (t *Tracker) finish(c *domain.Ctx) error {
 		publish,
 		step("更新消息状态", t.Messages.FollowRun),
 		step("通知任务结束", t.Tasks.Closed),
+		publish,
+		step("送回结果", t.returnResult),
 		publish,
 		step("保存任务", t.Tasks.Save),
 		step("推送任务状态", t.Tasks.Broadcast),

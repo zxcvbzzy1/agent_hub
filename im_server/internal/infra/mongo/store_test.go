@@ -107,6 +107,34 @@ func TestConversationVisibility(t *testing.T) {
 	assert.NoError(t, err)
 }
 
+func TestDispatchedConversations(t *testing.T) {
+	store := NewConversations(connect(t))
+	insert := func(id, origin string, dispatched bool, workspace interfaces.DirectoryRecord) {
+		require.NoError(t, store.Insert(t.Context(), interfaces.ConversationRecord{ID: id, OwnerID: "u", OriginID: origin,
+			Dispatched: dispatched, Workspace: workspace}))
+	}
+	insert("origin", "", false, interfaces.DirectoryRecord{ManagedID: "w"})
+	insert("child", "origin", true, interfaces.DirectoryRecord{CustomID: "w"})
+	insert("created", "origin", false, interfaces.DirectoryRecord{})
+	inUse := func(id string) bool {
+		used, err := store.WorkspaceInUse(t.Context(), "u", "w", id)
+		require.NoError(t, err)
+		return used
+	}
+	assert.True(t, inUse("origin"))
+	require.NoError(t, store.MarkDeleting(t.Context(), "origin"))
+	assert.False(t, inUse("child"), "正在删除的会话不算使用")
+
+	require.NoError(t, store.Detach(t.Context(), "u", "origin"))
+	child, err := store.FindOwned(t.Context(), "child", "u")
+	require.NoError(t, err)
+	assert.False(t, child.Dispatched)
+	assert.Empty(t, child.OriginID)
+	created, err := store.FindOwned(t.Context(), "created", "u")
+	require.NoError(t, err)
+	assert.Equal(t, "origin", created.OriginID)
+}
+
 func TestRunProgressKeepsCancelRequest(t *testing.T) {
 	store := NewRuns(connect(t))
 	task := interfaces.RunRecord{ID: "r", OwnerID: "u", Status: interfaces.RunRunning, Agents: []interfaces.CardRecord{{AgentID: "a", Executions: []string{"e"}}}}

@@ -27,6 +27,12 @@ type Services struct {
 // Dispatcher 让后台开始跟踪任务。
 type Dispatcher interface{ Dispatch(runID string) }
 
+// DispatchFunc 让函数可以作为 Dispatcher 使用。
+type DispatchFunc func(runID string)
+
+// Dispatch 实现 Dispatcher。
+func (f DispatchFunc) Dispatch(runID string) { f(runID) }
+
 // Flows 是用户请求触发的流程。
 type Flows struct {
 	Services

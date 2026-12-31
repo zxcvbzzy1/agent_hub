@@ -166,6 +166,9 @@ func (s *MessageService) FollowRun(c *domain.Ctx) error {
 	return nil
 }
 
+// replyID 由任务推导回复的编号，重复保存时使用已有的消息。
+func replyID(runID string) string { return ident.Derive("run-reply", runID) }
+
 // WriteReply 在任务完成后保存智能体的回复。失败和取消的任务没有回复。
 func (s *MessageService) WriteReply(c *domain.Ctx) error {
 	task := c.Task.Run
@@ -181,7 +184,7 @@ func (s *MessageService) WriteReply(c *domain.Ctx) error {
 	}
 	now := s.deps.now()
 	reply, created, err := s.SaveSystem(c, SystemDraft{
-		ID: ident.Derive("run-reply", task.ID()), ConversationID: task.ConversationID(), SenderType: SenderAgent,
+		ID: replyID(task.ID()), ConversationID: task.ConversationID(), SenderType: SenderAgent,
 		SenderID: task.LeadAgentID(), RunID: task.ID(), ReplyTo: task.MessageID(), Status: StatusFinished, CreatedAt: now,
 		Parts:    append([]Part{{Type: PartText, Text: text}}, s.artifactParts(c.Task.Artifacts)...),
 		Metadata: map[string]any{"source": SourceReply, "reply_to": task.MessageID(), "mode": task.Mode()},

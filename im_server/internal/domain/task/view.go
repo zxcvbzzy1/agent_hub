@@ -1,6 +1,8 @@
 package task
 
 import (
+	"slices"
+
 	"agenthub/internal/infra/interfaces"
 	"agenthub/internal/shared/clock"
 )
@@ -62,6 +64,11 @@ func (r *Run) View() RunView {
 		WorkspaceID: d.WorkspaceID, MemoryWrite: d.MemoryWrite, Status: d.Status, CancelRequested: d.CancelRequested,
 		Final: d.Final, Error: d.Error, ErrorCode: d.ErrorCode, Plan: d.Plan, Health: d.Health, Agents: cards,
 		CreatedAt: d.CreatedAt, StartedAt: d.StartedAt, FinishedAt: d.FinishedAt, UpdatedAt: d.UpdatedAt}
+}
+
+// Waiting 判断是不是正在等待用户审批或回答。
+func (r *Run) Waiting() bool {
+	return r.Active() && slices.ContainsFunc(r.data.Agents, func(one interfaces.CardRecord) bool { return len(one.Confirmations) > 0 })
 }
 
 // StreamItem 是运行事件流里的一项。

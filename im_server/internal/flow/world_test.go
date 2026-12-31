@@ -49,8 +49,9 @@ func newApp(t *testing.T) *app {
 	}
 	require.NoError(t, registry.Load(plugins.Builtin(plugins.Deps{Messages: services.Messages, Favorites: services.Favorites,
 		Files: services.Files}), nil))
-	a := &app{w: w, tracker: flow.NewTracker(services)}
+	a := &app{w: w}
 	a.Flows = flow.New(services, a)
+	a.tracker = flow.NewTracker(a.Flows)
 	return a
 }
 

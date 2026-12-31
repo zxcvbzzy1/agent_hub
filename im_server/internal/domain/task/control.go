@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"iter"
+	"slices"
 	"time"
 
 	"agenthub/internal/domain"
@@ -131,6 +132,8 @@ func (s *Service) Confirmations(ctx context.Context, userID, id string) ([]map[s
 	if fault.Is(err, fault.KindNotFound) {
 		return nil, nil
 	}
+	// 派发请求由系统处理，不需要用户确认。
+	items = slices.DeleteFunc(items, func(item map[string]any) bool { return item["kind"] == KindConversation })
 	return items, wrap("list confirmations", err)
 }
 

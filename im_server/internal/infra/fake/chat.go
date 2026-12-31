@@ -83,6 +83,22 @@ func (r *Conversations) RemoveAgent(_ context.Context, ownerID, agentID string) 
 	return nil
 }
 
+// Detach 实现 interfaces.ConversationRepository。
+func (r *Conversations) Detach(_ context.Context, ownerID, originID string) error {
+	r.change(func(one interfaces.ConversationRecord) bool {
+		return one.OwnerID == ownerID && one.OriginID == originID && one.Dispatched
+	}, func(one *interfaces.ConversationRecord) { one.OriginID, one.Dispatched = "", false })
+	return nil
+}
+
+// WorkspaceInUse 实现 interfaces.ConversationRepository。
+func (r *Conversations) WorkspaceInUse(_ context.Context, ownerID, workspaceID, exceptID string) (bool, error) {
+	return len(r.find(func(one interfaces.ConversationRecord) bool {
+		return one.OwnerID == ownerID && one.ID != exceptID && !one.Deleting &&
+			(one.Workspace.ManagedID == workspaceID || one.Workspace.CustomID == workspaceID)
+	})) > 0, nil
+}
+
 // MarkDeleting 实现 interfaces.ConversationRepository。
 func (r *Conversations) MarkDeleting(_ context.Context, id string) error {
 	r.change(r.is(id), func(one *interfaces.ConversationRecord) { one.Deleting = true })

@@ -39,9 +39,11 @@ func wire(cfg config.Config, c connections, logger *slog.Logger) (*worker.Worker
 		Files: services.Files}), cfg.Plugins.Disabled); err != nil {
 		return nil, api.Deps{}, fmt.Errorf("load plugins: %w", err)
 	}
-	background := worker.New(worker.Deps{Follower: flow.NewTracker(services), Unfinished: mongo.NewRuns(c.mongo),
+	// 跟踪任务时也会启动新任务，例如派发子会话，所以流程和后台互相引用。
+	var background *worker.Worker
+	flows := flow.New(services, flow.DispatchFunc(func(runID string) { background.Dispatch(runID) }))
+	background = worker.New(worker.Deps{Follower: flow.NewTracker(flows), Unfinished: mongo.NewRuns(c.mongo),
 		Leases: redis.NewLeases(c.redis), Logger: logger})
-	flows := flow.New(services, background)
 	background.Schedule(
 		worker.Job{Name: "resend-events", Run: services.Events.Resend},
 		worker.Job{Name: "sweep-files", Run: flows.SweepFiles},

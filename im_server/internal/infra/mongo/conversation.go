@@ -34,6 +34,7 @@ type conversationDoc struct {
 	Knowledge      knowledgeDoc  `bson:"knowledge"`
 	AvatarURL      string        `bson:"avatar_url"`
 	OriginID       string        `bson:"origin_id"`
+	Dispatched     bool          `bson:"dispatched"`
 	Pinned         bool          `bson:"pinned"`
 	PinnedAt       clock.Seconds `bson:"pinned_at"`
 	Archived       bool          `bson:"archived"`
@@ -47,7 +48,7 @@ func newConversationDoc(c interfaces.ConversationRecord) conversationDoc {
 	return conversationDoc{
 		ID: c.ID, Title: c.Title, OwnerID: c.OwnerID, LeadAgentID: c.LeadAgentID, MemberAgentIDs: c.MemberAgentIDs,
 		Mode: c.Mode, Workspace: workspaceDoc(c.Workspace), MemoryWrite: c.MemoryWrite, Knowledge: knowledgeDoc(c.Knowledge),
-		AvatarURL: c.AvatarURL, OriginID: c.OriginID,
+		AvatarURL: c.AvatarURL, OriginID: c.OriginID, Dispatched: c.Dispatched,
 		Pinned: c.Pinned, PinnedAt: c.PinnedAt, Archived: c.Archived, ArchivedAt: c.ArchivedAt, Deleting: c.Deleting,
 		CreatedAt: c.CreatedAt, UpdatedAt: c.UpdatedAt,
 	}
@@ -57,7 +58,7 @@ func (d conversationDoc) item() interfaces.ConversationRecord {
 	return interfaces.ConversationRecord{
 		ID: d.ID, Title: d.Title, OwnerID: d.OwnerID, LeadAgentID: d.LeadAgentID, MemberAgentIDs: d.MemberAgentIDs,
 		Mode: d.Mode, Workspace: interfaces.DirectoryRecord(d.Workspace), MemoryWrite: d.MemoryWrite, Knowledge: interfaces.KnowledgeScope(d.Knowledge),
-		AvatarURL: d.AvatarURL, OriginID: d.OriginID,
+		AvatarURL: d.AvatarURL, OriginID: d.OriginID, Dispatched: d.Dispatched,
 		Pinned: d.Pinned, PinnedAt: d.PinnedAt, Archived: d.Archived, ArchivedAt: d.ArchivedAt, Deleting: d.Deleting,
 		CreatedAt: d.CreatedAt, UpdatedAt: d.UpdatedAt,
 	}
@@ -123,6 +124,22 @@ func (r *Conversations) Touch(ctx context.Context, id string, at clock.Seconds) 
 		return fmt.Errorf("touch conversation: %w", err)
 	}
 	return nil
+}
+
+// Detach 让来源会话派发的子会话变成普通会话。
+func (r *Conversations) Detach(ctx context.Context, ownerID, originID string) error {
+	if _, err := r.col.UpdateMany(ctx, bson.M{"owner_id": ownerID, "origin_id": originID, "dispatched": true},
+		bson.M{"$set": bson.M{"origin_id": "", "dispatched": false}}); err != nil {
+		return fmt.Errorf("detach conversations: %w", err)
+	}
+	return nil
+}
+
+// WorkspaceInUse 判断除 exceptID 以外，还有没有会话使用这个工作目录。
+func (r *Conversations) WorkspaceInUse(ctx context.Context, ownerID, workspaceID, exceptID string) (bool, error) {
+	items, err := r.find(ctx, bson.M{"owner_id": ownerID, "deleting": false, "_id": bson.M{"$ne": exceptID},
+		"$or": bson.A{bson.M{"workspace.managed_id": workspaceID}, bson.M{"workspace.custom_id": workspaceID}}}, oldestFirst, 1)
+	return len(items) > 0, err
 }
 
 // MarkDeleting 标记会话正在删除，之后用户不再看到它。

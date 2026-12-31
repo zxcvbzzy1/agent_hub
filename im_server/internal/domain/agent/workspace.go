@@ -140,17 +140,15 @@ func (s *WorkspaceService) write(c *domain.Ctx, ref interfaces.WorkspaceRef, fil
 	return wrap("write import file", s.gateway.WriteFile(c, ref, file.Path, content))
 }
 
-// Remove 删除系统为会话创建的目录。用户指定的已有目录不删除。
+// Remove 删除系统创建并且没有会话再使用的目录。用户指定的已有目录不删除。
 func (s *WorkspaceService) Remove(c *domain.Ctx) error {
 	if c.Chat.Conversation == nil {
 		return domain.Missing("Chat.Conversation")
 	}
-	id := c.Chat.Conversation.ManagedID()
-	if id == "" {
-		return nil
-	}
-	if err := s.gateway.DeleteWorkspace(c, c.Chat.Conversation.OwnerID(), id); err != nil && !notFound(err) {
-		return fmt.Errorf("delete workspace: %w", err)
+	for _, id := range c.Chat.Unused {
+		if err := s.gateway.DeleteWorkspace(c, c.Chat.Conversation.OwnerID(), id); err != nil && !notFound(err) {
+			return fmt.Errorf("delete workspace: %w", err)
+		}
 	}
 	return nil
 }
