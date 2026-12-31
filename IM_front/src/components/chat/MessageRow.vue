@@ -6,7 +6,7 @@ import UserAvatar from '@/components/UserAvatar.vue'
 import { useAgentStore } from '@/stores/agents'
 import { useAuthStore } from '@/stores/auth'
 import { useChatStore } from '@/stores/chat'
-import { conversationResult, dispatchCard } from '@/utils/dispatch'
+import { conversationResult, dispatchCard, peerMessage } from '@/utils/dispatch'
 import { formatTime, quoteSummary, statusTag } from '@/utils/messages'
 import ConversationResult from './ConversationResult.vue'
 import CreationCard from './CreationCard.vue'
@@ -21,14 +21,19 @@ const auth = useAuthStore()
 const chat = useChatStore()
 
 function senderName(item) {
-  if (item.sender_type === 'user') return item.metadata?.source === 'lead_agent' ? '主智能体' : '你'
+  if (item.metadata?.source === 'lead_agent') return '主智能体'
+  if (item.metadata?.source === 'peer_agent') return `子会话「${item.metadata.sender.title}」`
+  if (item.sender_type === 'user') return '你'
   return agents.name(item.sender_id, chat.runs[item.run_id]?.agents?.find(card => card.agent_id === item.sender_id)?.agent_name)
 }
 const mine = computed(() => props.message.sender_type === 'user')
 const name = computed(() => senderName(props.message))
-// 主智能体从来源会话发来的消息，和用户的消息一样放在右边。
+// 同一组里其他会话的智能体发来的消息，和用户的消息一样放在右边。
+const peer = computed(() => peerMessage(props.message))
 const fromLead = computed(() => props.message.metadata?.source === 'lead_agent')
-const avatar = computed(() => mine.value ? (fromLead.value ? '' : auth.user?.avatar_url) : agents.avatar(props.message.sender_id))
+const fromAgent = computed(() => fromLead.value || Boolean(peer.value))
+const notifyOnly = computed(() => Boolean(props.message.metadata?.sender?.notify_only))
+const avatar = computed(() => mine.value ? (fromAgent.value ? '' : auth.user?.avatar_url) : agents.avatar(props.message.sender_id))
 const question = computed(() => props.message.metadata?.source === 'human_question' ? props.message.metadata.question : null)
 const creation = computed(() => props.message.metadata?.source === 'creation' ? props.message.metadata.creation : null)
 const dispatched = computed(() => dispatchCard(props.message))
@@ -48,14 +53,16 @@ const rate = value => chat.rate(props.message, value).catch(() => {})
 <template>
   <ConversationResult v-if="result" :message="message" />
   <article v-else class="message-row" :class="{ mine }">
-    <UserAvatar class="message-avatar" :src="avatar" :name="mine && !fromLead ? auth.user?.display_name : name" />
+    <UserAvatar class="message-avatar" :src="avatar" :name="mine && !fromAgent ? auth.user?.display_name : name" />
     <div class="message-bubble">
       <div class="message-meta">
         <strong>{{ name }}</strong>
         <span>{{ formatTime(message.created_at) }}</span>
         <a-tag v-if="delegated" title="由 AgentHub 助手创建会话时发出，内容经过你确认">助手代发</a-tag>
         <a-tag v-if="status" :color="status.color">{{ status.label }}</a-tag>
-        <a-tag v-if="fromLead" title="由来源会话的主智能体发出，完成后结果会送回去">派发</a-tag>
+        <a-tag v-if="notifyOnly" title="由其他会话的智能体发出，不需要答复">通知</a-tag>
+        <a-tag v-else-if="fromLead" title="由来源会话的主智能体发出，完成后结果会送回去">派发</a-tag>
+        <a-tag v-else-if="peer" title="由其他会话的智能体发出，处理完以后回复会送回去">来自会话</a-tag>
         <MessageActions v-if="rating === null && !dispatched" :message="message" @reply="$emit('reply', message)" @quote="$emit('quote', message)"
           @preview="$emit('preview', message)" @edit-file="$emit('edit-file', $event)" />
       </div>
@@ -68,7 +75,7 @@ const rate = value => chat.rate(props.message, value).catch(() => {})
         :submit="payload => chat.answerQuestion(message.run_id, question.confirmation_id, payload)" />
       <CreationCard v-else-if="creation" :creation="creation" />
       <DispatchCard v-else-if="dispatched" :card="dispatched" />
-      <MessageParts v-else :message="message" @selection-edit="$emit('selection-edit', $event)"
+      <MessageParts v-else :message="peer?.message || message" @selection-edit="$emit('selection-edit', $event)"
         @expand="$emit('expand', $event)" @file-deleted="chat.markFileDeleted" />
       <div v-if="rating !== null" class="message-foot">
         <a-button type="text" size="small" title="好评" aria-label="好评" :aria-pressed="rating === 'good'" @click="rate('good')">

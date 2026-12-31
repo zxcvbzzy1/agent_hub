@@ -31,8 +31,8 @@ type ChatData struct {
 	Directory string
 	// Saved 是已经保存的消息编号。
 	Saved map[string]bool
-	// Children 是当前会话派发的子会话。
-	Children []Child
+	// Peers 是同一组里的其他会话。来源会话和它派发的子会话是一组。
+	Peers []Peer
 	// Unused 是删除会话以后没有会话再使用的工作目录。
 	Unused []string
 }
@@ -88,10 +88,11 @@ type Conversation interface {
 	Dispatched() bool
 }
 
-// Child 是当前会话派发的一个子会话。
-type Child struct {
+// Peer 是同一组里的另一个会话。Lead 表示它是派发当前会话的来源会话。
+type Peer struct {
 	ID    string
 	Title string
+	Lead  bool
 }
 
 // Message 是其他业务能看到的消息。

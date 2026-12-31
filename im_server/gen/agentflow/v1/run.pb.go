@@ -744,30 +744,31 @@ func (x *MemoryScope) GetConversationId() string {
 	return ""
 }
 
-// 主智能体派发的子会话，写进它的上下文。
-type ChildConversation struct {
+// 同一组里的另一个会话，写进主智能体的上下文。来源会话和它派发的子会话是一组，可以互相发消息。
+type PeerConversation struct {
 	state          protoimpl.MessageState `protogen:"open.v1"`
 	ConversationId string                 `protobuf:"bytes,1,opt,name=conversation_id,json=conversationId,proto3" json:"conversation_id,omitempty"`
 	Title          string                 `protobuf:"bytes,2,opt,name=title,proto3" json:"title,omitempty"`
 	Running        bool                   `protobuf:"varint,3,opt,name=running,proto3" json:"running,omitempty"`
+	Lead           bool                   `protobuf:"varint,4,opt,name=lead,proto3" json:"lead,omitempty"` // 是派发当前会话的来源会话
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache
 }
 
-func (x *ChildConversation) Reset() {
-	*x = ChildConversation{}
+func (x *PeerConversation) Reset() {
+	*x = PeerConversation{}
 	mi := &file_agentflow_v1_run_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *ChildConversation) String() string {
+func (x *PeerConversation) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*ChildConversation) ProtoMessage() {}
+func (*PeerConversation) ProtoMessage() {}
 
-func (x *ChildConversation) ProtoReflect() protoreflect.Message {
+func (x *PeerConversation) ProtoReflect() protoreflect.Message {
 	mi := &file_agentflow_v1_run_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -779,49 +780,56 @@ func (x *ChildConversation) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use ChildConversation.ProtoReflect.Descriptor instead.
-func (*ChildConversation) Descriptor() ([]byte, []int) {
+// Deprecated: Use PeerConversation.ProtoReflect.Descriptor instead.
+func (*PeerConversation) Descriptor() ([]byte, []int) {
 	return file_agentflow_v1_run_proto_rawDescGZIP(), []int{7}
 }
 
-func (x *ChildConversation) GetConversationId() string {
+func (x *PeerConversation) GetConversationId() string {
 	if x != nil {
 		return x.ConversationId
 	}
 	return ""
 }
 
-func (x *ChildConversation) GetTitle() string {
+func (x *PeerConversation) GetTitle() string {
 	if x != nil {
 		return x.Title
 	}
 	return ""
 }
 
-func (x *ChildConversation) GetRunning() bool {
+func (x *PeerConversation) GetRunning() bool {
 	if x != nil {
 		return x.Running
 	}
 	return false
 }
 
+func (x *PeerConversation) GetLead() bool {
+	if x != nil {
+		return x.Lead
+	}
+	return false
+}
+
 type StartRunRequest struct {
-	state              protoimpl.MessageState `protogen:"open.v1"`
-	RunId              string                 `protobuf:"bytes,1,opt,name=run_id,json=runId,proto3" json:"run_id,omitempty"` // 由调用方生成，用于幂等
-	Mode               RunMode                `protobuf:"varint,2,opt,name=mode,proto3,enum=agentflow.v1.RunMode" json:"mode,omitempty"`
-	Prompt             string                 `protobuf:"bytes,3,opt,name=prompt,proto3" json:"prompt,omitempty"`
-	UserQuestion       string                 `protobuf:"bytes,4,opt,name=user_question,json=userQuestion,proto3" json:"user_question,omitempty"`
-	LeadAgentId        string                 `protobuf:"bytes,5,opt,name=lead_agent_id,json=leadAgentId,proto3" json:"lead_agent_id,omitempty"`                   // 主智能体；计划模式时是规划智能体
-	AvailableAgentIds  []string               `protobuf:"bytes,6,rep,name=available_agent_ids,json=availableAgentIds,proto3" json:"available_agent_ids,omitempty"` // 主智能体可以请的智能体
-	History            []*HistoryMessage      `protobuf:"bytes,7,rep,name=history,proto3" json:"history,omitempty"`
-	PinnedContext      []string               `protobuf:"bytes,8,rep,name=pinned_context,json=pinnedContext,proto3" json:"pinned_context,omitempty"`
-	InputFiles         []*InputFile           `protobuf:"bytes,9,rep,name=input_files,json=inputFiles,proto3" json:"input_files,omitempty"`
-	Options            *RunOptions            `protobuf:"bytes,10,opt,name=options,proto3" json:"options,omitempty"`
-	MemoryScope        *MemoryScope           `protobuf:"bytes,11,opt,name=memory_scope,json=memoryScope,proto3" json:"memory_scope,omitempty"`
-	RequiredAgentIds   []string               `protobuf:"bytes,12,rep,name=required_agent_ids,json=requiredAgentIds,proto3" json:"required_agent_ids,omitempty"`     // 用户点名的智能体，必须参与
-	ChildConversations []*ChildConversation   `protobuf:"bytes,13,rep,name=child_conversations,json=childConversations,proto3" json:"child_conversations,omitempty"` // 当前会话已经派发的子会话
-	unknownFields      protoimpl.UnknownFields
-	sizeCache          protoimpl.SizeCache
+	state             protoimpl.MessageState `protogen:"open.v1"`
+	RunId             string                 `protobuf:"bytes,1,opt,name=run_id,json=runId,proto3" json:"run_id,omitempty"` // 由调用方生成，用于幂等
+	Mode              RunMode                `protobuf:"varint,2,opt,name=mode,proto3,enum=agentflow.v1.RunMode" json:"mode,omitempty"`
+	Prompt            string                 `protobuf:"bytes,3,opt,name=prompt,proto3" json:"prompt,omitempty"`
+	UserQuestion      string                 `protobuf:"bytes,4,opt,name=user_question,json=userQuestion,proto3" json:"user_question,omitempty"`
+	LeadAgentId       string                 `protobuf:"bytes,5,opt,name=lead_agent_id,json=leadAgentId,proto3" json:"lead_agent_id,omitempty"`                   // 主智能体；计划模式时是规划智能体
+	AvailableAgentIds []string               `protobuf:"bytes,6,rep,name=available_agent_ids,json=availableAgentIds,proto3" json:"available_agent_ids,omitempty"` // 主智能体可以请的智能体
+	History           []*HistoryMessage      `protobuf:"bytes,7,rep,name=history,proto3" json:"history,omitempty"`
+	PinnedContext     []string               `protobuf:"bytes,8,rep,name=pinned_context,json=pinnedContext,proto3" json:"pinned_context,omitempty"`
+	InputFiles        []*InputFile           `protobuf:"bytes,9,rep,name=input_files,json=inputFiles,proto3" json:"input_files,omitempty"`
+	Options           *RunOptions            `protobuf:"bytes,10,opt,name=options,proto3" json:"options,omitempty"`
+	MemoryScope       *MemoryScope           `protobuf:"bytes,11,opt,name=memory_scope,json=memoryScope,proto3" json:"memory_scope,omitempty"`
+	RequiredAgentIds  []string               `protobuf:"bytes,12,rep,name=required_agent_ids,json=requiredAgentIds,proto3" json:"required_agent_ids,omitempty"`  // 用户点名的智能体，必须参与
+	PeerConversations []*PeerConversation    `protobuf:"bytes,13,rep,name=peer_conversations,json=peerConversations,proto3" json:"peer_conversations,omitempty"` // 同一组里的其他会话
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
 }
 
 func (x *StartRunRequest) Reset() {
@@ -938,9 +946,9 @@ func (x *StartRunRequest) GetRequiredAgentIds() []string {
 	return nil
 }
 
-func (x *StartRunRequest) GetChildConversations() []*ChildConversation {
+func (x *StartRunRequest) GetPeerConversations() []*PeerConversation {
 	if x != nil {
-		return x.ChildConversations
+		return x.PeerConversations
 	}
 	return nil
 }
@@ -2508,11 +2516,12 @@ const file_agentflow_v1_run_proto_rawDesc = "" +
 	"\bbase_ids\x18\x02 \x03(\tR\abaseIds\"O\n" +
 	"\vMemoryScope\x12\x17\n" +
 	"\auser_id\x18\x01 \x01(\tR\x06userId\x12'\n" +
-	"\x0fconversation_id\x18\x02 \x01(\tR\x0econversationId\"l\n" +
-	"\x11ChildConversation\x12'\n" +
+	"\x0fconversation_id\x18\x02 \x01(\tR\x0econversationId\"\x7f\n" +
+	"\x10PeerConversation\x12'\n" +
 	"\x0fconversation_id\x18\x01 \x01(\tR\x0econversationId\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12\x18\n" +
-	"\arunning\x18\x03 \x01(\bR\arunning\"\xef\x04\n" +
+	"\arunning\x18\x03 \x01(\bR\arunning\x12\x12\n" +
+	"\x04lead\x18\x04 \x01(\bR\x04lead\"\xec\x04\n" +
 	"\x0fStartRunRequest\x12\x15\n" +
 	"\x06run_id\x18\x01 \x01(\tR\x05runId\x12)\n" +
 	"\x04mode\x18\x02 \x01(\x0e2\x15.agentflow.v1.RunModeR\x04mode\x12\x16\n" +
@@ -2527,8 +2536,8 @@ const file_agentflow_v1_run_proto_rawDesc = "" +
 	"\aoptions\x18\n" +
 	" \x01(\v2\x18.agentflow.v1.RunOptionsR\aoptions\x12<\n" +
 	"\fmemory_scope\x18\v \x01(\v2\x19.agentflow.v1.MemoryScopeR\vmemoryScope\x12,\n" +
-	"\x12required_agent_ids\x18\f \x03(\tR\x10requiredAgentIds\x12P\n" +
-	"\x13child_conversations\x18\r \x03(\v2\x1f.agentflow.v1.ChildConversationR\x12childConversations\"7\n" +
+	"\x12required_agent_ids\x18\f \x03(\tR\x10requiredAgentIds\x12M\n" +
+	"\x12peer_conversations\x18\r \x03(\v2\x1e.agentflow.v1.PeerConversationR\x11peerConversations\"7\n" +
 	"\x10StartRunResponse\x12#\n" +
 	"\x03run\x18\x01 \x01(\v2\x11.agentflow.v1.RunR\x03run\"[\n" +
 	"\x0fWatchRunRequest\x12\x15\n" +
@@ -2677,7 +2686,7 @@ var file_agentflow_v1_run_proto_goTypes = []any{
 	(*RunOptions)(nil),                  // 8: agentflow.v1.RunOptions
 	(*KnowledgeScope)(nil),              // 9: agentflow.v1.KnowledgeScope
 	(*MemoryScope)(nil),                 // 10: agentflow.v1.MemoryScope
-	(*ChildConversation)(nil),           // 11: agentflow.v1.ChildConversation
+	(*PeerConversation)(nil),            // 11: agentflow.v1.PeerConversation
 	(*StartRunRequest)(nil),             // 12: agentflow.v1.StartRunRequest
 	(*StartRunResponse)(nil),            // 13: agentflow.v1.StartRunResponse
 	(*WatchRunRequest)(nil),             // 14: agentflow.v1.WatchRunRequest
@@ -2727,7 +2736,7 @@ var file_agentflow_v1_run_proto_depIdxs = []int32{
 	7,  // 11: agentflow.v1.StartRunRequest.input_files:type_name -> agentflow.v1.InputFile
 	8,  // 12: agentflow.v1.StartRunRequest.options:type_name -> agentflow.v1.RunOptions
 	10, // 13: agentflow.v1.StartRunRequest.memory_scope:type_name -> agentflow.v1.MemoryScope
-	11, // 14: agentflow.v1.StartRunRequest.child_conversations:type_name -> agentflow.v1.ChildConversation
+	11, // 14: agentflow.v1.StartRunRequest.peer_conversations:type_name -> agentflow.v1.PeerConversation
 	4,  // 15: agentflow.v1.StartRunResponse.run:type_name -> agentflow.v1.Run
 	5,  // 16: agentflow.v1.WatchRunResponse.event:type_name -> agentflow.v1.RunEvent
 	16, // 17: agentflow.v1.WatchRunResponse.reset:type_name -> agentflow.v1.StreamReset

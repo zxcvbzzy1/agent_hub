@@ -62,7 +62,8 @@ npm run build     # 生产构建，输出到 dist/
 
 主智能体可以派发子会话，不需要用户确认。子会话是普通的会话，用户可以打开它继续发消息。
 
-- 来源会话里有两种消息：`metadata.source` 为 `dispatch` 的是子会话卡片，由 `DispatchCard.vue` 显示，状态由后端更新；为 `conversation_result` 的是送回的结果，由 `ConversationResult.vue` 折叠显示。
+- 来源会话里 `metadata.source` 为 `dispatch` 的消息是子会话卡片，由 `DispatchCard.vue` 显示，状态由后端更新。
+- 来源会话和它的子会话可以互相发消息。`lead_agent` 是主智能体发给子会话的，`peer_agent` 是子会话发出的，发送方在 `metadata.sender`；`conversation_result` 是送回的结果，由 `ConversationResult.vue` 折叠显示。
 - 子会话的 `dispatched` 记录来源会话。边栏把子会话放在来源会话下面，来源会话删除后按普通会话显示。
 - 状态的文字和分组规则在 `utils/dispatch.js`。
 

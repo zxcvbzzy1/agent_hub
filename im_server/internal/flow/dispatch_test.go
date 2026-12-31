@@ -110,6 +110,7 @@ func TestDispatchPermissionsOfARun(t *testing.T) {
 	last := a.w.Flow.Started[len(a.w.Flow.Started)-1]
 	assert.Equal(t, run.ID, last.Run.ID)
 	assert.False(t, last.AllowDispatch, "子会话不能再派发")
+	assert.Equal(t, []interfaces.PeerConversation{{ID: origin, Title: chat.DefaultTitle, Lead: true, Running: true}}, last.Peers)
 
 	started, err := a.StartTask(t.Context(), user, flow.Start{ConversationID: origin,
 		Draft: chat.MessageDraft{ConversationID: origin, Parts: text("继续")}})
@@ -117,7 +118,7 @@ func TestDispatchPermissionsOfARun(t *testing.T) {
 	a.settle(t, started.Run.ID, finished("好"))
 	last = a.w.Flow.Started[len(a.w.Flow.Started)-1]
 	assert.True(t, last.AllowDispatch)
-	assert.Equal(t, []interfaces.ChildConversation{{ID: childID(requestID), Title: "查资料"}}, last.Children)
+	assert.Equal(t, []interfaces.PeerConversation{{ID: childID(requestID), Title: "查资料"}}, last.Peers)
 }
 
 func TestResultWakesTheLeadAgent(t *testing.T) {
@@ -271,8 +272,8 @@ func TestRefusedRequests(t *testing.T) {
 		request map[string]any
 		reason  string
 	}{
-		"其他会话":  {map[string]any{"operation": "send", "conversation_id": other, "message": "x"}, "没有这个子会话"},
-		"不存在":   {map[string]any{"operation": "read", "conversation_id": "none"}, "没有这个子会话"},
+		"其他会话":  {map[string]any{"operation": "send", "conversation_id": other, "message": "x"}, "没有这个会话"},
+		"不存在":   {map[string]any{"operation": "read", "conversation_id": "none"}, "没有这个会话"},
 		"没有智能体": {map[string]any{"operation": "create", "title": "x", "message": "x", "lead_agent_id": "none"}, "智能体不存在"},
 		"未知操作":  {map[string]any{"operation": "remove"}, "不支持的操作"},
 	} {

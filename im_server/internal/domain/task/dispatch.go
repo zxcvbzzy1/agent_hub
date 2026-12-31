@@ -11,7 +11,7 @@ import (
 	"agenthub/internal/shared/ident"
 )
 
-// 这里是主智能体派发子会话的请求。智能体在 agent_flow 里登记请求并等待，由 im_server 处理后回复，不需要用户确认。
+// 这里是主智能体派发子会话、以及同一组会话互相发消息和查看进展的请求。智能体在 agent_flow 里登记请求并等待，由 im_server 处理后回复，不需要用户确认。
 
 // EventDispatch 是智能体登记派发请求的事件；KindConversation 是请求在确认记录里的类型。
 const (
@@ -31,7 +31,7 @@ const MaxRunningChildren = 5
 
 const dispatchRetry = "暂时无法处理，请稍后重试"
 
-// DispatchRequest 是一个派发请求，字段与 agent_flow 的 application/tooling/conversations.py 一致。
+// DispatchRequest 是一个派发请求，字段与 agent_flow 的 application/tooling/builtin/conversations.py 一致。
 type DispatchRequest struct {
 	ItemID         string `json:"-"`
 	Operation      string `json:"operation"`
@@ -40,6 +40,7 @@ type DispatchRequest struct {
 	Mode           string `json:"mode"`
 	Message        string `json:"message"`
 	ConversationID string `json:"conversation_id"`
+	NotifyOnly     bool   `json:"notify_only"` // 发出的消息只是通知，不需要对方答复
 	Count          int    `json:"count"`
 	MessageID      string `json:"message_id"`
 	Offset         int    `json:"offset"`
@@ -118,18 +119,18 @@ func (s *Service) ActiveByConversation(ctx context.Context, userID string) (map[
 	return active, nil
 }
 
-// children 返回当前会话已经派发的子会话，写进主智能体的上下文。
-func (s *Service) children(c *domain.Ctx) ([]interfaces.ChildConversation, error) {
-	if len(c.Chat.Children) == 0 {
+// peers 返回同一组里的其他会话，写进主智能体的上下文。
+func (s *Service) peers(c *domain.Ctx) ([]interfaces.PeerConversation, error) {
+	if len(c.Chat.Peers) == 0 {
 		return nil, nil
 	}
 	active, err := s.ActiveByConversation(c, c.Task.Run.OwnerID())
 	if err != nil {
 		return nil, err
 	}
-	items := make([]interfaces.ChildConversation, 0, len(c.Chat.Children))
-	for _, child := range c.Chat.Children {
-		items = append(items, interfaces.ChildConversation{ID: child.ID, Title: child.Title, Running: active[child.ID] != nil})
+	items := make([]interfaces.PeerConversation, 0, len(c.Chat.Peers))
+	for _, peer := range c.Chat.Peers {
+		items = append(items, interfaces.PeerConversation{ID: peer.ID, Title: peer.Title, Lead: peer.Lead, Running: active[peer.ID] != nil})
 	}
 	return items, nil
 }

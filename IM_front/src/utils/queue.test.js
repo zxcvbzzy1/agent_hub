@@ -28,6 +28,11 @@ test('智能体发来的消息说明来源，不能撤回', () => {
   const lead = { content_parts: [{ type: 'text', text: '补充例子' }], metadata: { source: 'lead_agent' } }
   assert.equal(queueSummary(lead), '主智能体：补充例子')
   assert.equal(canWithdraw(lead), false)
+  assert.equal(queueSummary({ content_parts, metadata: { source: 'conversation_result', result: { title: '写报告', lead: true } } }), '主智能体的答复')
+  const peer = { content_parts: [{ type: 'text', text: '【子会话消息】查资料（conversation_id: c1），需要答复\n用哪种格式？' }],
+    metadata: { source: 'peer_agent', sender: { title: '查资料' } } }
+  assert.equal(queueSummary(peer), '子会话「查资料」：用哪种格式？')
+  assert.equal(canWithdraw(peer), false)
   assert.equal(canWithdraw({ content_parts, metadata: {} }), true)
 })
 

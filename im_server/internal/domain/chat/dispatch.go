@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"maps"
 	"slices"
-	"strings"
 
 	"agenthub/internal/domain"
 	"agenthub/internal/infra/interfaces"
@@ -14,14 +13,12 @@ import (
 	"agenthub/internal/shared/ident"
 )
 
-// 这里是派发子会话用到的会话和消息操作：子会话名单、来源会话里的卡片、送回的结果，以及供主智能体查看的内容。
+// 这里是派发子会话用到的会话和消息操作：子会话名单、来源会话里的卡片，以及供智能体查看的内容。
 
 const (
-	// resultLimit 是送回来源会话的结果，以及查看多条消息时每条的字数上限；fullTextLimit 是查看单条消息时每次的上限。
+	// resultLimit 是送回的结果，以及查看多条消息时每条的字数上限；fullTextLimit 是查看单条消息时每次的上限。
 	resultLimit   = 8000
 	fullTextLimit = 20000
-	// maxResultStreak 是用户没有发消息时，结果最多连续唤醒主智能体的次数。
-	maxResultStreak = 20
 )
 
 // CardWaiting 是子会话卡片特有的状态，表示等待用户审批或回答，其他状态和任务相同。
@@ -45,19 +42,6 @@ func (s *ConversationService) Children(ctx context.Context, userID, originID str
 	}
 	slices.SortStableFunc(children, func(a, b *Conversation) int { return cmp.Compare(a.data.CreatedAt, b.data.CreatedAt) })
 	return children, nil
-}
-
-// LoadChildren 读取流程里的会话派发的子会话。
-func (s *ConversationService) LoadChildren(c *domain.Ctx) error {
-	children, err := s.Children(c, c.User.ID, c.Request.ConversationID)
-	if err != nil {
-		return err
-	}
-	c.Chat.Children = nil
-	for _, child := range children {
-		c.Chat.Children = append(c.Chat.Children, domain.Child{ID: child.ID(), Title: child.Title()})
-	}
-	return nil
 }
 
 // DetachChildren 在删除来源会话时，把子会话变成普通会话。
@@ -133,60 +117,6 @@ func (s *MessageService) FollowDispatch(c *domain.Ctx, conversationID, runID, st
 	return nil
 }
 
-// AskedByLead 判断任务有没有处理过主智能体发来的消息。只有这样的任务才把结果送回来源会话。
-// 还在排队的消息会由下一轮处理；任务失败时没有下一轮，所以也算在内，否则主智能体不知道消息没有处理。
-func (s *MessageService) AskedByLead(c *domain.Ctx) (bool, error) {
-	if c.Task.Run == nil {
-		return false, domain.Missing("Task.Run")
-	}
-	finished := c.Task.Run.Status() == interfaces.RunFinished
-	messages, err := s.ListByRun(c, c.Task.Run.ID())
-	return slices.ContainsFunc(messages, func(one *Message) bool {
-		return one.Source() == SourceLead && (!finished || !one.Queued())
-	}), err
-}
-
-// ResultDraft 返回送回来源会话的结果。failure 不为空表示任务失败。
-func (s *MessageService) ResultDraft(c *domain.Ctx, child *Conversation, status, failure string) (MessageDraft, error) {
-	runID, text := c.Task.Run.ID(), "没有完成："+failure
-	if status == interfaces.RunFinished {
-		reply, err := s.Find(c, replyID(runID))
-		if err != nil {
-			return MessageDraft{}, err
-		}
-		text = emptyReply
-		if reply != nil {
-			text = reply.contextText()
-			if short, cut := cutText(text, resultLimit); cut {
-				text = short + fmt.Sprintf("\n…（内容较长，已截断。需要全文时用 read_conversation 读取，message_id: %s）", reply.ID())
-			}
-		}
-	}
-	return MessageDraft{ConversationID: child.OriginID(), ClientID: ident.Derive("conversation-result", runID), Source: SourceResult,
-		Parts: []Part{{Type: PartText, Text: fmt.Sprintf("【子会话结果】%s（conversation_id: %s）\n%s", child.Title(), child.ID(), text)}},
-		Extra: map[string]any{"result": map[string]any{"conversation_id": child.ID(), "title": child.Title(),
-			"agent_id": c.Task.Run.LeadAgentID(), "run_id": runID, "status": status}}}, nil
-}
-
-// ResultsExhausted 判断结果是不是已经连续多次唤醒主智能体，而用户一直没有发消息。
-func (s *MessageService) ResultsExhausted(ctx context.Context, conversationID string) (bool, error) {
-	records, _, err := s.deps.Messages.ListWindow(ctx, conversationID, "", MaxWindow)
-	if err != nil {
-		return false, fmt.Errorf("list messages: %w", err)
-	}
-	streak := 0
-	for _, message := range slices.Backward(s.restoreAll(records)) {
-		if message.data.SenderType != SenderUser {
-			continue
-		}
-		if message.Source() != SourceResult {
-			break
-		}
-		streak++
-	}
-	return streak >= maxResultStreak, nil
-}
-
 func cutText(text string, limit int) (string, bool) {
 	runes := []rune(text)
 	if len(runes) <= limit {
@@ -195,7 +125,7 @@ func cutText(text string, limit int) (string, bool) {
 	return string(runes[:limit]), true
 }
 
-// Excerpt 返回供主智能体查看的最近几条消息，每条最多 resultLimit 个字。
+// Excerpt 返回供智能体查看的最近几条消息，每条最多 resultLimit 个字。
 func (s *MessageService) Excerpt(ctx context.Context, conversationID string, count int) ([]any, error) {
 	records, _, err := s.deps.Messages.ListWindow(ctx, conversationID, "", max(1, min(count, MaxWindow)))
 	if err != nil {
@@ -231,16 +161,4 @@ func (s *MessageService) FullText(ctx context.Context, conversationID, id string
 		item["next_offset"] = end
 	}
 	return item, nil
-}
-
-// sender 返回发送方的说明，供主智能体区分是谁发的。
-func (m *Message) sender() string {
-	switch {
-	case m.data.SenderType == SenderAgent:
-		return "智能体 " + strings.TrimSpace(m.data.SenderID)
-	case m.Source() == SourceLead:
-		return "主智能体"
-	default:
-		return "用户"
-	}
 }

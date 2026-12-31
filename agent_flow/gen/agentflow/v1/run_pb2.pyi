@@ -149,18 +149,20 @@ class MemoryScope(_message.Message):
     conversation_id: str
     def __init__(self, user_id: _Optional[str] = ..., conversation_id: _Optional[str] = ...) -> None: ...
 
-class ChildConversation(_message.Message):
-    __slots__ = ("conversation_id", "title", "running")
+class PeerConversation(_message.Message):
+    __slots__ = ("conversation_id", "title", "running", "lead")
     CONVERSATION_ID_FIELD_NUMBER: _ClassVar[int]
     TITLE_FIELD_NUMBER: _ClassVar[int]
     RUNNING_FIELD_NUMBER: _ClassVar[int]
+    LEAD_FIELD_NUMBER: _ClassVar[int]
     conversation_id: str
     title: str
     running: bool
-    def __init__(self, conversation_id: _Optional[str] = ..., title: _Optional[str] = ..., running: _Optional[bool] = ...) -> None: ...
+    lead: bool
+    def __init__(self, conversation_id: _Optional[str] = ..., title: _Optional[str] = ..., running: _Optional[bool] = ..., lead: _Optional[bool] = ...) -> None: ...
 
 class StartRunRequest(_message.Message):
-    __slots__ = ("run_id", "mode", "prompt", "user_question", "lead_agent_id", "available_agent_ids", "history", "pinned_context", "input_files", "options", "memory_scope", "required_agent_ids", "child_conversations")
+    __slots__ = ("run_id", "mode", "prompt", "user_question", "lead_agent_id", "available_agent_ids", "history", "pinned_context", "input_files", "options", "memory_scope", "required_agent_ids", "peer_conversations")
     RUN_ID_FIELD_NUMBER: _ClassVar[int]
     MODE_FIELD_NUMBER: _ClassVar[int]
     PROMPT_FIELD_NUMBER: _ClassVar[int]
@@ -173,7 +175,7 @@ class StartRunRequest(_message.Message):
     OPTIONS_FIELD_NUMBER: _ClassVar[int]
     MEMORY_SCOPE_FIELD_NUMBER: _ClassVar[int]
     REQUIRED_AGENT_IDS_FIELD_NUMBER: _ClassVar[int]
-    CHILD_CONVERSATIONS_FIELD_NUMBER: _ClassVar[int]
+    PEER_CONVERSATIONS_FIELD_NUMBER: _ClassVar[int]
     run_id: str
     mode: RunMode
     prompt: str
@@ -186,8 +188,8 @@ class StartRunRequest(_message.Message):
     options: RunOptions
     memory_scope: MemoryScope
     required_agent_ids: _containers.RepeatedScalarFieldContainer[str]
-    child_conversations: _containers.RepeatedCompositeFieldContainer[ChildConversation]
-    def __init__(self, run_id: _Optional[str] = ..., mode: _Optional[_Union[RunMode, str]] = ..., prompt: _Optional[str] = ..., user_question: _Optional[str] = ..., lead_agent_id: _Optional[str] = ..., available_agent_ids: _Optional[_Iterable[str]] = ..., history: _Optional[_Iterable[_Union[HistoryMessage, _Mapping]]] = ..., pinned_context: _Optional[_Iterable[str]] = ..., input_files: _Optional[_Iterable[_Union[InputFile, _Mapping]]] = ..., options: _Optional[_Union[RunOptions, _Mapping]] = ..., memory_scope: _Optional[_Union[MemoryScope, _Mapping]] = ..., required_agent_ids: _Optional[_Iterable[str]] = ..., child_conversations: _Optional[_Iterable[_Union[ChildConversation, _Mapping]]] = ...) -> None: ...
+    peer_conversations: _containers.RepeatedCompositeFieldContainer[PeerConversation]
+    def __init__(self, run_id: _Optional[str] = ..., mode: _Optional[_Union[RunMode, str]] = ..., prompt: _Optional[str] = ..., user_question: _Optional[str] = ..., lead_agent_id: _Optional[str] = ..., available_agent_ids: _Optional[_Iterable[str]] = ..., history: _Optional[_Iterable[_Union[HistoryMessage, _Mapping]]] = ..., pinned_context: _Optional[_Iterable[str]] = ..., input_files: _Optional[_Iterable[_Union[InputFile, _Mapping]]] = ..., options: _Optional[_Union[RunOptions, _Mapping]] = ..., memory_scope: _Optional[_Union[MemoryScope, _Mapping]] = ..., required_agent_ids: _Optional[_Iterable[str]] = ..., peer_conversations: _Optional[_Iterable[_Union[PeerConversation, _Mapping]]] = ...) -> None: ...
 
 class StartRunResponse(_message.Message):
     __slots__ = ("run",)
