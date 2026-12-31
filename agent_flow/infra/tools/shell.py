@@ -4,6 +4,7 @@ from __future__ import annotations
 import asyncio
 import os
 import signal
+from collections.abc import Iterator
 from contextlib import suppress
 from typing import Any
 
@@ -11,6 +12,7 @@ import bashlex
 
 from application.ports.agents import ToolBinding
 from domain.agent.agent import Agent
+from domain.permission import Permission
 from domain.tool import ReviewDecision, Tool, ToolContext, ToolError
 
 TIMEOUT_SECONDS = 30
@@ -58,47 +60,30 @@ def _parse(command: str) -> list[Any] | None:
         return None
 
 
-def high_risk_command(command: str) -> str | None:
-    """返回命令里的高危指令；没有时返回 None。"""
+def high_risk_commands(command: str) -> list[str]:
+    """返回命令里全部高危指令的名称，不重复。"""
     nodes = _parse(command)
     if nodes is None:
         # 解析失败时只检查第一个词。
         words = command.split()
         first = os.path.basename(words[0]).lower() if words else ""
-        return first if first in HIGH_RISK_COMMANDS else None
-    return next((name for name in map(_find_high_risk_command, nodes) if name), None)
+        return [first] if first in HIGH_RISK_COMMANDS else []
+    return list(dict.fromkeys(name for node in nodes for name in _find_high_risk_commands(node)))
 
 
-def _find_high_risk_command(node) -> str | None:
+def _find_high_risk_commands(node) -> Iterator[str]:
     if node.kind == "command":
-        command_name = ""
-        for part in getattr(node, "parts", []):
-            if part.kind != "word":
-                continue
-            if _is_env_assignment(part.word):
-                continue
-            command_name = os.path.basename(part.word)
-            break
-        if command_name.lower() in HIGH_RISK_COMMANDS:
-            return command_name
-        if command_name.lower() in SHELL_COMMANDS:
-            words = [
-                part.word
-                for part in getattr(node, "parts", [])
-                if part.kind == "word"
-            ]
-            for index, word in enumerate(words):
-                if word == "-c" and index + 1 < len(words):
-                    for ast_part in _parse(words[index + 1]) or []:
-                        nested_command = _find_high_risk_command(ast_part)
-                        if nested_command:
-                            return nested_command
-
+        words = [part.word for part in getattr(node, "parts", []) if part.kind == "word"]
+        command_name = os.path.basename(next((word for word in words if not _is_env_assignment(word)), "")).lower()
+        if command_name in HIGH_RISK_COMMANDS:
+            yield command_name
+        if command_name in SHELL_COMMANDS:
+            for index, word in enumerate(words[:-1]):
+                if word == "-c":
+                    for nested in _parse(words[index + 1]) or []:
+                        yield from _find_high_risk_commands(nested)
     for child in _iter_child_nodes(node):
-        command_name = _find_high_risk_command(child)
-        if command_name:
-            return command_name
-    return None
+        yield from _find_high_risk_commands(child)
 
 
 def _iter_child_nodes(node):
@@ -133,19 +118,23 @@ def _nested_parsable(node) -> bool:
 
 def review_command(agent: Agent, arguments: dict[str, Any]) -> ReviewDecision:
     command = str(arguments.get("command") or "")
-    name, settings = high_risk_command(command), agent.definition.tool_settings.get("bash") or {}
-    if name is None:
+    names, settings = high_risk_commands(command), agent.definition.tool_settings.get("bash") or {}
+    # 无法解析时看不全里面有哪些指令，只能记住完全相同的命令。
+    script = (Permission("script", command.strip()),)
+    if not names:
         if settings.get("unparsed", "allow") == "ask" and not _parsable(command):
-            return ReviewDecision("ask", "命令的写法无法检查，不能确认里面有没有高危指令")
+            return ReviewDecision("ask", "命令的写法无法检查，不能确认里面有没有高危指令", script)
         return ReviewDecision("allow")
-    if settings.get("danger_policy", "reject") != "confirm":
-        return ReviewDecision("reject", f"命令包含高危指令 `{name}`，按当前策略直接拒绝执行")
+    described = "、".join(f"`{name}`" for name in names)
+    if settings.get("danger_policy", "confirm") != "confirm":
+        return ReviewDecision("reject", f"命令包含高危指令 {described}，按当前策略直接拒绝执行")
     automatic = settings.get("auto_confirm", "ask")
     if automatic == "approve":
         return ReviewDecision("allow")
     if automatic == "reject":
-        return ReviewDecision("reject", f"命令包含高危指令 `{name}`，已自动拒绝")
-    return ReviewDecision("ask", f"命令包含高危指令 `{name}`")
+        return ReviewDecision("reject", f"命令包含高危指令 {described}，已自动拒绝")
+    scope = tuple(Permission("command", name) for name in names) if _parsable(command) else script
+    return ReviewDecision("ask", f"命令包含高危指令 {described}", scope)
 
 
 async def run_shell(command, *, cwd, env=None, timeout=30):

@@ -7,6 +7,7 @@ from application.ports.agents import ToolBinding
 from application.ports.files import Deployments
 from application.tooling.artifacts import publish_artifact
 from domain.agent.agent import Agent
+from domain.permission import Permission
 from domain.tool import ReviewDecision, Tool, ToolContext, ToolError
 
 DEPLOY = Tool(
@@ -62,7 +63,8 @@ DEPLOY = Tool(
 
 def review_deploy(agent: Agent, arguments: dict[str, Any]) -> ReviewDecision:
     if (agent.definition.tool_settings.get("deploy") or {}).get("review", "allow") == "ask":
-        return ReviewDecision("ask", "部署后的地址没有登录校验，知道地址的人都能打开")
+        kind = "command" if arguments.get("kind") == "command" else "static"
+        return ReviewDecision("ask", "部署后的地址没有登录校验，知道地址的人都能打开", (Permission("deploy", kind),))
     return ReviewDecision("allow")
 
 

@@ -8,6 +8,7 @@ from typing import Any
 
 from application.ports.agents import ToolBinding
 from domain.agent.agent import Agent
+from domain.permission import Permission
 from domain.tool import ReviewDecision, Tool, ToolContext, ToolError
 from infra.tools import file_operations as operations
 
@@ -163,7 +164,16 @@ def review_file(agent: Agent, arguments: dict[str, Any]) -> ReviewDecision:
     outside = operations.outside_targets(operation, params, Path(agent.work_path))
     if not outside:
         return ReviewDecision("allow")
-    return ReviewDecision("ask", f"要修改工作目录以外的文件：{'、'.join(outside)}")
+    return ReviewDecision("ask", f"要修改工作目录以外的文件：{'、'.join(outside)}",
+                          tuple(dict.fromkeys(map(_permission, outside))))
+
+
+def _permission(path: str) -> Permission:
+    """记住文件所在的目录。直接放在根目录或用户主目录时范围太大，只记住这个文件。"""
+    parent = Path(path).parent
+    if parent == Path(parent.anchor) or Path.home().is_relative_to(parent):
+        return Permission("file", path)
+    return Permission("directory", str(parent))
 
 
 def file_tool() -> ToolBinding:

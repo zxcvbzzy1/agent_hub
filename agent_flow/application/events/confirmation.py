@@ -12,6 +12,7 @@ from application.ports.runtime import ConfirmationStore
 from domain.agent.agent import Agent
 from domain.errors import StateConflict
 from domain.execution import current_execution_guard, ensure_execution_active, is_internal_stop
+from domain.permission import Permission
 from domain.questions import normalize_questions, validate_question_answers
 from domain.tool import Tool
 
@@ -35,9 +36,12 @@ class HumanConfirmationService:
     def __init__(self, store: ConfirmationStore, events: RunEvents, runs: RunRepository):
         self._store, self._events, self._runs = store, events, runs
 
-    async def request_approval(self, agent: Agent, tool: Tool, arguments: dict[str, Any], reason: str) -> dict[str, Any]:
-        """返回 approved 和 reason。"""
-        item = self._new_item(agent, tool, arguments, kind="approval", review_reason=reason)
+    async def request_approval(self, agent: Agent, tool: Tool, arguments: dict[str, Any], reason: str,
+                               permissions: tuple[Permission, ...] = ()) -> dict[str, Any]:
+        """返回 approved 和 reason。permissions 是用户可以在会话里记住的范围，为空时只能允许这一次。"""
+        remembered = [item.to_dict() for item in permissions] if agent.run.conversation_id else []
+        item = self._new_item(agent, tool, arguments, kind="approval", review_reason=reason,
+                              conversation_id=agent.run.conversation_id, permissions=remembered)
         resolved = await self._wait(item)
         if resolved is None:
             return {"approved": False, "reason": "确认请求已删除"}

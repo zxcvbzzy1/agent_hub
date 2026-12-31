@@ -99,6 +99,8 @@ func (h handler) chatRoutes(r *gin.RouterGroup) {
 	r.GET("/conversations/:id/tasks", h.listTasks)
 	r.POST("/conversations/:id/tasks", h.startTask)
 	r.GET("/conversations/:id/workspace", h.getWorkspace)
+	r.GET("/conversations/:id/permissions", h.listPermissions)
+	r.DELETE("/conversations/:id/permissions/:permission_id", h.revokePermission)
 
 	r.GET("/tasks/active", h.activeTasks)
 	r.GET("/tasks/:id", h.getTask)

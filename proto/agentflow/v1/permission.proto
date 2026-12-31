@@ -1,0 +1,57 @@
+syntax = "proto3";
+
+package agentflow.v1;
+
+import "google/protobuf/struct.proto";
+
+option go_package = "agenthub/gen/agentflow/v1;agentflowv1";
+
+// 会话里已经允许的操作，对会话里的全部智能体有效。会话属于哪个用户由调用方检查。
+service PermissionService {
+  // 允许一次等待中的操作，并在会话里记住。范围由 agent_flow 决定。
+  rpc ApproveForConversation(ApproveForConversationRequest) returns (ApproveForConversationResponse);
+  rpc ListPermissions(ListPermissionsRequest) returns (ListPermissionsResponse);
+  // 撤销一项，下一次操作时重新询问。重复撤销不报错。
+  rpc RevokePermission(RevokePermissionRequest) returns (RevokePermissionResponse);
+  // 新会话沿用来源会话现在的权限。只有第一次调用有效，可以重试。
+  rpc CopyPermissions(CopyPermissionsRequest) returns (CopyPermissionsResponse);
+  // 删除会话时一起删除。
+  rpc DeletePermissions(DeletePermissionsRequest) returns (DeletePermissionsResponse);
+}
+
+message ApproveForConversationRequest {
+  string run_id = 1;
+  string confirmation_id = 2;
+}
+
+message ApproveForConversationResponse {
+  google.protobuf.Struct item = 1;  // 处理后的审批
+}
+
+message ListPermissionsRequest {
+  string conversation_id = 1;
+}
+
+message ListPermissionsResponse {
+  repeated google.protobuf.Struct items = 1;
+}
+
+message RevokePermissionRequest {
+  string conversation_id = 1;
+  string permission_id = 2;
+}
+
+message RevokePermissionResponse {}
+
+message CopyPermissionsRequest {
+  string source_conversation_id = 1;
+  string target_conversation_id = 2;
+}
+
+message CopyPermissionsResponse {}
+
+message DeletePermissionsRequest {
+  string conversation_id = 1;
+}
+
+message DeletePermissionsResponse {}
