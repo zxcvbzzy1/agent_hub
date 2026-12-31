@@ -99,6 +99,7 @@
 | 名称 | 会话流 | 时机和 `payload` |
 | --- | --- | --- |
 | `tool.called` | 否 | 开始调用工具。`tool_name`、`tool_field`、`call_id`、`arguments` |
+| `tool.permitted` | 否 | 会话里已经允许过，这次没有询问。`call_id`、`reason`、`permissions` |
 | `tool.succeeded`、`tool.failed` | 否 | 工具结束，或被用户拒绝。`respond`、`success` |
 | `human.confirmation.requested` | 是 | 等待用户审批或回答。`confirmation_id`、`tool_name`、`status`；提问的 `kind` 为 `question` |
 | `human.confirmation.resolved` | 是 | 已处理，或随任务取消而关闭。`approved`、`reason` |

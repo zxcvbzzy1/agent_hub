@@ -150,7 +150,7 @@ agent_flow/
 | 分组 | 接口 |
 | --- | --- |
 | 登录 | `POST /auth/register`、`/auth/login`、`/auth/logout`，`GET /auth/me` |
-| 会话 | `/conversations` 增删改查，`/conversations/:id/events`（SSE）、`/messages`、`/tasks`、`/workspace` |
+| 会话 | `/conversations` 增删改查，`/conversations/:id/events`（SSE）、`/messages`、`/tasks`、`/workspace`、`/permissions`（查看和撤销本会话允许的操作） |
 | 任务 | `GET /tasks/active`、`GET /tasks/:id`、`POST /tasks/:id/cancel` |
 | 运行 | `/runs/:id/events?agent_id=`（JSON 或 SSE）、`/context-usage`、`/confirmations`（`/:confirmation_id/create` 确认创建方案）、`/edits`、`/files` |
 | 智能体 | `/agents` 增删改查，`/agents/:id/tool-config`、`/agents/:id/context-layout`，`/contexts`、`/tools` |
@@ -188,7 +188,7 @@ cd IM_front && npm run lint && npm test && npm run build
 
 ## 安全
 
-- bash 的高危命令默认拒绝。智能体的创建人可以改成人工确认，见 [agent_flow/README.md](agent_flow/README.md#工具审批)。
+- bash 的高危命令默认需要用户确认。智能体的创建人可以改成直接拒绝。用户也可以选择在整个会话里允许，之后同名的命令不再询问，不限工作目录，见 [agent_flow/README.md](agent_flow/README.md#工具审批)。
 - 工具命令以 `agent_flow` 进程的系统用户运行，没有沙箱。不要用高权限账号启动它。
 - 只有 `workspace.allowed_roots` 里的本机目录可以被用户选作工作目录，默认一个都不允许。
 

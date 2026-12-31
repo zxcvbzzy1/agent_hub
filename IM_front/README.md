@@ -58,6 +58,11 @@ npm run build     # 生产构建，输出到 dist/
 
 新会话默认交给内置的 AgentHub 助手。它提出的方案是一条 `metadata.source` 为 `creation` 的消息，由 `CreationCard.vue` 显示。用户可以先修改，确认后调用 `POST /api/im/runs/:id/confirmations/:confirmation_id/create`，由 `im_server` 创建。
 
+## 审批和会话权限
+
+- 需要允许的操作由 `ApprovalCard.vue` 显示在输入框上方，有多项时逐个处理。按钮上的范围来自后端返回的 `permissions`，没有范围的操作只能允许一次。
+- `ConversationPermissions.vue` 列出本会话已经允许的操作，可以撤销，从会话顶部的“权限”打开。
+
 ## 知识库
 
 - 页面在 `views/KnowledgeView.vue`，地址是 `/knowledge/:baseId`。有资料在处理时定时查询，全部处理完就停止。
