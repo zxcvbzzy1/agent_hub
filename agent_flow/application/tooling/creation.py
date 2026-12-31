@@ -18,7 +18,7 @@ _CONVERSATION = {
     "member_agent_ids": {"type": "array", "items": {"type": "string"},
                          "description": "可以参与的其他智能体，只能从上下文列出的名单里选；不填表示不限制"},
     "mode": {"type": "string", "enum": ["react", "plan"], "description": "react 边想边做，plan 先制定计划，默认 react"},
-    "message": {"type": "string", "description": "以用户的名义发出的第一条消息，写清楚任务。不填表示只建会话"}}
+    "message": {"type": "string", "description": "交给它的第一条消息，写清楚背景、任务和期望的结果。完成后结果会作为新消息送回当前会话。不填表示只建会话"}}
 
 
 class Proposals(Protocol):
@@ -28,7 +28,7 @@ class Proposals(Protocol):
 def _create_agent(tools: Collection[str]) -> Tool:
     return Tool(
         name="create_agent", field="write_agent",
-        description="为用户新建一个可以反复使用的智能体，可以同时新建由它处理的会话。方案以卡片展示给用户，用户修改并确认后才会创建。"
+        description="为用户新建一个可以反复使用的智能体，可以同时新建由它处理的会话。方案以卡片展示给用户，用户修改并确认后才会创建；会话打开完全访问时直接创建。"
                     "已有合适的智能体时不要新建。",
         input_schema={"type": "object", "properties": {
             "name": {"type": "string", "description": "名称，简短，说明它做什么"},
@@ -52,22 +52,30 @@ def _known_agents(context: ToolContext) -> Collection[str]:
     return scope.available
 
 
+def _next_step(started: bool, dispatched: bool) -> str:
+    if not dispatched:  # 当前会话自己也是子会话
+        return "第一条消息已经发出，由那个会话里的智能体继续处理，你不用重复完成。" if started else "会话里还没有消息。"
+    if not started:
+        return "会话里还没有消息。需要它做事时，用 send_conversation_message 交代任务。"
+    return ("任务已经交给它，正在执行。完成后结果会作为新消息送回，不要等待，也不要自己重复完成。"
+            "需要补充时用 send_conversation_message。")
+
+
 def _summary(result: dict[str, Any]) -> str:
     agent, conversation = result.get("agent") or {}, result.get("conversation") or {}
-    lines = ["用户已确认，创建完成。内容可能被用户修改过，以下面为准。"]
+    lines = ["创建完成。内容可能被用户修改过，以下面为准。"]
     if agent:
         lines.append(f"智能体：{agent.get('name')}（agent_id: {agent.get('agent_id')}）")
     if conversation:
         lines.append(f"会话：{conversation.get('title')}（conversation_id: {conversation.get('conversation_id')}）")
-        lines.append("第一条消息已经发出，由那个会话里的智能体继续处理，你不用重复完成。" if conversation.get("run_id")
-                     else "会话里还没有消息。")
+        lines.append(_next_step(bool(conversation.get("run_id")), bool(conversation.get("dispatched"))))
     return "\n".join([*lines, "用户可以在卡片上打开它们。"])
 
 
 async def _propose(proposals: Proposals, context: ToolContext, tool: Tool, proposal: dict[str, Any]) -> str:
     answer = await proposals.propose(context.agent, tool, proposal)
     if not answer["approved"]:
-        raise ToolError(f"用户没有同意创建：{answer['reason']}")
+        raise ToolError(f"没有创建：{answer['reason']}")
     return _summary(answer["result"])
 
 

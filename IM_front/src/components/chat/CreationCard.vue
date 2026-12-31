@@ -106,7 +106,7 @@ function openConversation() { chat.reveal(conversation.value.conversation_id).ca
         </template>
       </fieldset>
       <footer>
-        <span>{{ creationAction(form) === '创建并开始' ? '确认后创建，并以你的名义发出第一条消息' : '确认后才会创建' }}</span>
+        <span>{{ creationAction(form) === '创建并开始' ? '确认后创建并开始，完成后结果会送回这里' : '确认后才会创建' }}</span>
         <div>
           <a-button :loading="sending === 'reject'" :disabled="Boolean(sending) || parts.agent" @click="reject">不创建</a-button>
           <a-button type="primary" :loading="sending === 'create'" :disabled="Boolean(sending)" @click="create">{{ creation.error ? '重试' : creationAction(form) }}</a-button>

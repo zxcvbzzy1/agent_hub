@@ -11,7 +11,7 @@ from domain.tool import ReviewDecision
 # allow 是白名单，始终直接执行；ask 是黑名单，每次都要审批，完全访问也一样。
 ToolRule = Literal["allow", "ask"]
 TOOL_RULES = frozenset({"allow", "ask"})
-# 这些工具本来就要用户填写或确认内容，不能放进名单。
+# 这些工具本来就要用户填写或确认内容，不能放进名单。完全访问时 im_server 会直接创建智能体，不等用户确认。
 FIXED_TOOLS = frozenset({"ask_user", "create_agent"})
 
 

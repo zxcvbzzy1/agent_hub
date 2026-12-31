@@ -72,11 +72,12 @@ type CreatedAgent struct {
 	Name string `json:"name"`
 }
 
-// CreatedConversation 是已经创建的会话。没有第一条消息时 RunID 为空。
+// CreatedConversation 是已经创建的会话。没有第一条消息时 RunID 为空；Dispatched 表示它是来源会话的子会话，会送回结果。
 type CreatedConversation struct {
-	ID    string `json:"conversation_id"`
-	Title string `json:"title"`
-	RunID string `json:"run_id"`
+	ID         string `json:"conversation_id"`
+	Title      string `json:"title"`
+	RunID      string `json:"run_id"`
+	Dispatched bool   `json:"dispatched"`
 }
 
 // CreationResult 是已经创建的内容。
@@ -93,7 +94,7 @@ func (r CreationResult) Payload() map[string]any {
 	}
 	if r.Conversation != nil {
 		payload["conversation"] = map[string]any{"conversation_id": r.Conversation.ID, "title": r.Conversation.Title,
-			"run_id": r.Conversation.RunID}
+			"run_id": r.Conversation.RunID, "dispatched": r.Conversation.Dispatched}
 	}
 	return payload
 }
@@ -198,6 +199,37 @@ func (s *Service) Creator() (Creator, error) {
 		}
 	}
 	return nil, fault.Invalid("没有启用创建功能")
+}
+
+// UnattendedCreation 返回当前事件里不用用户确认的方案，会话打开了完全访问才有。需要确认或已经处理过时返回 nil。
+func (s *Service) UnattendedCreation(c *domain.Ctx) (*Creation, error) {
+	e := runEvent(c.Task.Event)
+	if e.Name != EventConfirmation || e.text("kind") != KindCreation {
+		return nil, nil
+	}
+	creator, err := s.Creator()
+	if err != nil {
+		return nil, nil //nolint:nilerr // 没有启用创建功能
+	}
+	creation, err := creator.Open(c, e.text("confirmation_id"))
+	if err != nil || creation.Status != CreationPending {
+		return nil, err //nolint:wrapcheck // 错误里已经写明步骤
+	}
+	settings, err := s.Permissions(c, c.Task.Run.ConversationID())
+	if err != nil || !settings.FullAccess {
+		return nil, err
+	}
+	return creation, nil
+}
+
+// RefuseCreation 不创建方案里的内容，并把原因告诉智能体。
+func (s *Service) RefuseCreation(c *domain.Ctx, creation *Creation, cause error) error {
+	_, err := s.deps.Confirmations.ResolveConfirmation(c, c.Task.Run.ID(), creation.ItemID,
+		interfaces.Decision{Reason: fault.MessageOf(cause)})
+	if err != nil && !fault.Is(err, fault.KindNotFound) {
+		return fmt.Errorf("refuse creation: %w", err)
+	}
+	return nil
 }
 
 // CheckPending 确认事项还在等待用户处理。

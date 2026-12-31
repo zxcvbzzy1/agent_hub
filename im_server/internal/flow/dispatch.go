@@ -64,29 +64,39 @@ func (t *Tracker) createChild(c *domain.Ctx, request *task.DispatchRequest) (map
 	if err := t.Tasks.CopyPermissions(c, originID, id); err != nil {
 		return nil, err //nolint:wrapcheck // 错误里已经写明步骤
 	}
-	// 启动任务之前先保存卡片，否则任务更新状态时可能找不到它。
-	if err := t.Messages.SaveDispatchCard(c, child); err != nil {
-		return nil, err //nolint:wrapcheck // 错误里已经写明步骤
-	}
-	started, err := t.deliver(c, leadMessage(request, id, originID))
+	started, err := t.instruct(c, child, request.NewID("message"), request.Message)
 	if err != nil {
 		return nil, err
 	}
 	return map[string]any{"conversation_id": id, "title": child.Title(), "run_id": started.Run.ID}, nil
 }
 
-func leadMessage(request *task.DispatchRequest, childID, originID string) chat.MessageDraft {
-	return chat.MessageDraft{ConversationID: childID, Parts: []chat.Part{{Type: chat.PartText, Text: request.Message}},
-		ClientID: request.NewID("message"), Source: chat.SourceLead, Extra: map[string]any{"origin_conversation_id": originID}}
+// instruct 以主智能体的名义给子会话发消息，完成后结果会送回来源会话。messageID 相同时只发送一次。
+func (f *Flows) instruct(c *domain.Ctx, child *chat.Conversation, messageID, content string) (Started, error) {
+	// 启动任务之前先保存卡片，否则任务更新状态时可能找不到它。
+	if err := f.Messages.SaveDispatchCard(c, child); err != nil {
+		return Started{}, err //nolint:wrapcheck // 错误里已经写明步骤
+	}
+	return f.deliver(c, chat.MessageDraft{ConversationID: child.ID(), Parts: []chat.Part{{Type: chat.PartText, Text: content}},
+		ClientID: messageID, Source: chat.SourceLead, Extra: map[string]any{"origin_conversation_id": child.OriginID()}})
+}
+
+// checkCapacity 确认可以给子会话发消息。它已经在运行时，不会增加同时运行的数量。
+func (f *Flows) checkCapacity(c *domain.Ctx, child *chat.Conversation) error {
+	active, err := f.Tasks.Active(c, child.ID())
+	if err != nil || active != nil {
+		return err //nolint:wrapcheck // 错误里已经写明步骤
+	}
+	return f.checkRunning(c, child.OriginID())
 }
 
 // checkRunning 限制同时运行的子会话数量。
-func (t *Tracker) checkRunning(c *domain.Ctx, originID string) error {
-	children, err := t.Conversations.Children(c, c.User.ID, originID)
+func (f *Flows) checkRunning(c *domain.Ctx, originID string) error {
+	children, err := f.Conversations.Children(c, c.User.ID, originID)
 	if err != nil {
 		return err //nolint:wrapcheck // 错误里已经写明步骤
 	}
-	active, err := t.Tasks.ActiveByConversation(c, c.User.ID)
+	active, err := f.Tasks.ActiveByConversation(c, c.User.ID)
 	if err != nil {
 		return err //nolint:wrapcheck // 同上
 	}
@@ -119,16 +129,10 @@ func (t *Tracker) messageChild(c *domain.Ctx, request *task.DispatchRequest) (ma
 	if err != nil {
 		return nil, err
 	}
-	active, err := t.Tasks.Active(c, child.ID())
-	if err != nil {
-		return nil, err //nolint:wrapcheck // 错误里已经写明步骤
+	if err := t.checkCapacity(c, child); err != nil {
+		return nil, err
 	}
-	if active == nil {
-		if err := t.checkRunning(c, child.OriginID()); err != nil {
-			return nil, err
-		}
-	}
-	started, err := t.deliver(c, leadMessage(request, child.ID(), child.OriginID()))
+	started, err := t.instruct(c, child, request.NewID("message"), request.Message)
 	if err != nil {
 		return nil, err
 	}
