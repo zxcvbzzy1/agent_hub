@@ -2,7 +2,7 @@
 import { computed, ref, toRefs, watch } from 'vue'
 import {
   BranchesOutlined, CheckOutlined, CloudServerOutlined, CopyOutlined, DownloadOutlined, EditOutlined,
-  ExpandAltOutlined, EyeOutlined, FileTextOutlined, GlobalOutlined, HistoryOutlined, LinkOutlined, MessageOutlined,
+  ExpandAltOutlined, EyeOutlined, FileTextOutlined, GlobalOutlined, LinkOutlined, MessageOutlined,
   PictureOutlined, SaveOutlined,
 } from '@ant-design/icons-vue'
 import { useArtifactFile } from '@/composables/useArtifactFile'
@@ -14,7 +14,6 @@ import { looksLikeMarkdownDoc } from '@/utils/markdownDocument'
 import AuthImage from './AuthImage.vue'
 import MarkdownContent from './MarkdownContent.vue'
 import DiffBody from './artifact/DiffBody.vue'
-import FileHistory from './artifact/FileHistory.vue'
 import WebBody from './artifact/WebBody.vue'
 
 const props = defineProps({
@@ -26,12 +25,11 @@ const props = defineProps({
 })
 const emit = defineEmits(['selection-edit', 'expand'])
 const { state: ui } = useChatItemState(props.stateKey, () => ({
-  applyState: 'idle', appliedVersion: 0, saving: false, baseSha: null,
-  historyOpen: false, historyLoading: false, historyItems: [],
+  applyState: 'idle', saving: false, baseSha: null,
   docMode: 'preview', docContent: '', sourceContent: null,
   webExpanded: true, expandedSegments: new Set(),
 }))
-const { applyState, appliedVersion, saving, historyOpen, historyLoading, historyItems, docMode, docContent, webExpanded } = toRefs(ui)
+const { applyState, saving, docMode, docContent, webExpanded } = toRefs(ui)
 const type = computed(() => artifactType(props.artifact))
 const file = useArtifactFile(props, ui)
 const { copy } = useClipboard()
@@ -68,7 +66,7 @@ function editSelection() {
   window.getSelection()?.removeAllRanges()
 }
 
-useTimelineActivity(() => docMode.value === 'edit' || saving.value || historyOpen.value || applyState.value === 'applying'
+useTimelineActivity(() => docMode.value === 'edit' || saving.value || applyState.value === 'applying'
   || Boolean(selection.value) || (type.value === 'web' && webExpanded.value) || deployment?.state.status === 'running')
 </script>
 
@@ -88,10 +86,9 @@ useTimelineActivity(() => docMode.value === 'edit' || saving.value || historyOpe
       </a-button>
       <a-button v-if="editable && file.linked.value" type="primary" size="small" :loading="saving" @click="file.save"><template #icon><SaveOutlined /></template>保存到原文件</a-button>
       <template v-if="type === 'diff' && file.canApply.value">
-        <a-tag v-if="applyState === 'applied'" color="success">已应用{{ appliedVersion ? ` v${appliedVersion}` : '' }}</a-tag>
+        <a-tag v-if="applyState === 'applied'" color="success">已应用</a-tag>
         <a-button v-else type="primary" size="small" :loading="applyState === 'applying'" @click="file.apply"><template #icon><CheckOutlined /></template>应用</a-button>
       </template>
-      <a-button v-if="['document', 'diff'].includes(type) && file.linked.value" type="text" size="small" title="版本历史" aria-label="版本历史" @click="file.openHistory"><template #icon><HistoryOutlined /></template></a-button>
       <a-button v-if="type === 'web'" type="text" size="small" @click="webExpanded = !webExpanded"><template #icon><EyeOutlined /></template>{{ webExpanded ? '收起' : '展开' }}</a-button>
       <template v-if="deployment">
         <a-tag v-if="deployment.state.status === 'running'" color="success">运行中 :{{ deployment.state.port }}</a-tag>
@@ -126,7 +123,6 @@ useTimelineActivity(() => docMode.value === 'edit' || saving.value || historyOpe
       <!-- 用 mousedown 处理，点击按钮前浏览器不会清空选区。 -->
       <a-button type="primary" size="small" @mousedown.prevent="editSelection"><template #icon><EditOutlined /></template>针对选区在聊天中修改</a-button>
     </div>
-    <FileHistory v-model:open="historyOpen" :path="file.path.value" :items="historyItems" :loading="historyLoading" @revert="file.revert" />
   </div>
 </template>
 

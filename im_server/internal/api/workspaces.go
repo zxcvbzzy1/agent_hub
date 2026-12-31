@@ -143,20 +143,3 @@ func (h handler) saveText(c *gin.Context) {
 	value, err := h.deps.Flows.SaveText(c.Request.Context(), userID(c), c.Param("id"), req.Path, req.Content, req.BaseSHA)
 	h.item(c, value, err)
 }
-
-func (h handler) fileHistory(c *gin.Context) {
-	value, err := h.deps.Flows.FileHistory(c.Request.Context(), userID(c), c.Param("id"), c.Query("file_path"))
-	h.item(c, value, err)
-}
-
-func (h handler) revertFile(c *gin.Context) {
-	var req struct {
-		Path    string `json:"file_path" binding:"required"`
-		Version int    `json:"version" binding:"required"`
-	}
-	if !bindJSON(c, &req) {
-		return
-	}
-	value, err := h.deps.Flows.RevertFile(c.Request.Context(), userID(c), c.Param("id"), req.Path, req.Version)
-	h.item(c, value, err)
-}

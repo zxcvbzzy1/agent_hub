@@ -1422,206 +1422,6 @@ func (x *SaveTextResponse) GetResult() *structpb.Struct {
 	return nil
 }
 
-type GetFileHistoryRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Workspace     *WorkspaceRef          `protobuf:"bytes,1,opt,name=workspace,proto3" json:"workspace,omitempty"`
-	Path          string                 `protobuf:"bytes,2,opt,name=path,proto3" json:"path,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *GetFileHistoryRequest) Reset() {
-	*x = GetFileHistoryRequest{}
-	mi := &file_agentflow_v1_workspace_proto_msgTypes[25]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *GetFileHistoryRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*GetFileHistoryRequest) ProtoMessage() {}
-
-func (x *GetFileHistoryRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_agentflow_v1_workspace_proto_msgTypes[25]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use GetFileHistoryRequest.ProtoReflect.Descriptor instead.
-func (*GetFileHistoryRequest) Descriptor() ([]byte, []int) {
-	return file_agentflow_v1_workspace_proto_rawDescGZIP(), []int{25}
-}
-
-func (x *GetFileHistoryRequest) GetWorkspace() *WorkspaceRef {
-	if x != nil {
-		return x.Workspace
-	}
-	return nil
-}
-
-func (x *GetFileHistoryRequest) GetPath() string {
-	if x != nil {
-		return x.Path
-	}
-	return ""
-}
-
-type GetFileHistoryResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Result        *structpb.Struct       `protobuf:"bytes,1,opt,name=result,proto3" json:"result,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *GetFileHistoryResponse) Reset() {
-	*x = GetFileHistoryResponse{}
-	mi := &file_agentflow_v1_workspace_proto_msgTypes[26]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *GetFileHistoryResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*GetFileHistoryResponse) ProtoMessage() {}
-
-func (x *GetFileHistoryResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_agentflow_v1_workspace_proto_msgTypes[26]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use GetFileHistoryResponse.ProtoReflect.Descriptor instead.
-func (*GetFileHistoryResponse) Descriptor() ([]byte, []int) {
-	return file_agentflow_v1_workspace_proto_rawDescGZIP(), []int{26}
-}
-
-func (x *GetFileHistoryResponse) GetResult() *structpb.Struct {
-	if x != nil {
-		return x.Result
-	}
-	return nil
-}
-
-type RevertFileRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Workspace     *WorkspaceRef          `protobuf:"bytes,1,opt,name=workspace,proto3" json:"workspace,omitempty"`
-	Path          string                 `protobuf:"bytes,2,opt,name=path,proto3" json:"path,omitempty"`
-	Version       int32                  `protobuf:"varint,3,opt,name=version,proto3" json:"version,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *RevertFileRequest) Reset() {
-	*x = RevertFileRequest{}
-	mi := &file_agentflow_v1_workspace_proto_msgTypes[27]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *RevertFileRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*RevertFileRequest) ProtoMessage() {}
-
-func (x *RevertFileRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_agentflow_v1_workspace_proto_msgTypes[27]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use RevertFileRequest.ProtoReflect.Descriptor instead.
-func (*RevertFileRequest) Descriptor() ([]byte, []int) {
-	return file_agentflow_v1_workspace_proto_rawDescGZIP(), []int{27}
-}
-
-func (x *RevertFileRequest) GetWorkspace() *WorkspaceRef {
-	if x != nil {
-		return x.Workspace
-	}
-	return nil
-}
-
-func (x *RevertFileRequest) GetPath() string {
-	if x != nil {
-		return x.Path
-	}
-	return ""
-}
-
-func (x *RevertFileRequest) GetVersion() int32 {
-	if x != nil {
-		return x.Version
-	}
-	return 0
-}
-
-type RevertFileResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Result        *structpb.Struct       `protobuf:"bytes,1,opt,name=result,proto3" json:"result,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *RevertFileResponse) Reset() {
-	*x = RevertFileResponse{}
-	mi := &file_agentflow_v1_workspace_proto_msgTypes[28]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *RevertFileResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*RevertFileResponse) ProtoMessage() {}
-
-func (x *RevertFileResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_agentflow_v1_workspace_proto_msgTypes[28]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use RevertFileResponse.ProtoReflect.Descriptor instead.
-func (*RevertFileResponse) Descriptor() ([]byte, []int) {
-	return file_agentflow_v1_workspace_proto_rawDescGZIP(), []int{28}
-}
-
-func (x *RevertFileResponse) GetResult() *structpb.Struct {
-	if x != nil {
-		return x.Result
-	}
-	return nil
-}
-
 type Deployment struct {
 	state           protoimpl.MessageState `protogen:"open.v1"`
 	DeploymentId    string                 `protobuf:"bytes,1,opt,name=deployment_id,json=deploymentId,proto3" json:"deployment_id,omitempty"`
@@ -1645,7 +1445,7 @@ type Deployment struct {
 
 func (x *Deployment) Reset() {
 	*x = Deployment{}
-	mi := &file_agentflow_v1_workspace_proto_msgTypes[29]
+	mi := &file_agentflow_v1_workspace_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1657,7 +1457,7 @@ func (x *Deployment) String() string {
 func (*Deployment) ProtoMessage() {}
 
 func (x *Deployment) ProtoReflect() protoreflect.Message {
-	mi := &file_agentflow_v1_workspace_proto_msgTypes[29]
+	mi := &file_agentflow_v1_workspace_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1670,7 +1470,7 @@ func (x *Deployment) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Deployment.ProtoReflect.Descriptor instead.
 func (*Deployment) Descriptor() ([]byte, []int) {
-	return file_agentflow_v1_workspace_proto_rawDescGZIP(), []int{29}
+	return file_agentflow_v1_workspace_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *Deployment) GetDeploymentId() string {
@@ -1787,7 +1587,7 @@ type ListDeploymentsRequest struct {
 
 func (x *ListDeploymentsRequest) Reset() {
 	*x = ListDeploymentsRequest{}
-	mi := &file_agentflow_v1_workspace_proto_msgTypes[30]
+	mi := &file_agentflow_v1_workspace_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1799,7 +1599,7 @@ func (x *ListDeploymentsRequest) String() string {
 func (*ListDeploymentsRequest) ProtoMessage() {}
 
 func (x *ListDeploymentsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_agentflow_v1_workspace_proto_msgTypes[30]
+	mi := &file_agentflow_v1_workspace_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1812,7 +1612,7 @@ func (x *ListDeploymentsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListDeploymentsRequest.ProtoReflect.Descriptor instead.
 func (*ListDeploymentsRequest) Descriptor() ([]byte, []int) {
-	return file_agentflow_v1_workspace_proto_rawDescGZIP(), []int{30}
+	return file_agentflow_v1_workspace_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *ListDeploymentsRequest) GetOwnerId() string {
@@ -1831,7 +1631,7 @@ type ListDeploymentsResponse struct {
 
 func (x *ListDeploymentsResponse) Reset() {
 	*x = ListDeploymentsResponse{}
-	mi := &file_agentflow_v1_workspace_proto_msgTypes[31]
+	mi := &file_agentflow_v1_workspace_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1843,7 +1643,7 @@ func (x *ListDeploymentsResponse) String() string {
 func (*ListDeploymentsResponse) ProtoMessage() {}
 
 func (x *ListDeploymentsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_agentflow_v1_workspace_proto_msgTypes[31]
+	mi := &file_agentflow_v1_workspace_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1856,7 +1656,7 @@ func (x *ListDeploymentsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListDeploymentsResponse.ProtoReflect.Descriptor instead.
 func (*ListDeploymentsResponse) Descriptor() ([]byte, []int) {
-	return file_agentflow_v1_workspace_proto_rawDescGZIP(), []int{31}
+	return file_agentflow_v1_workspace_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *ListDeploymentsResponse) GetDeployments() []*Deployment {
@@ -1876,7 +1676,7 @@ type StopDeploymentRequest struct {
 
 func (x *StopDeploymentRequest) Reset() {
 	*x = StopDeploymentRequest{}
-	mi := &file_agentflow_v1_workspace_proto_msgTypes[32]
+	mi := &file_agentflow_v1_workspace_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1888,7 +1688,7 @@ func (x *StopDeploymentRequest) String() string {
 func (*StopDeploymentRequest) ProtoMessage() {}
 
 func (x *StopDeploymentRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_agentflow_v1_workspace_proto_msgTypes[32]
+	mi := &file_agentflow_v1_workspace_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1901,7 +1701,7 @@ func (x *StopDeploymentRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StopDeploymentRequest.ProtoReflect.Descriptor instead.
 func (*StopDeploymentRequest) Descriptor() ([]byte, []int) {
-	return file_agentflow_v1_workspace_proto_rawDescGZIP(), []int{32}
+	return file_agentflow_v1_workspace_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *StopDeploymentRequest) GetOwnerId() string {
@@ -1927,7 +1727,7 @@ type StopDeploymentResponse struct {
 
 func (x *StopDeploymentResponse) Reset() {
 	*x = StopDeploymentResponse{}
-	mi := &file_agentflow_v1_workspace_proto_msgTypes[33]
+	mi := &file_agentflow_v1_workspace_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1939,7 +1739,7 @@ func (x *StopDeploymentResponse) String() string {
 func (*StopDeploymentResponse) ProtoMessage() {}
 
 func (x *StopDeploymentResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_agentflow_v1_workspace_proto_msgTypes[33]
+	mi := &file_agentflow_v1_workspace_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1952,7 +1752,7 @@ func (x *StopDeploymentResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StopDeploymentResponse.ProtoReflect.Descriptor instead.
 func (*StopDeploymentResponse) Descriptor() ([]byte, []int) {
-	return file_agentflow_v1_workspace_proto_rawDescGZIP(), []int{33}
+	return file_agentflow_v1_workspace_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *StopDeploymentResponse) GetDeployment() *Deployment {
@@ -1972,7 +1772,7 @@ type RestartDeploymentRequest struct {
 
 func (x *RestartDeploymentRequest) Reset() {
 	*x = RestartDeploymentRequest{}
-	mi := &file_agentflow_v1_workspace_proto_msgTypes[34]
+	mi := &file_agentflow_v1_workspace_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1984,7 +1784,7 @@ func (x *RestartDeploymentRequest) String() string {
 func (*RestartDeploymentRequest) ProtoMessage() {}
 
 func (x *RestartDeploymentRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_agentflow_v1_workspace_proto_msgTypes[34]
+	mi := &file_agentflow_v1_workspace_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1997,7 +1797,7 @@ func (x *RestartDeploymentRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RestartDeploymentRequest.ProtoReflect.Descriptor instead.
 func (*RestartDeploymentRequest) Descriptor() ([]byte, []int) {
-	return file_agentflow_v1_workspace_proto_rawDescGZIP(), []int{34}
+	return file_agentflow_v1_workspace_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *RestartDeploymentRequest) GetOwnerId() string {
@@ -2023,7 +1823,7 @@ type RestartDeploymentResponse struct {
 
 func (x *RestartDeploymentResponse) Reset() {
 	*x = RestartDeploymentResponse{}
-	mi := &file_agentflow_v1_workspace_proto_msgTypes[35]
+	mi := &file_agentflow_v1_workspace_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2035,7 +1835,7 @@ func (x *RestartDeploymentResponse) String() string {
 func (*RestartDeploymentResponse) ProtoMessage() {}
 
 func (x *RestartDeploymentResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_agentflow_v1_workspace_proto_msgTypes[35]
+	mi := &file_agentflow_v1_workspace_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2048,7 +1848,7 @@ func (x *RestartDeploymentResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RestartDeploymentResponse.ProtoReflect.Descriptor instead.
 func (*RestartDeploymentResponse) Descriptor() ([]byte, []int) {
-	return file_agentflow_v1_workspace_proto_rawDescGZIP(), []int{35}
+	return file_agentflow_v1_workspace_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *RestartDeploymentResponse) GetDeployment() *Deployment {
@@ -2068,7 +1868,7 @@ type KeepAliveDeploymentRequest struct {
 
 func (x *KeepAliveDeploymentRequest) Reset() {
 	*x = KeepAliveDeploymentRequest{}
-	mi := &file_agentflow_v1_workspace_proto_msgTypes[36]
+	mi := &file_agentflow_v1_workspace_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2080,7 +1880,7 @@ func (x *KeepAliveDeploymentRequest) String() string {
 func (*KeepAliveDeploymentRequest) ProtoMessage() {}
 
 func (x *KeepAliveDeploymentRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_agentflow_v1_workspace_proto_msgTypes[36]
+	mi := &file_agentflow_v1_workspace_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2093,7 +1893,7 @@ func (x *KeepAliveDeploymentRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use KeepAliveDeploymentRequest.ProtoReflect.Descriptor instead.
 func (*KeepAliveDeploymentRequest) Descriptor() ([]byte, []int) {
-	return file_agentflow_v1_workspace_proto_rawDescGZIP(), []int{36}
+	return file_agentflow_v1_workspace_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *KeepAliveDeploymentRequest) GetOwnerId() string {
@@ -2118,7 +1918,7 @@ type KeepAliveDeploymentResponse struct {
 
 func (x *KeepAliveDeploymentResponse) Reset() {
 	*x = KeepAliveDeploymentResponse{}
-	mi := &file_agentflow_v1_workspace_proto_msgTypes[37]
+	mi := &file_agentflow_v1_workspace_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2130,7 +1930,7 @@ func (x *KeepAliveDeploymentResponse) String() string {
 func (*KeepAliveDeploymentResponse) ProtoMessage() {}
 
 func (x *KeepAliveDeploymentResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_agentflow_v1_workspace_proto_msgTypes[37]
+	mi := &file_agentflow_v1_workspace_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2143,7 +1943,7 @@ func (x *KeepAliveDeploymentResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use KeepAliveDeploymentResponse.ProtoReflect.Descriptor instead.
 func (*KeepAliveDeploymentResponse) Descriptor() ([]byte, []int) {
-	return file_agentflow_v1_workspace_proto_rawDescGZIP(), []int{37}
+	return file_agentflow_v1_workspace_proto_rawDescGZIP(), []int{33}
 }
 
 type DownloadDeploymentRequest struct {
@@ -2156,7 +1956,7 @@ type DownloadDeploymentRequest struct {
 
 func (x *DownloadDeploymentRequest) Reset() {
 	*x = DownloadDeploymentRequest{}
-	mi := &file_agentflow_v1_workspace_proto_msgTypes[38]
+	mi := &file_agentflow_v1_workspace_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2168,7 +1968,7 @@ func (x *DownloadDeploymentRequest) String() string {
 func (*DownloadDeploymentRequest) ProtoMessage() {}
 
 func (x *DownloadDeploymentRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_agentflow_v1_workspace_proto_msgTypes[38]
+	mi := &file_agentflow_v1_workspace_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2181,7 +1981,7 @@ func (x *DownloadDeploymentRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DownloadDeploymentRequest.ProtoReflect.Descriptor instead.
 func (*DownloadDeploymentRequest) Descriptor() ([]byte, []int) {
-	return file_agentflow_v1_workspace_proto_rawDescGZIP(), []int{38}
+	return file_agentflow_v1_workspace_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *DownloadDeploymentRequest) GetOwnerId() string {
@@ -2212,7 +2012,7 @@ type DownloadDeploymentResponse struct {
 
 func (x *DownloadDeploymentResponse) Reset() {
 	*x = DownloadDeploymentResponse{}
-	mi := &file_agentflow_v1_workspace_proto_msgTypes[39]
+	mi := &file_agentflow_v1_workspace_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2224,7 +2024,7 @@ func (x *DownloadDeploymentResponse) String() string {
 func (*DownloadDeploymentResponse) ProtoMessage() {}
 
 func (x *DownloadDeploymentResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_agentflow_v1_workspace_proto_msgTypes[39]
+	mi := &file_agentflow_v1_workspace_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2237,7 +2037,7 @@ func (x *DownloadDeploymentResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DownloadDeploymentResponse.ProtoReflect.Descriptor instead.
 func (*DownloadDeploymentResponse) Descriptor() ([]byte, []int) {
-	return file_agentflow_v1_workspace_proto_rawDescGZIP(), []int{39}
+	return file_agentflow_v1_workspace_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *DownloadDeploymentResponse) GetItem() isDownloadDeploymentResponse_Item {
@@ -2366,17 +2166,6 @@ const file_agentflow_v1_workspace_proto_rawDesc = "" +
 	"\vbase_sha256\x18\x04 \x01(\tR\n" +
 	"baseSha256\"C\n" +
 	"\x10SaveTextResponse\x12/\n" +
-	"\x06result\x18\x01 \x01(\v2\x17.google.protobuf.StructR\x06result\"e\n" +
-	"\x15GetFileHistoryRequest\x128\n" +
-	"\tworkspace\x18\x01 \x01(\v2\x1a.agentflow.v1.WorkspaceRefR\tworkspace\x12\x12\n" +
-	"\x04path\x18\x02 \x01(\tR\x04path\"I\n" +
-	"\x16GetFileHistoryResponse\x12/\n" +
-	"\x06result\x18\x01 \x01(\v2\x17.google.protobuf.StructR\x06result\"{\n" +
-	"\x11RevertFileRequest\x128\n" +
-	"\tworkspace\x18\x01 \x01(\v2\x1a.agentflow.v1.WorkspaceRefR\tworkspace\x12\x12\n" +
-	"\x04path\x18\x02 \x01(\tR\x04path\x12\x18\n" +
-	"\aversion\x18\x03 \x01(\x05R\aversion\"E\n" +
-	"\x12RevertFileResponse\x12/\n" +
 	"\x06result\x18\x01 \x01(\v2\x17.google.protobuf.StructR\x06result\"\xd3\x03\n" +
 	"\n" +
 	"Deployment\x12#\n" +
@@ -2425,7 +2214,7 @@ const file_agentflow_v1_workspace_proto_rawDesc = "" +
 	"\x1aDownloadDeploymentResponse\x12\x16\n" +
 	"\x05chunk\x18\x01 \x01(\fH\x00R\x05chunk\x12\x18\n" +
 	"\x06sha256\x18\x02 \x01(\tH\x00R\x06sha256B\x06\n" +
-	"\x04item2\xb2\f\n" +
+	"\x04item2\x84\v\n" +
 	"\x10WorkspaceService\x12^\n" +
 	"\x0fCreateWorkspace\x12$.agentflow.v1.CreateWorkspaceRequest\x1a%.agentflow.v1.CreateWorkspaceResponse\x12^\n" +
 	"\x0fDeleteWorkspace\x12$.agentflow.v1.DeleteWorkspaceRequest\x1a%.agentflow.v1.DeleteWorkspaceResponse\x12L\n" +
@@ -2436,10 +2225,7 @@ const file_agentflow_v1_workspace_proto_rawDesc = "" +
 	"\x0fUploadInputFile\x12$.agentflow.v1.UploadInputFileRequest\x1a%.agentflow.v1.UploadInputFileResponse(\x01\x12^\n" +
 	"\x0fDeleteInputFile\x12$.agentflow.v1.DeleteInputFileRequest\x1a%.agentflow.v1.DeleteInputFileResponse\x12L\n" +
 	"\tApplyEdit\x12\x1e.agentflow.v1.ApplyEditRequest\x1a\x1f.agentflow.v1.ApplyEditResponse\x12I\n" +
-	"\bSaveText\x12\x1d.agentflow.v1.SaveTextRequest\x1a\x1e.agentflow.v1.SaveTextResponse\x12[\n" +
-	"\x0eGetFileHistory\x12#.agentflow.v1.GetFileHistoryRequest\x1a$.agentflow.v1.GetFileHistoryResponse\x12O\n" +
-	"\n" +
-	"RevertFile\x12\x1f.agentflow.v1.RevertFileRequest\x1a .agentflow.v1.RevertFileResponse\x12^\n" +
+	"\bSaveText\x12\x1d.agentflow.v1.SaveTextRequest\x1a\x1e.agentflow.v1.SaveTextResponse\x12^\n" +
 	"\x0fListDeployments\x12$.agentflow.v1.ListDeploymentsRequest\x1a%.agentflow.v1.ListDeploymentsResponse\x12[\n" +
 	"\x0eStopDeployment\x12#.agentflow.v1.StopDeploymentRequest\x1a$.agentflow.v1.StopDeploymentResponse\x12d\n" +
 	"\x11RestartDeployment\x12&.agentflow.v1.RestartDeploymentRequest\x1a'.agentflow.v1.RestartDeploymentResponse\x12j\n" +
@@ -2458,7 +2244,7 @@ func file_agentflow_v1_workspace_proto_rawDescGZIP() []byte {
 	return file_agentflow_v1_workspace_proto_rawDescData
 }
 
-var file_agentflow_v1_workspace_proto_msgTypes = make([]protoimpl.MessageInfo, 40)
+var file_agentflow_v1_workspace_proto_msgTypes = make([]protoimpl.MessageInfo, 36)
 var file_agentflow_v1_workspace_proto_goTypes = []any{
 	(*WorkspaceRef)(nil),                  // 0: agentflow.v1.WorkspaceRef
 	(*CreateWorkspaceRequest)(nil),        // 1: agentflow.v1.CreateWorkspaceRequest
@@ -2485,27 +2271,23 @@ var file_agentflow_v1_workspace_proto_goTypes = []any{
 	(*ApplyEditResponse)(nil),             // 22: agentflow.v1.ApplyEditResponse
 	(*SaveTextRequest)(nil),               // 23: agentflow.v1.SaveTextRequest
 	(*SaveTextResponse)(nil),              // 24: agentflow.v1.SaveTextResponse
-	(*GetFileHistoryRequest)(nil),         // 25: agentflow.v1.GetFileHistoryRequest
-	(*GetFileHistoryResponse)(nil),        // 26: agentflow.v1.GetFileHistoryResponse
-	(*RevertFileRequest)(nil),             // 27: agentflow.v1.RevertFileRequest
-	(*RevertFileResponse)(nil),            // 28: agentflow.v1.RevertFileResponse
-	(*Deployment)(nil),                    // 29: agentflow.v1.Deployment
-	(*ListDeploymentsRequest)(nil),        // 30: agentflow.v1.ListDeploymentsRequest
-	(*ListDeploymentsResponse)(nil),       // 31: agentflow.v1.ListDeploymentsResponse
-	(*StopDeploymentRequest)(nil),         // 32: agentflow.v1.StopDeploymentRequest
-	(*StopDeploymentResponse)(nil),        // 33: agentflow.v1.StopDeploymentResponse
-	(*RestartDeploymentRequest)(nil),      // 34: agentflow.v1.RestartDeploymentRequest
-	(*RestartDeploymentResponse)(nil),     // 35: agentflow.v1.RestartDeploymentResponse
-	(*KeepAliveDeploymentRequest)(nil),    // 36: agentflow.v1.KeepAliveDeploymentRequest
-	(*KeepAliveDeploymentResponse)(nil),   // 37: agentflow.v1.KeepAliveDeploymentResponse
-	(*DownloadDeploymentRequest)(nil),     // 38: agentflow.v1.DownloadDeploymentRequest
-	(*DownloadDeploymentResponse)(nil),    // 39: agentflow.v1.DownloadDeploymentResponse
-	(*timestamppb.Timestamp)(nil),         // 40: google.protobuf.Timestamp
-	(*structpb.Struct)(nil),               // 41: google.protobuf.Struct
+	(*Deployment)(nil),                    // 25: agentflow.v1.Deployment
+	(*ListDeploymentsRequest)(nil),        // 26: agentflow.v1.ListDeploymentsRequest
+	(*ListDeploymentsResponse)(nil),       // 27: agentflow.v1.ListDeploymentsResponse
+	(*StopDeploymentRequest)(nil),         // 28: agentflow.v1.StopDeploymentRequest
+	(*StopDeploymentResponse)(nil),        // 29: agentflow.v1.StopDeploymentResponse
+	(*RestartDeploymentRequest)(nil),      // 30: agentflow.v1.RestartDeploymentRequest
+	(*RestartDeploymentResponse)(nil),     // 31: agentflow.v1.RestartDeploymentResponse
+	(*KeepAliveDeploymentRequest)(nil),    // 32: agentflow.v1.KeepAliveDeploymentRequest
+	(*KeepAliveDeploymentResponse)(nil),   // 33: agentflow.v1.KeepAliveDeploymentResponse
+	(*DownloadDeploymentRequest)(nil),     // 34: agentflow.v1.DownloadDeploymentRequest
+	(*DownloadDeploymentResponse)(nil),    // 35: agentflow.v1.DownloadDeploymentResponse
+	(*timestamppb.Timestamp)(nil),         // 36: google.protobuf.Timestamp
+	(*structpb.Struct)(nil),               // 37: google.protobuf.Struct
 }
 var file_agentflow_v1_workspace_proto_depIdxs = []int32{
 	0,  // 0: agentflow.v1.DeleteWorkspaceRequest.workspace:type_name -> agentflow.v1.WorkspaceRef
-	40, // 1: agentflow.v1.FileInfo.modified_at:type_name -> google.protobuf.Timestamp
+	36, // 1: agentflow.v1.FileInfo.modified_at:type_name -> google.protobuf.Timestamp
 	0,  // 2: agentflow.v1.ListFilesRequest.workspace:type_name -> agentflow.v1.WorkspaceRef
 	5,  // 3: agentflow.v1.ListFilesResponse.files:type_name -> agentflow.v1.FileInfo
 	0,  // 4: agentflow.v1.ReadFileRequest.workspace:type_name -> agentflow.v1.WorkspaceRef
@@ -2515,57 +2297,49 @@ var file_agentflow_v1_workspace_proto_depIdxs = []int32{
 	13, // 8: agentflow.v1.ListMissingInputFilesRequest.files:type_name -> agentflow.v1.InputFileRef
 	16, // 9: agentflow.v1.UploadInputFileRequest.header:type_name -> agentflow.v1.UploadInputFileHeader
 	0,  // 10: agentflow.v1.ApplyEditRequest.workspace:type_name -> agentflow.v1.WorkspaceRef
-	41, // 11: agentflow.v1.ApplyEditResponse.result:type_name -> google.protobuf.Struct
+	37, // 11: agentflow.v1.ApplyEditResponse.result:type_name -> google.protobuf.Struct
 	0,  // 12: agentflow.v1.SaveTextRequest.workspace:type_name -> agentflow.v1.WorkspaceRef
-	41, // 13: agentflow.v1.SaveTextResponse.result:type_name -> google.protobuf.Struct
-	0,  // 14: agentflow.v1.GetFileHistoryRequest.workspace:type_name -> agentflow.v1.WorkspaceRef
-	41, // 15: agentflow.v1.GetFileHistoryResponse.result:type_name -> google.protobuf.Struct
-	0,  // 16: agentflow.v1.RevertFileRequest.workspace:type_name -> agentflow.v1.WorkspaceRef
-	41, // 17: agentflow.v1.RevertFileResponse.result:type_name -> google.protobuf.Struct
-	40, // 18: agentflow.v1.Deployment.created_at:type_name -> google.protobuf.Timestamp
-	40, // 19: agentflow.v1.Deployment.last_seen:type_name -> google.protobuf.Timestamp
-	29, // 20: agentflow.v1.ListDeploymentsResponse.deployments:type_name -> agentflow.v1.Deployment
-	29, // 21: agentflow.v1.StopDeploymentResponse.deployment:type_name -> agentflow.v1.Deployment
-	29, // 22: agentflow.v1.RestartDeploymentResponse.deployment:type_name -> agentflow.v1.Deployment
-	1,  // 23: agentflow.v1.WorkspaceService.CreateWorkspace:input_type -> agentflow.v1.CreateWorkspaceRequest
-	3,  // 24: agentflow.v1.WorkspaceService.DeleteWorkspace:input_type -> agentflow.v1.DeleteWorkspaceRequest
-	6,  // 25: agentflow.v1.WorkspaceService.ListFiles:input_type -> agentflow.v1.ListFilesRequest
-	8,  // 26: agentflow.v1.WorkspaceService.ReadFile:input_type -> agentflow.v1.ReadFileRequest
-	11, // 27: agentflow.v1.WorkspaceService.WriteFile:input_type -> agentflow.v1.WriteFileRequest
-	14, // 28: agentflow.v1.WorkspaceService.ListMissingInputFiles:input_type -> agentflow.v1.ListMissingInputFilesRequest
-	17, // 29: agentflow.v1.WorkspaceService.UploadInputFile:input_type -> agentflow.v1.UploadInputFileRequest
-	19, // 30: agentflow.v1.WorkspaceService.DeleteInputFile:input_type -> agentflow.v1.DeleteInputFileRequest
-	21, // 31: agentflow.v1.WorkspaceService.ApplyEdit:input_type -> agentflow.v1.ApplyEditRequest
-	23, // 32: agentflow.v1.WorkspaceService.SaveText:input_type -> agentflow.v1.SaveTextRequest
-	25, // 33: agentflow.v1.WorkspaceService.GetFileHistory:input_type -> agentflow.v1.GetFileHistoryRequest
-	27, // 34: agentflow.v1.WorkspaceService.RevertFile:input_type -> agentflow.v1.RevertFileRequest
-	30, // 35: agentflow.v1.WorkspaceService.ListDeployments:input_type -> agentflow.v1.ListDeploymentsRequest
-	32, // 36: agentflow.v1.WorkspaceService.StopDeployment:input_type -> agentflow.v1.StopDeploymentRequest
-	34, // 37: agentflow.v1.WorkspaceService.RestartDeployment:input_type -> agentflow.v1.RestartDeploymentRequest
-	36, // 38: agentflow.v1.WorkspaceService.KeepAliveDeployment:input_type -> agentflow.v1.KeepAliveDeploymentRequest
-	38, // 39: agentflow.v1.WorkspaceService.DownloadDeployment:input_type -> agentflow.v1.DownloadDeploymentRequest
-	2,  // 40: agentflow.v1.WorkspaceService.CreateWorkspace:output_type -> agentflow.v1.CreateWorkspaceResponse
-	4,  // 41: agentflow.v1.WorkspaceService.DeleteWorkspace:output_type -> agentflow.v1.DeleteWorkspaceResponse
-	7,  // 42: agentflow.v1.WorkspaceService.ListFiles:output_type -> agentflow.v1.ListFilesResponse
-	9,  // 43: agentflow.v1.WorkspaceService.ReadFile:output_type -> agentflow.v1.ReadFileResponse
-	12, // 44: agentflow.v1.WorkspaceService.WriteFile:output_type -> agentflow.v1.WriteFileResponse
-	15, // 45: agentflow.v1.WorkspaceService.ListMissingInputFiles:output_type -> agentflow.v1.ListMissingInputFilesResponse
-	18, // 46: agentflow.v1.WorkspaceService.UploadInputFile:output_type -> agentflow.v1.UploadInputFileResponse
-	20, // 47: agentflow.v1.WorkspaceService.DeleteInputFile:output_type -> agentflow.v1.DeleteInputFileResponse
-	22, // 48: agentflow.v1.WorkspaceService.ApplyEdit:output_type -> agentflow.v1.ApplyEditResponse
-	24, // 49: agentflow.v1.WorkspaceService.SaveText:output_type -> agentflow.v1.SaveTextResponse
-	26, // 50: agentflow.v1.WorkspaceService.GetFileHistory:output_type -> agentflow.v1.GetFileHistoryResponse
-	28, // 51: agentflow.v1.WorkspaceService.RevertFile:output_type -> agentflow.v1.RevertFileResponse
-	31, // 52: agentflow.v1.WorkspaceService.ListDeployments:output_type -> agentflow.v1.ListDeploymentsResponse
-	33, // 53: agentflow.v1.WorkspaceService.StopDeployment:output_type -> agentflow.v1.StopDeploymentResponse
-	35, // 54: agentflow.v1.WorkspaceService.RestartDeployment:output_type -> agentflow.v1.RestartDeploymentResponse
-	37, // 55: agentflow.v1.WorkspaceService.KeepAliveDeployment:output_type -> agentflow.v1.KeepAliveDeploymentResponse
-	39, // 56: agentflow.v1.WorkspaceService.DownloadDeployment:output_type -> agentflow.v1.DownloadDeploymentResponse
-	40, // [40:57] is the sub-list for method output_type
-	23, // [23:40] is the sub-list for method input_type
-	23, // [23:23] is the sub-list for extension type_name
-	23, // [23:23] is the sub-list for extension extendee
-	0,  // [0:23] is the sub-list for field type_name
+	37, // 13: agentflow.v1.SaveTextResponse.result:type_name -> google.protobuf.Struct
+	36, // 14: agentflow.v1.Deployment.created_at:type_name -> google.protobuf.Timestamp
+	36, // 15: agentflow.v1.Deployment.last_seen:type_name -> google.protobuf.Timestamp
+	25, // 16: agentflow.v1.ListDeploymentsResponse.deployments:type_name -> agentflow.v1.Deployment
+	25, // 17: agentflow.v1.StopDeploymentResponse.deployment:type_name -> agentflow.v1.Deployment
+	25, // 18: agentflow.v1.RestartDeploymentResponse.deployment:type_name -> agentflow.v1.Deployment
+	1,  // 19: agentflow.v1.WorkspaceService.CreateWorkspace:input_type -> agentflow.v1.CreateWorkspaceRequest
+	3,  // 20: agentflow.v1.WorkspaceService.DeleteWorkspace:input_type -> agentflow.v1.DeleteWorkspaceRequest
+	6,  // 21: agentflow.v1.WorkspaceService.ListFiles:input_type -> agentflow.v1.ListFilesRequest
+	8,  // 22: agentflow.v1.WorkspaceService.ReadFile:input_type -> agentflow.v1.ReadFileRequest
+	11, // 23: agentflow.v1.WorkspaceService.WriteFile:input_type -> agentflow.v1.WriteFileRequest
+	14, // 24: agentflow.v1.WorkspaceService.ListMissingInputFiles:input_type -> agentflow.v1.ListMissingInputFilesRequest
+	17, // 25: agentflow.v1.WorkspaceService.UploadInputFile:input_type -> agentflow.v1.UploadInputFileRequest
+	19, // 26: agentflow.v1.WorkspaceService.DeleteInputFile:input_type -> agentflow.v1.DeleteInputFileRequest
+	21, // 27: agentflow.v1.WorkspaceService.ApplyEdit:input_type -> agentflow.v1.ApplyEditRequest
+	23, // 28: agentflow.v1.WorkspaceService.SaveText:input_type -> agentflow.v1.SaveTextRequest
+	26, // 29: agentflow.v1.WorkspaceService.ListDeployments:input_type -> agentflow.v1.ListDeploymentsRequest
+	28, // 30: agentflow.v1.WorkspaceService.StopDeployment:input_type -> agentflow.v1.StopDeploymentRequest
+	30, // 31: agentflow.v1.WorkspaceService.RestartDeployment:input_type -> agentflow.v1.RestartDeploymentRequest
+	32, // 32: agentflow.v1.WorkspaceService.KeepAliveDeployment:input_type -> agentflow.v1.KeepAliveDeploymentRequest
+	34, // 33: agentflow.v1.WorkspaceService.DownloadDeployment:input_type -> agentflow.v1.DownloadDeploymentRequest
+	2,  // 34: agentflow.v1.WorkspaceService.CreateWorkspace:output_type -> agentflow.v1.CreateWorkspaceResponse
+	4,  // 35: agentflow.v1.WorkspaceService.DeleteWorkspace:output_type -> agentflow.v1.DeleteWorkspaceResponse
+	7,  // 36: agentflow.v1.WorkspaceService.ListFiles:output_type -> agentflow.v1.ListFilesResponse
+	9,  // 37: agentflow.v1.WorkspaceService.ReadFile:output_type -> agentflow.v1.ReadFileResponse
+	12, // 38: agentflow.v1.WorkspaceService.WriteFile:output_type -> agentflow.v1.WriteFileResponse
+	15, // 39: agentflow.v1.WorkspaceService.ListMissingInputFiles:output_type -> agentflow.v1.ListMissingInputFilesResponse
+	18, // 40: agentflow.v1.WorkspaceService.UploadInputFile:output_type -> agentflow.v1.UploadInputFileResponse
+	20, // 41: agentflow.v1.WorkspaceService.DeleteInputFile:output_type -> agentflow.v1.DeleteInputFileResponse
+	22, // 42: agentflow.v1.WorkspaceService.ApplyEdit:output_type -> agentflow.v1.ApplyEditResponse
+	24, // 43: agentflow.v1.WorkspaceService.SaveText:output_type -> agentflow.v1.SaveTextResponse
+	27, // 44: agentflow.v1.WorkspaceService.ListDeployments:output_type -> agentflow.v1.ListDeploymentsResponse
+	29, // 45: agentflow.v1.WorkspaceService.StopDeployment:output_type -> agentflow.v1.StopDeploymentResponse
+	31, // 46: agentflow.v1.WorkspaceService.RestartDeployment:output_type -> agentflow.v1.RestartDeploymentResponse
+	33, // 47: agentflow.v1.WorkspaceService.KeepAliveDeployment:output_type -> agentflow.v1.KeepAliveDeploymentResponse
+	35, // 48: agentflow.v1.WorkspaceService.DownloadDeployment:output_type -> agentflow.v1.DownloadDeploymentResponse
+	34, // [34:49] is the sub-list for method output_type
+	19, // [19:34] is the sub-list for method input_type
+	19, // [19:19] is the sub-list for extension type_name
+	19, // [19:19] is the sub-list for extension extendee
+	0,  // [0:19] is the sub-list for field type_name
 }
 
 func init() { file_agentflow_v1_workspace_proto_init() }
@@ -2588,7 +2362,7 @@ func file_agentflow_v1_workspace_proto_init() {
 		(*UploadInputFileRequest_Chunk)(nil),
 		(*UploadInputFileRequest_Sha256)(nil),
 	}
-	file_agentflow_v1_workspace_proto_msgTypes[39].OneofWrappers = []any{
+	file_agentflow_v1_workspace_proto_msgTypes[35].OneofWrappers = []any{
 		(*DownloadDeploymentResponse_Chunk)(nil),
 		(*DownloadDeploymentResponse_Sha256)(nil),
 	}
@@ -2598,7 +2372,7 @@ func file_agentflow_v1_workspace_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_agentflow_v1_workspace_proto_rawDesc), len(file_agentflow_v1_workspace_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   40,
+			NumMessages:   36,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

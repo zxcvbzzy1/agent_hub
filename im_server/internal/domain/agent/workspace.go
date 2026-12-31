@@ -182,23 +182,3 @@ func (s *WorkspaceService) SaveText(c *domain.Ctx, path, content, baseSHA string
 	value, err := s.gateway.SaveText(c, target, path, content, baseSHA)
 	return value, wrap("save text", err)
 }
-
-// FileHistory 返回文件的历史版本。
-func (s *WorkspaceService) FileHistory(c *domain.Ctx, path string) (map[string]any, error) {
-	target, err := ref(c)
-	if err != nil {
-		return nil, err
-	}
-	value, err := s.gateway.FileHistory(c, target, path)
-	return value, wrap("get file history", err)
-}
-
-// RevertFile 把文件恢复到指定版本。
-func (s *WorkspaceService) RevertFile(c *domain.Ctx, path string, version int) (map[string]any, error) {
-	target, err := ref(c)
-	if err != nil {
-		return nil, err
-	}
-	value, err := s.gateway.RevertFile(c, target, path, version)
-	return value, wrap("revert file", err)
-}

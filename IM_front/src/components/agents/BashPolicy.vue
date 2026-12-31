@@ -6,7 +6,7 @@ function change(changes) { policy.value = { ...policy.value, ...changes } }
 
 <template>
   <div class="bash-policy">
-    <span>遇到高危命令（rm、sudo、kill 等）时</span>
+    <span>遇到高危命令（rm、sudo、kill、git push 等）时</span>
     <a-segmented :value="policy.danger_policy" :options="[{ label: '直接拒绝', value: 'reject' }, { label: '需要确认', value: 'confirm' }]"
       aria-label="高危命令的处理方式" @change="danger_policy => change({ danger_policy })" />
     <template v-if="policy.danger_policy === 'confirm'">

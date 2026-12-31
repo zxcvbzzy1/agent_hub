@@ -16,7 +16,7 @@ def chat(user) -> str:
     return user.create_conversation(user.create_agent("file", "diff_editor", "deploy", "inline_artifact"))
 
 
-def test_apply_history_and_revert(user, other, chat):
+def test_apply_edit(user, other, chat):
     propose = ("diff_editor", {"operation": "propose_edit", "propose_edit": {"path": "a.txt", "new_content": "第二版\n"}})
     run_id = user.run_tools(chat, write("a.txt", "第一版\n"), propose)
     [diff] = user.artifacts_of(chat, run_id)
@@ -24,13 +24,7 @@ def test_apply_history_and_revert(user, other, chat):
     edit_id = diff["metadata"]["edit_id"]
     path = f"{API}/runs/{run_id}/edits/{edit_id}/apply"
     assert other.http.post(path).status_code == 404
-    user.ok(user.http.post(path))
-    history = f"{API}/runs/{run_id}/files/history"
-    versions = user.ok(user.http.get(history, params={"file_path": "a.txt"}))["item"]["versions"]
-    assert versions
-    body = {"file_path": "a.txt", "version": versions[0]["version"]}
-    assert other.http.post(f"{API}/runs/{run_id}/files/revert", json=body).status_code == 404
-    assert user.ok(user.http.post(f"{API}/runs/{run_id}/files/revert", json=body))["item"]
+    assert user.ok(user.http.post(path))["item"]["file_path"] == "a.txt"
 
 
 def test_save_document_detects_conflicts(user, chat):

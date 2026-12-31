@@ -72,7 +72,7 @@ class RunnerSettings(Section):
 
 
 class WorkspaceSettings(Section):
-    root: Path = Path("../data/workspaces")
+    root: Path = Path("../../AgentHub-workspaces")
     # 允许用户选择的本机已有目录，必须位于这些目录之内。
     allowed_roots: list[Path] = []
 

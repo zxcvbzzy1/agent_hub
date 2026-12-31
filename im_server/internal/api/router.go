@@ -115,8 +115,6 @@ func (h handler) chatRoutes(r *gin.RouterGroup) {
 	r.POST("/runs/:id/confirmations/:confirmation_id/create", h.confirmCreation)
 	r.POST("/runs/:id/edits/:edit_id/apply", h.applyEdit)
 	r.PUT("/runs/:id/files", h.saveText)
-	r.GET("/runs/:id/files/history", h.fileHistory)
-	r.POST("/runs/:id/files/revert", h.revertFile)
 }
 
 func (h handler) contentRoutes(r *gin.RouterGroup) {

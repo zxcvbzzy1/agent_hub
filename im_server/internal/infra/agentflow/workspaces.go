@@ -55,16 +55,6 @@ func (c *Client) SaveText(ctx context.Context, ref interfaces.WorkspaceRef, path
 	return result(c.workspaces.SaveText(ctx, &pb.SaveTextRequest{Workspace: toRef(ref), Path: path, Content: content, BaseSha256: baseSHA}))
 }
 
-// FileHistory 返回文件的历史版本。
-func (c *Client) FileHistory(ctx context.Context, ref interfaces.WorkspaceRef, path string) (map[string]any, error) {
-	return result(c.workspaces.GetFileHistory(ctx, &pb.GetFileHistoryRequest{Workspace: toRef(ref), Path: path}))
-}
-
-// RevertFile 恢复到指定版本。
-func (c *Client) RevertFile(ctx context.Context, ref interfaces.WorkspaceRef, path string, version int) (map[string]any, error) {
-	return result(c.workspaces.RevertFile(ctx, &pb.RevertFileRequest{Workspace: toRef(ref), Path: path, Version: small(version)}))
-}
-
 func toDeployment(item *pb.Deployment) interfaces.DeploymentRecord {
 	return interfaces.DeploymentRecord{
 		ID: item.GetDeploymentId(), RunID: item.GetRunId(), AgentID: item.GetAgentId(), Kind: item.GetKind(),

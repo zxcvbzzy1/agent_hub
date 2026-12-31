@@ -27,7 +27,7 @@ runner:
   max_delegations: 10         # 一个任务最多邀请多少次
   max_replan_rounds: 3
 workspace:
-  root: ../data/workspaces
+  root: ../../AgentHub-workspaces  # 智能体的工作目录，放在 AgentHub 之外，避免智能体的 git 命令改到 AgentHub 的仓库
   allowed_roots: []           # 允许使用的本机已有目录，例如 ["/Users/me/projects"]
 storage:
   root: ../data/agent_flow
