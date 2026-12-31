@@ -30,3 +30,13 @@ export function approvalRows(item) {
   const rows = build(value).filter(([, content]) => content !== undefined && content !== null && content !== '')
   return (rows.length ? rows : [['参数', value]]).map(([label, content]) => ({ label, value: text(content) }))
 }
+
+/** “本会话都允许”的范围，不能记住时返回 null。范围由 agent_flow 决定，这里只负责说明。 */
+export function rememberScope(item) {
+  const permissions = item?.permissions || []
+  if (!permissions.length) return null
+  const commands = permissions.filter(entry => entry.kind === 'command').map(entry => entry.value)
+  const label = commands.length === permissions.length ? `执行 ${commands.join('、')} 命令` : permissions.map(entry => entry.label).join('、')
+  const tip = '对会话里的所有智能体有效，可以在顶部的“权限”里撤销。'
+  return { label, tip: commands.length ? `${tip}命令没有沙箱，之后的 ${commands.join('、')} 不再拦截，包括工作目录以外的文件。` : tip }
+}

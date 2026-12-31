@@ -3,7 +3,7 @@ import { message } from 'ant-design-vue'
 import { useAgentStore } from '@/stores/agents'
 
 const emptyForm = () => ({ name: '', agent_type: 'executor', model_kind: 'llm', description: '', role_prompt: '', avatar_url: '',
-  tags: [], tool_names: [], tool_fields: [], bash: { danger_policy: 'reject', auto_confirm: 'ask' } })
+  tags: [], tool_names: [], tool_fields: [], bash: { danger_policy: 'confirm', auto_confirm: 'ask' } })
 
 /** 创建和编辑智能体的表单。 */
 export function useAgentForm() {

@@ -7,6 +7,7 @@ import { useAgentStore } from '@/stores/agents'
 import { useChatStore } from '@/stores/chat'
 import { hasTeam, isActive, planView } from '@/utils/runs'
 import AgentCards from './AgentCards.vue'
+import ApprovalCard from './ApprovalCard.vue'
 import ComposerRefs from './ComposerRefs.vue'
 import ComposerTools from './ComposerTools.vue'
 
@@ -49,6 +50,7 @@ defineExpose({ focus })
   <div class="composer-dock">
     <AgentCards v-if="team" :run="chat.run" compact @select="card => $emit('select-agent', chat.run, card)" />
     <ComposerPlan :plan="plan" :target-key="chat.scopeKey" :agent-name="agentName" />
+    <ApprovalCard />
     <footer class="composer">
       <ComposerRefs :draft="draft" @remove="key => { draft[key] = null }" />
       <div class="mention-wrap">
