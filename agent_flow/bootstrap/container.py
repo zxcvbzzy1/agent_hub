@@ -9,6 +9,7 @@ from application.catalog.agents import AgentCatalogService
 from application.catalog.skills import SkillService
 from application.contexts.factory import ContextEngineFactory
 from application.contexts.service import ContextService
+from application.deployments.service import DeploymentService
 from application.events import HumanConfirmationService, RunEvents
 from application.execution.assembler import AgentAssembler
 from application.execution.compaction import ContextCompactor
@@ -18,6 +19,7 @@ from application.execution.executor import AgentExecutionService
 from application.execution.guidance import GuidanceService
 from application.execution.model_calls import ModelCallReporter
 from application.execution.questions import SystemQuestions
+from application.execution.reasoning import ReasoningReporter
 from application.memory.commands import MemoryCommandService
 from application.memory.coordinator import RunMemoryCoordinator
 from application.memory.management import MemoryManagementService
@@ -45,7 +47,8 @@ from bootstrap.settings import Settings
 from bootstrap.tools import register_tools
 from domain.skill.registry import SkillRegistry
 from domain.skill.retriever import BM25SkillRetriever
-from infra.deploy.manager import DeploymentManager
+from infra.deploy.files import LocalDeploymentFiles
+from infra.deploy.process import LocalServiceProcess
 from infra.files.work_files import LocalWorkFiles
 from infra.llm.images import ImageRuntime
 from infra.llm.text_model import ModelDirectory, StreamingTextModel
@@ -117,7 +120,7 @@ class Container:
         self.workspaces = WorkspaceService(MongoWorkspaces(self.store), storage)
         self.edits = FileEditService(self.workspaces, storage)
         self.inputs = InputFileService(MongoInputFiles(self.store), LocalFileStore(self._data / "inputs"))
-        self.deployments = DeploymentManager(self._data / "deployments")
+        self.deployments = DeploymentService(LocalDeploymentFiles(self._data / "deployments"), LocalServiceProcess)
 
     def _build_memory(self) -> None:
         preferences = MongoMemorySettings(self.store)
@@ -143,7 +146,8 @@ class Container:
         images = ImageRuntime(self.models.vision, resolve_upload=self.inputs.exposed_path,
                               keep=self.recorder.keep_image)
         self.guidance = GuidanceService(self.runtime, self.events, self.runs, self.inputs, images)
-        runner = build_agent_runner(self._mode, models=self.models, calls=calls, tools=self.invoker, observer=observer,
+        runner = build_agent_runner(self._mode, models=self.models, calls=calls,
+                                    events=ReasoningReporter(self.events), tools=self.invoker, observer=observer,
                                     recorder=self.recorder, guidance=self.guidance, max_turns=limits.max_turns,
                                     tracing=bool(self.settings.langfuse.base_url))
         executor = AgentExecutionService(runner, images, self.retriever)

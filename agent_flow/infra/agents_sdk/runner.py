@@ -6,7 +6,15 @@ from typing import Any
 from agents import Agent as SdkAgent
 from agents import RunConfig, Runner
 
-from application.ports.agents import Guidance, ModelCalls, ToolCalls
+from application.ports.agents import (
+    EXECUTOR_ROLE,
+    PLAN_ROLE,
+    REPLAN_ROLE,
+    Guidance,
+    ModelCalls,
+    ReasoningEvents,
+    ToolCalls,
+)
 from application.ports.training import TurnRecorder
 from domain.agent.agent import Agent
 from domain.agent.prompts import PLAN_EXPLORATION, REPLAN_TASK, plan_task
@@ -14,7 +22,6 @@ from infra.agents_sdk.model import GatewayModel, model_settings
 from infra.agents_sdk.session import TurnSession
 from infra.agents_sdk.tools import Submission, decision_submission, function_tools, plan_submission
 from infra.agents_sdk.window import ConversationWindow
-from infra.llm.agent_events import EXECUTOR_ROLE, PLAN_ROLE, REPLAN_ROLE, AgentEvents
 from infra.llm.text_model import ModelDirectory
 
 # 这些内容在原生方式里由工具定义和工具消息表达，不再写进提示词。
@@ -24,10 +31,10 @@ EMPTY_REMINDER = "刚才没有输出任何内容。请继续完成任务，或�
 
 
 class NativeAgentRunner:
-    def __init__(self, models: ModelDirectory, calls: ModelCalls, tools: ToolCalls, recorder: TurnRecorder,
-                 guidance: Guidance, *, max_turns: int = 100, tracing: bool = False):
+    def __init__(self, models: ModelDirectory, calls: ModelCalls, events: ReasoningEvents, tools: ToolCalls,
+                 recorder: TurnRecorder, guidance: Guidance, *, max_turns: int = 100, tracing: bool = False):
         self._models, self._calls, self._tools, self._recorder = models, calls, tools, recorder
-        self._events, self._guidance = AgentEvents(calls), guidance
+        self._events, self._guidance = events, guidance
         self._max_turns, self._tracing = max_turns, tracing
 
     async def run(self, agent: Agent) -> None:
@@ -69,7 +76,8 @@ class NativeAgentRunner:
         """运行到模型给出结果。pending 返回文字时，把它作为提醒再继续，最多提醒 3 次。"""
         gateway = self._models.gateway(agent)
         session = TurnSession(agent, role, self._tools.available(agent))
-        model = GatewayModel(gateway, self._calls, session, self._recorder.begin(agent, role, gateway.model))
+        model = GatewayModel(gateway, self._calls, self._events, session,
+                             self._recorder.begin(agent, role, gateway.model))
         sdk_agent = SdkAgent(
             name=agent.name, instructions=system, model=model,
             model_settings=model_settings(gateway), tools=function_tools(session.tools, self._tools, session))

@@ -6,7 +6,7 @@ from collections.abc import AsyncIterator
 
 import grpc
 
-from application.ports.files import Deployments
+from application.deployments.service import DeploymentService
 from application.workspaces.edits import FileEditService
 from application.workspaces.inputs import InputFileService
 from application.workspaces.service import WorkspaceService
@@ -20,7 +20,7 @@ Context = grpc.aio.ServicerContext
 
 class WorkspaceServicer(workspace_pb2_grpc.WorkspaceServiceServicer):
     def __init__(self, workspaces: WorkspaceService, edits: FileEditService, inputs: InputFileService,
-                 deployments: Deployments):
+                 deployments: DeploymentService):
         self._workspaces, self._edits, self._inputs, self._deployments = workspaces, edits, inputs, deployments
 
     # ── 工作目录 ─────────────────────────────────────────────────

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import time
+from typing import Any, TypeVar
 
 from application.memory.processing import MemoryProcessingService
 from application.memory.service import LongTermMemoryService
@@ -15,6 +16,15 @@ SUMMARY_FIELDS = (
     "block_id", "memory_id", "version", "source_id", "conversation_id", "section_kind", "memory_type", "tags",
     "token_count", "token_count_method", "usage_count", "updated_at", "file_path", "start_line", "end_line",
     "run_status", "expires_at", "batch_id", "evidence_refs")
+
+Settings = TypeVar("Settings", RetrievalSettings, ProcessingConfig)
+
+
+def _parse(kind: type[Settings], values: dict[str, Any]) -> Settings:
+    try:
+        return kind(**values)
+    except TypeError as exc:
+        raise ValueError(f"设置里有不支持的字段或类型：{exc}") from exc
 
 
 class MemoryManagementService:
@@ -85,13 +95,15 @@ class MemoryManagementService:
         return {"item": RetrievalSettings(**(stored or {})).to_dict(),
                 "defaults": RetrievalSettings().to_dict()}
 
-    def save_settings(self, user_id, config: RetrievalSettings):
+    def save_settings(self, user_id, values: dict[str, Any]):
+        config = _parse(RetrievalSettings, values)
         if not user_id:
             raise ValueError("缺少用户身份")
         self.preferences.save_retrieval(user_id, config.to_dict())
         return {"item": config.to_dict()}
 
-    def recall_test(self, user_id, query, config=None):
+    def recall_test(self, user_id, query, values: dict[str, Any] | None = None):
+        config = None if values is None else _parse(RetrievalSettings, values)
         if not query.strip():
             raise ValueError("请输入用于召回的问题")
         options = RecallOptions(**config.to_dict()) if config else None
@@ -110,7 +122,8 @@ class MemoryManagementService:
                 "defaults": ProcessingConfig().to_dict(), "max_wait_hours": 24,
                 "server": processor.readiness()}
 
-    def save_processing_settings(self, user_id, config: ProcessingConfig):
+    def save_processing_settings(self, user_id, values: dict[str, Any]):
+        config = _parse(ProcessingConfig, values)
         self._processing().repository.save_settings(user_id, config.to_dict())
         return self.processing_settings(user_id)
 

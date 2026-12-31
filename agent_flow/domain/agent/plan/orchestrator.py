@@ -7,7 +7,7 @@ from dataclasses import replace
 from typing import Any, Protocol
 
 from domain.agent.agent import Agent
-from domain.agent.plan.model import Plan, PlanStep
+from domain.agent.plan.model import REPLAN_ACTIONS, Plan, PlanStep
 from domain.agent.plan.replan import apply_replan
 from domain.ctx import Ctx
 from domain.ctx_data import PlanData
@@ -165,7 +165,7 @@ class PlanOrchestrator:
         if not isinstance(decision, dict):
             raise ValueError("重规划必须返回 JSON 对象")
         action = decision.get("action", "continue")
-        if action not in ("continue", "finish", "replan"):
+        if action not in REPLAN_ACTIONS:
             raise ValueError(f"未知重规划动作: {action}")
         if action == "replan":
             apply_replan(plan, decision.get("steps", []), set(self.executors))

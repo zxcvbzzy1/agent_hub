@@ -2,8 +2,9 @@ from __future__ import annotations
 
 import asyncio
 from abc import ABC, abstractmethod
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
+from typing import Any
 
 from domain.context.short_term_memory import ShortTermMemory, memory_field
 from domain.ctx import Ctx
@@ -165,6 +166,15 @@ class CompactHistoryStrategy(FullHistoryStrategy):
                 # compare the prefix so a concurrent reset is never rolled back.
                 memory.replace_prefix(field, [(self.summary_key, combined)], snapshot)
             raise
+
+
+def history_compaction(providers: Iterable[Any]) -> CompactHistoryStrategy:
+    """工具反馈的压缩设置，沿用上下文配置里的；没有配置时使用默认值。"""
+    for provider in providers:
+        strategy = getattr(provider, "strategy", None)
+        if getattr(provider, "field", None) == "tool_respond" and isinstance(strategy, CompactHistoryStrategy):
+            return strategy
+    return CompactHistoryStrategy()
 
 
 class LatestOnlyStrategy(ContextStrategy):

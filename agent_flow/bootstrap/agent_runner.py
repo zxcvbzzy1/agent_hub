@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from enum import Enum
 
-from application.ports.agents import AgentRunner, Guidance, ModelCalls, Observer, ToolCalls
+from application.ports.agents import AgentRunner, Guidance, ModelCalls, Observer, ReasoningEvents, ToolCalls
 from application.ports.training import TurnRecorder
 from infra.llm.text_model import ModelDirectory
 
@@ -17,11 +17,12 @@ class ToolCallMode(Enum):
 TOOL_CALL_MODE = ToolCallMode.NATIVE
 
 
-def build_agent_runner(mode: ToolCallMode, *, models: ModelDirectory, calls: ModelCalls, tools: ToolCalls,
-                       observer: Observer, recorder: TurnRecorder, guidance: Guidance, max_turns: int, tracing: bool) -> AgentRunner:
+def build_agent_runner(mode: ToolCallMode, *, models: ModelDirectory, calls: ModelCalls, events: ReasoningEvents,
+                       tools: ToolCalls, observer: Observer, recorder: TurnRecorder, guidance: Guidance, max_turns: int,
+                       tracing: bool) -> AgentRunner:
     """recorder 只用于原生工具调用，JSON 方式的过程不能用来训练工具调用。"""
     if mode is ToolCallMode.NATIVE:
         from infra.agents_sdk.runner import NativeAgentRunner
-        return NativeAgentRunner(models, calls, tools, recorder, guidance, max_turns=max_turns, tracing=tracing)
+        return NativeAgentRunner(models, calls, events, tools, recorder, guidance, max_turns=max_turns, tracing=tracing)
     from infra.json_protocol.runner import JsonAgentRunner
-    return JsonAgentRunner(models, calls, tools, observer, guidance, max_turns=max_turns)
+    return JsonAgentRunner(models, calls, events, tools, observer, guidance, max_turns=max_turns)

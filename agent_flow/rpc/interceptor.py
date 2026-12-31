@@ -9,9 +9,7 @@ from typing import Any, NoReturn
 import grpc
 from google.protobuf.message import Message
 
-from application.ports.files import FileConflict
-from application.ports.runtime import RuntimeUnavailable
-from domain.errors import StateConflict
+from application.errors import FileConflict, RuntimeUnavailable, StateConflict
 
 log = logging.getLogger(__name__)
 HEALTH_PREFIX = "/grpc.health.v1.Health/"

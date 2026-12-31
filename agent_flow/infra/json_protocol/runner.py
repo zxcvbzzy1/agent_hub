@@ -5,20 +5,28 @@ import asyncio
 from contextlib import aclosing
 from typing import Any
 
-from application.ports.agents import Guidance, ModelCalls, Observer, ToolCalls
+from application.ports.agents import (
+    EXECUTOR_ROLE,
+    PLAN_ROLE,
+    REPLAN_ROLE,
+    Guidance,
+    ModelCalls,
+    Observer,
+    ReasoningEvents,
+    ToolCalls,
+)
 from domain.agent.agent import Agent
 from domain.agent.prompts import PLAN_EXPLORATION, REPLAN_TASK, plan_task
 from infra.json_protocol.decision import Decision, parse_decision, record_parse_error
 from infra.json_protocol.prompts import EXPLORATION_FORMAT, PLAN_FORMAT, REACT_FORMAT, REPLAN_FORMAT
-from infra.llm.agent_events import EXECUTOR_ROLE, PLAN_ROLE, REPLAN_ROLE, AgentEvents, image_blocks
 from infra.llm.text_model import ModelDirectory
 
 
 class JsonAgentRunner:
-    def __init__(self, models: ModelDirectory, calls: ModelCalls, tools: ToolCalls, observer: Observer,
-                 guidance: Guidance, *, max_turns: int = 100):
+    def __init__(self, models: ModelDirectory, calls: ModelCalls, events: ReasoningEvents, tools: ToolCalls,
+                 observer: Observer, guidance: Guidance, *, max_turns: int = 100):
         self._models, self._calls, self._tools, self._observer = models, calls, tools, observer
-        self._events, self._guidance, self._max_turns = AgentEvents(calls), guidance, max_turns
+        self._events, self._guidance, self._max_turns = events, guidance, max_turns
 
     async def run(self, agent: Agent) -> None:
         system = f"{agent.system_prompt()}\n\n{REACT_FORMAT}"
@@ -107,7 +115,7 @@ class JsonAgentRunner:
         await engine.prepare(agent.ctx)
         text = engine.build(agent.ctx)
         while True:
-            images = image_blocks(agent)
+            images = _image_blocks(agent)
             content = [{"type": "text", "text": text}, *images] if images else text
             messages = [{"role": "system", "content": system}, {"role": "user", "content": content},
                         *({"role": "user", "content": item} for item in agent.guidance or [])]
@@ -116,3 +124,8 @@ class JsonAgentRunner:
             await self._calls.confirm_retry(agent)
             await engine.prepare(agent.ctx)
             text = engine.refresh_tool_sections()
+
+
+def _image_blocks(agent: Agent) -> list[dict[str, Any]]:
+    """模型服务接受的图片格式，同一张图只发一次。"""
+    return [{"type": "file", "file_id": file_id} for file_id in dict.fromkeys(agent.image_files.values())]

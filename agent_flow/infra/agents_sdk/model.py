@@ -11,11 +11,10 @@ from agents.items import TResponseInputItem
 from agents.models.chatcmpl_converter import Converter
 from openai import AsyncOpenAI
 
-from application.ports.agents import ModelCall, ModelCalls
+from application.ports.agents import ModelCall, ModelCalls, ReasoningEvents
 from application.ports.metrics import CallMetrics
 from application.ports.training import Message, TurnRecording
 from infra.agents_sdk.session import TurnSession
-from infra.llm.agent_events import AgentEvents
 from infra.llm.gateway import Fragment, ModelGateway, record_usage
 
 log = logging.getLogger(__name__)
@@ -53,9 +52,10 @@ def _classify(event: Any) -> Fragment:
 
 
 class GatewayModel(Model):
-    def __init__(self, gateway: ModelGateway, calls: ModelCalls, session: TurnSession, recording: TurnRecording):
-        self._gateway, self._calls, self._session, self._recording = gateway, calls, session, recording
-        self._events = AgentEvents(calls)
+    def __init__(self, gateway: ModelGateway, calls: ModelCalls, events: ReasoningEvents, session: TurnSession,
+                 recording: TurnRecording):
+        self._gateway, self._calls, self._events = gateway, calls, events
+        self._session, self._recording = session, recording
         # DeepSeek、GLM 和 MiniMax 都要求把思考内容带回给模型。
         self._client = _ModelClient(gateway.request_client)
         self._base = OpenAIChatCompletionsModel(gateway.model, self._client,

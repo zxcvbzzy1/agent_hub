@@ -10,7 +10,6 @@ import grpc
 
 from application.knowledge.retrieval import KnowledgeRetriever
 from application.knowledge.service import MAX_FILE_BYTES, KnowledgeService
-from domain.knowledge.models import Chunk, KnowledgeHit
 from gen.agentflow.v1 import knowledge_pb2 as pb
 from gen.agentflow.v1 import knowledge_pb2_grpc
 from rpc.convert import timestamp
@@ -37,15 +36,15 @@ def document_message(record: dict[str, Any]) -> pb.KnowledgeDocument:
         updated_at=timestamp(record["updated_at"]))
 
 
-def chunk_message(chunk: Chunk) -> pb.KnowledgeChunk:
-    return pb.KnowledgeChunk(position=chunk.position, heading=chunk.heading, page=chunk.page, text=chunk.text)
+def chunk_message(chunk: dict[str, Any]) -> pb.KnowledgeChunk:
+    return pb.KnowledgeChunk(position=chunk["position"], heading=chunk["heading"], page=chunk["page"], text=chunk["text"])
 
 
-def hit_message(hit: KnowledgeHit) -> pb.KnowledgeHit:
+def hit_message(hit: dict[str, Any]) -> pb.KnowledgeHit:
     return pb.KnowledgeHit(
-        base_id=hit.base_id, document_id=hit.document_id, document_name=hit.document_name, chunk=chunk_message(hit.chunk),
-        keyword_score=hit.keyword_score or 0, similarity=hit.similarity or 0, by_keyword=hit.keyword_score is not None,
-        by_vector=hit.similarity is not None)
+        base_id=hit["base_id"], document_id=hit["document_id"], document_name=hit["document_name"],
+        chunk=chunk_message(hit["chunk"]), keyword_score=hit["keyword_score"] or 0, similarity=hit["similarity"] or 0,
+        by_keyword=hit["keyword_score"] is not None, by_vector=hit["similarity"] is not None)
 
 
 def _read(path: Path) -> Iterator[bytes]:
@@ -126,5 +125,5 @@ class KnowledgeServicer(knowledge_pb2_grpc.KnowledgeServiceServicer):
     # ── 检索 ─────────────────────────────────────────────────────
 
     async def SearchKnowledge(self, request: pb.SearchKnowledgeRequest, context: Context) -> pb.SearchKnowledgeResponse:
-        result = await self._retriever.search(request.owner_id, request.base_ids, request.query)
-        return pb.SearchKnowledgeResponse(hits=map(hit_message, result.hits), notice=result.notice)
+        result = await self._retriever.search_records(request.owner_id, request.base_ids, request.query)
+        return pb.SearchKnowledgeResponse(hits=map(hit_message, result["hits"]), notice=result["notice"])

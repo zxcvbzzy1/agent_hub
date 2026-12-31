@@ -40,11 +40,18 @@ source_modules = ["application"]
 forbidden_modules = ["agents", "bashlex", "docx", "grpc", "httpx", "langfuse", "numpy", "openai", "PIL", "pymongo", "pypdf", "redis", "yaml", "gen"]
 
 [[tool.importlinter.contracts]]
+name = "rpc 只调用应用层，不直接使用领域对象"
+type = "forbidden"
+source_modules = ["rpc"]
+forbidden_modules = ["domain"]
+allow_indirect_imports = true
+
+[[tool.importlinter.contracts]]
 name = "infra 只能使用应用层的接口"
 type = "forbidden"
 source_modules = ["infra"]
 forbidden_modules = [
-    "application.catalog", "application.contexts", "application.events", "application.execution",
+    "application.catalog", "application.contexts", "application.deployments", "application.events", "application.execution",
     "application.knowledge", "application.memory", "application.metrics", "application.permissions", "application.runs", "application.tooling",
     "application.training", "application.workspaces", "gen", "grpc"]
 allow_indirect_imports = true

@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from application.ports.files import Deployments
+from application.deployments.service import DeploymentService
 from application.tooling.binding import ToolBinding, ToolContext
 from application.tooling.builtin.artifacts import publish_artifact
 from domain.agent.agent import Agent
@@ -68,7 +68,7 @@ def review_deploy(agent: Agent, arguments: dict[str, Any]) -> ReviewDecision:
     return ReviewDecision("allow")
 
 
-def deploy_tool(deployments: Deployments) -> ToolBinding:
+def deploy_tool(deployments: DeploymentService) -> ToolBinding:
     async def handle(context: ToolContext, arguments: dict[str, Any]) -> str:
         run = context.agent.run
         try:

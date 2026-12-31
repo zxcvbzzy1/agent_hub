@@ -14,6 +14,10 @@ from domain.tool import Tool, ToolResult
 TOOL_SUMMARY_TITLE = "## 先前工具反馈：重要事实、已有决策与未完成事项（矛盾时以后面的反馈为准）\n"
 # 运行中收到的消息都以这段文字开头。
 GUIDANCE_TITLE = "## 运行中收到的新消息"
+# 推理循环里每次模型调用的角色，写在运行事件和用量统计里。
+EXECUTOR_ROLE = "executor_think"
+PLAN_ROLE = "plan_generate"
+REPLAN_ROLE = "plan_replan"
 
 
 class ToolCalls(Protocol):
@@ -57,7 +61,21 @@ class ModelCalls(Protocol):
         """输入超过容量时询问用户；用户不重试则取消任务。"""
         ...
 
-    async def publish(self, agent: Agent, name: str, payload: dict[str, Any]) -> None: ...
+
+class ReasoningEvents(Protocol):
+    """推理过程的运行事件，由推理循环在对应的时刻调用。没有内容的思考不会发出事件。"""
+
+    async def think(self, agent: Agent, text: str) -> None: ...
+
+    async def tool_reasoning(self, agent: Agent, tool_name: str, arguments: Any, reasoning: str) -> None: ...
+
+    async def finish(self, agent: Agent, final: str, reason: str) -> None:
+        """结束智能体这一轮的任务并发出结果。"""
+        ...
+
+    async def plan_generated(self, planner: Agent, data: dict[str, Any]) -> None: ...
+
+    async def replan_decided(self, planner: Agent, data: dict[str, Any]) -> None: ...
 
 
 class Guidance(Protocol):
