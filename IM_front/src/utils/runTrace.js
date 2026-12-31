@@ -53,6 +53,7 @@ class TraceBuilder {
     else if (event.name.startsWith('human.confirmation.')) this.confirmation(event, p)
     else if (event.name.startsWith('context.compaction.')) this.compaction(event, p)
     else if (event.name.startsWith('artifacts.')) this.artifact(event, p)
+    else if (event.name === 'user.message.delivered') this.message(event, p)
     else this.state(event, p)
   }
 
@@ -160,6 +161,11 @@ class TraceBuilder {
 
   artifact(event, p) {
     this.point(event, { title: '产物', brief: p.artifact?.title || p.artifact?.file_path || p.artifact_type || '' })
+  }
+
+  /** 任务进行中用户发来的消息，时间是智能体读到的时间。 */
+  message(event, p) {
+    this.point(event, { title: '收到用户消息', brief: firstLine(p.text), parts: p.text ? [{ text: p.text }] : [] })
   }
 
   state(event, p) {

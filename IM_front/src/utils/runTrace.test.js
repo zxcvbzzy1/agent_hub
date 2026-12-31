@@ -97,3 +97,9 @@ test('只看一个智能体时只留它的步骤，时间从它的第一步开�
   assert.deepEqual([view.start, view.end, view.items.map(item => item.agentId)], [5, 9, ['b']])
   assert.deepEqual(agentTrace(trace, 'none').items, [])
 })
+
+test('运行中收到的用户消息显示在读到它的时间', () => {
+  const { items } = buildRunTrace([event(0, 'llm.started', { call_id: 'c' }), event(3, 'user.message.delivered', { text: '用中文\n写短一点' })])
+  assert.deepEqual([items[1].title, items[1].brief, items[1].start, items[1].point], ['收到用户消息', '用中文', 3, true])
+  assert.deepEqual(items[1].parts, [{ text: '用中文\n写短一点' }])
+})

@@ -1,7 +1,7 @@
 // 事件名称与 EVENTS.md 一致。浏览器只能收到这里登记过的名称。
 export const conversationEventNames = [
   'conversation.created', 'conversation.updated',
-  'message.created', 'message.updated', 'message.regenerated', 'message.action',
+  'message.created', 'message.updated', 'message.deleted', 'message.regenerated', 'message.action',
   'favorite.created', 'favorite.updated', 'favorite.deleted', 'file.deleted',
   'run.created', 'task.updated',
 ]
@@ -17,6 +17,7 @@ export const runEventNames = [
   'plan.step.started', 'plan.step.observed', 'plan.step.failed', 'plan.wave.completed', 'wave.completed',
   'human.confirmation.requested', 'human.confirmation.resolved',
   'context.usage.updated', 'context.compaction.started', 'context.compaction.finished', 'context.compaction.failed',
+  'user.message.delivered',
   'artifacts.message', 'artifacts.image', 'artifacts.diff', 'artifacts.document', 'artifacts.web', 'artifacts.deploy',
 ]
 

@@ -3,6 +3,12 @@ import { message } from 'ant-design-vue'
 import { filesApi } from '@/api/files'
 import { createUUID } from '@/utils/uuid'
 
+/** 消息里的附件，放回输入框时直接使用，不用再上传。 */
+export function fileItem(part) {
+  return { key: createUUID(), file: { file_id: part.file_id, original_name: part.name, size: part.size }, name: part.name,
+    size: part.size, reused: true, state: part.metadata?.file_status === 'delete' ? 'deleted' : 'ready' }
+}
+
 export function useChatFiles(targetKey, retainedDrafts = null) {
   const drafts = reactive(retainedDrafts || {})
   const emptyDraft = () => ({ requestId: createUUID(), attempt: '', text: '', items: [], mentions: [], reply: null, quote: null, selection: null })
