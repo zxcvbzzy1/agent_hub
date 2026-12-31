@@ -201,6 +201,3 @@ class ModelCallReporter:
         answer = await self._questions.ask(agent, CAPACITY_QUESTION)
         if answer["answers"][0].get("selected_option_ids") != ["o1"]:
             raise asyncio.CancelledError("context_capacity_cancelled")
-
-    async def publish(self, agent: Agent, name: str, payload: dict[str, Any]) -> None:
-        await self._events.publish_agent(agent, name, payload)

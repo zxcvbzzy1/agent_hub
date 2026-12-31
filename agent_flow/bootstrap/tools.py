@@ -1,12 +1,12 @@
 """全部工具的登记表。新增工具时在这里加一行，顺序就是提供给模型的顺序。"""
 from __future__ import annotations
 
+from application.deployments.service import DeploymentService
 from application.events import HumanConfirmationService
 from application.execution.delegation import DelegationService
 from application.execution.executor import AgentExecutionService
 from application.knowledge.retrieval import KnowledgeRetriever
 from application.memory.commands import MemoryCommandService
-from application.ports.files import Deployments
 from application.ports.tools import Shell, WorkFiles
 from application.tooling.builtin.agent_tools import (
     ask_user_tool,
@@ -33,7 +33,7 @@ from domain.skill.retriever import BaseSkillRetriever
 
 
 def register_tools(registry: ToolRegistry, *, shell: Shell, files: WorkFiles, skills: BaseSkillRetriever,
-                   edits: FileEditService, deployments: Deployments, executor: AgentExecutionService,
+                   edits: FileEditService, deployments: DeploymentService, executor: AgentExecutionService,
                    confirmations: HumanConfirmationService, memory: MemoryCommandService, delegation: DelegationService,
                    knowledge: KnowledgeRetriever) -> None:
     for binding in (

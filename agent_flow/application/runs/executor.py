@@ -25,6 +25,7 @@ from domain.agent.images import ImageReference
 from domain.agent.plan.orchestrator import PLAN_FINISHED, PlanOrchestrator
 from domain.ctx_data import KnowledgeSource, RunScope
 from domain.execution import INTERNAL_REASONS, ExecutionRevoked, current_run_id, ensure_execution_active
+from domain.run import CANCELLED, FAILED, FINISHED
 
 log = logging.getLogger(__name__)
 STEP_CONTEXT_ID = "default_step"
@@ -80,7 +81,7 @@ class RunExecutor:
             raise
         except Exception as exc:
             log.exception("Run failed: %s", run_id)
-            await self._close(run_id, {"status": "failed", "error": str(exc)}, "workflow.failed", {"error": str(exc)})
+            await self._close(run_id, {"status": FAILED, "error": str(exc)}, "workflow.failed", {"error": str(exc)})
         finally:
             current_run_id.reset(token)
             if owned:
@@ -100,7 +101,7 @@ class RunExecutor:
                 mode = self._run_plan if record["mode"] == "plan" else self._run_lead
                 result = await mode(record, scope, prompt, images)
             span.finish(result["final"])
-        await self._close(record["run_id"], {"status": "finished", **result}, "workflow.finished", {
+        await self._close(record["run_id"], {"status": FINISHED, **result}, "workflow.finished", {
             "mode": record["mode"], "final": result["final"], "finish_reason": result["finish_reason"]})
 
     async def _run_lead(self, record: dict[str, Any], scope: RunScope, prompt: str,
@@ -156,7 +157,7 @@ class RunExecutor:
 
     async def mark_cancelled(self, run_id: str, reason: str) -> None:
         try:
-            await self._close(run_id, {"status": "cancelled", "cancel_reason": reason},
+            await self._close(run_id, {"status": CANCELLED, "cancel_reason": reason},
                               "workflow.failed", {"error": reason, "cancelled": True})
         except ExecutionRevoked:
             pass  # 另一个收尾流程已经写入了结束状态。

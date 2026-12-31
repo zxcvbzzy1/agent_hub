@@ -13,14 +13,19 @@ from redis.exceptions import RedisError, WatchError
 from application.ports.runtime import RuntimeUnavailable
 from domain.errors import StateConflict
 from domain.execution import REVOKED, USER_CANCELLED, ExecutionRevoked, current_execution_guard, current_stop_reason
+from domain.run import ACTIVE_STATUSES, RUNNING, is_active
 
 log = logging.getLogger(__name__)
-ACTIVE = {"pending", "running"}
 REDIS_FAILURES = (RedisError, OSError, TimeoutError)
 
 
 def encode(value):
     return json.dumps(value, ensure_ascii=False, default=str)
+
+
+def lua_is_active(expression):
+    """Lua 条件：expression 是控制记录里的 status（JSON 文本），运行还在进行时为真。"""
+    return "(" + " or ".join(f"{expression} == '{encode(status)}'" for status in sorted(ACTIVE_STATUSES)) + ")"
 
 
 class RedisExecutionControl:
@@ -82,7 +87,7 @@ class RedisExecutionControl:
         async with self.redis.pipeline(transaction=True) as pipe:
             pipe.hset(key, mapping={k: encode(v) for k, v in changes.items()})
             status = changes.get("status")
-            if status in ACTIVE:
+            if is_active(status):
                 pipe.persist(key)
                 pipe.sadd(self.key("control:v3:active"), run_id)
             elif status:
@@ -102,13 +107,13 @@ class RedisExecutionControl:
                     await pipe.watch(key)
                     raw = await pipe.hget(key, "status")
                     owner = await pipe.hget(key, "owner_worker")
-                    if raw and json.loads(raw) in ACTIVE and owner and json.loads(owner):
+                    if raw and is_active(json.loads(raw)) and owner and json.loads(owner):
                         return False
                     record = {"run_id": run_id,
                               "owner_worker": self.worker_id, "cancel_requested": False,
                               "execution_token": uuid.uuid4().hex, "revoked": False,
                               "execution_health": {"status": "healthy", "failed_probes": 0},
-                              "status": "running", "started_at": time.time(), "updated_at": time.time()}
+                              "status": RUNNING, "started_at": time.time(), "updated_at": time.time()}
                     pipe.multi()
                     pipe.delete(key)
                     pipe.hset(key, mapping={k: encode(v) for k, v in record.items()})
@@ -123,7 +128,7 @@ class RedisExecutionControl:
         result = []
         for run_id in await self.redis.smembers(self.key("control:v3:active")):
             state = await self.get_state(run_id)
-            if state and state.get("status") in ACTIVE:
+            if state and is_active(state.get("status")):
                 result.append(state)
         return result
 
@@ -136,7 +141,7 @@ class RedisExecutionControl:
                     raw = await pipe.hget(key, "status")
                     if raw is None:
                         raise KeyError(f"运行不存在: {run_id}")
-                    if json.loads(raw) not in ACTIVE:
+                    if not is_active(json.loads(raw)):
                         return await self.get_state(run_id)
                     pipe.multi()
                     pipe.hset(key, "cancel_requested", "true")
@@ -181,7 +186,7 @@ class RedisExecutionControl:
     async def execution_token(self, run_id):
         state = await self.retry(lambda: self.get_state(run_id), revalidate=True)
         if (not state or state.get('revoked') or state.get('cancel_requested') or
-                state.get('status') not in ACTIVE):
+                not is_active(state.get('status'))):
             raise ValueError("没有有效的运行执行权限")
         return state['execution_token']
 
@@ -212,7 +217,7 @@ class RedisExecutionControl:
                         await pipe.watch(control_key)
                         control = {k: json.loads(v) for k, v in (await pipe.hgetall(control_key)).items()}
                         if (not control or control.get('revoked') or control.get('cancel_requested') or
-                                control.get('status') not in ACTIVE or
+                                not is_active(control.get('status')) or
                                 control.get('execution_token') != item.get('execution_token')):
                             raise StateConflict("执行已结束或权限已撤销，不能提交答案")
                     status = "cancelled" if item.get('kind') == 'question' and answer is None else "resolved"
@@ -237,7 +242,7 @@ class RedisExecutionControl:
                     if run_id in self._finalizing:
                         continue
                     state = await self.retry(lambda run_id=run_id: self.get_state(run_id))
-                    revoked = (not state or state.get('revoked') or state.get('status') not in ACTIVE or
+                    revoked = (not state or state.get('revoked') or not is_active(state.get('status')) or
                                state.get('execution_token') != self._claims.get(run_id) or
                                state.get('owner_worker') != self.worker_id)
                     if revoked or state.get("cancel_requested"):
@@ -286,7 +291,7 @@ class RedisExecutionControl:
                     await pipe.watch(key, worker)
                     raw = await pipe.hgetall(key)
                     state = {k: json.loads(v) for k, v in raw.items()}
-                    if (not state or state.get('status') not in ACTIVE or
+                    if (not state or not is_active(state.get('status')) or
                             state.get('owner_worker') != owner):
                         return None, False
                     if state.get('revoked'):
@@ -397,7 +402,7 @@ class ExecutionLease:
             state = await self.runtime.get_state(self.run_id)
             if (not state or state.get("owner_worker") != self.runtime.worker_id or
                     state.get("execution_token") != self.execution_token or
-                    self.finalizing or state.get("revoked") or state.get("status") not in ACTIVE):
+                    self.finalizing or state.get("revoked") or not is_active(state.get("status"))):
                 raise ExecutionRevoked(f"Execution permission revoked: {self.run_id}")
             if state.get("cancel_requested"):
                 raise asyncio.CancelledError(USER_CANCELLED)

@@ -1,6 +1,7 @@
 """业务数据的读写。查询语句只出现在 infra/persistence。"""
 from __future__ import annotations
 
+from collections.abc import Collection
 from typing import Any, Protocol
 
 Record = dict[str, Any]
@@ -13,8 +14,8 @@ class RunRepository(Protocol):
 
     def get(self, run_id: str) -> Record | None: ...
 
-    def update_active(self, run_id: str, changes: Record) -> Record | None:
-        """只更新未结束的运行；已经结束时返回 None。"""
+    def update_from(self, run_id: str, statuses: Collection[str], changes: Record) -> Record | None:
+        """只在当前状态属于 statuses 时更新，否则返回 None。"""
         ...
 
     def annotate(self, run_id: str, changes: Record) -> None:

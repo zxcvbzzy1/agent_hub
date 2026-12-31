@@ -1,4 +1,4 @@
-"""工作目录、输入文件、技能文件和部署。"""
+"""工作目录、输入文件和技能文件。"""
 from __future__ import annotations
 
 from collections.abc import Iterator
@@ -78,24 +78,3 @@ class SkillFiles(Protocol):
     def save(self, skill: Skill) -> Skill: ...
 
     def delete(self, skill_id: str) -> None: ...
-
-
-class Deployments(Protocol):
-    """部署进程的管理。owner_id 不符时按不存在处理。"""
-
-    async def create(self, *, owner_id: str, workspace_id: str, run_id: str, agent_id: str, root: str,
-                     options: dict[str, Any]) -> dict[str, Any]: ...
-
-    def list(self, owner_id: str) -> list[dict[str, Any]]: ...
-
-    def get(self, deployment_id: str, owner_id: str) -> dict[str, Any]: ...
-
-    async def stop(self, deployment_id: str, owner_id: str) -> dict[str, Any]: ...
-
-    async def restart(self, deployment_id: str, owner_id: str) -> dict[str, Any]: ...
-
-    def touch(self, deployment_id: str, owner_id: str) -> None: ...
-
-    def archive(self, deployment_id: str, owner_id: str) -> Path:
-        """打包部署目录，返回临时 zip 文件，由调用方删除。"""
-        ...

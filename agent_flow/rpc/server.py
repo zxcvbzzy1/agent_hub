@@ -10,6 +10,7 @@ from grpc_health.v1.health import aio as health_aio
 from application.catalog.agents import AgentCatalogService
 from application.catalog.skills import SkillService
 from application.contexts.service import ContextService
+from application.deployments.service import DeploymentService
 from application.events import HumanConfirmationService
 from application.execution.guidance import GuidanceService
 from application.knowledge.retrieval import KnowledgeRetriever
@@ -17,7 +18,6 @@ from application.knowledge.service import KnowledgeService
 from application.memory.management import MemoryManagementService
 from application.metrics.service import ModelPerformanceService
 from application.permissions import PermissionService
-from application.ports.files import Deployments
 from application.runs.answers import QuestionAnswerService
 from application.runs.service import RunService
 from application.training.service import TrainingExportService
@@ -75,7 +75,7 @@ class Services:
     workspaces: WorkspaceService
     edits: FileEditService
     inputs: InputFileService
-    deployments: Deployments
+    deployments: DeploymentService
 
 
 @dataclass(frozen=True)

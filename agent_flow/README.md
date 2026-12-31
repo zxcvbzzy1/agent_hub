@@ -26,7 +26,7 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 | 领域 | `domain/` | 智能体、计划、上下文、知识库、记忆、技能、工具、提问的规则 | 标准库、pydantic |
 | 应用 | `application/` | 业务流程。需要的外部能力在 `ports/` 声明为接口 | `domain` |
 | 基础设施 | `infra/` | 实现接口：模型、工具、MongoDB、Redis、文件、监控 | `domain`、`application/ports`、第三方库 |
-| 入口 | `rpc/` | gRPC 接口、令牌检查、错误转换 | `domain`、`application`、`gen` |
+| 入口 | `rpc/` | gRPC 接口、令牌检查、错误转换 | `application`、`gen` |
 | 装配 | `bootstrap/` | 读取配置，创建全部对象并连接 | 所有层 |
 
 `domain/` 里 `agent`、`context`、`knowledge`、`memory`、`skill`、`tool` 互不导入。它们共用的信息放在 `domain/ctx.py` 的 `Ctx`，每个智能体在一次运行里一份，变量统一命名为 `c`。每组数据只由一处写入，其他地方只读：
@@ -49,6 +49,7 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 | `runs/` | 运行的启动、取消、状态和提问 |
 | `execution/` | 组装智能体、执行、委派、计划、压缩和用量统计 |
 | `events/` | 运行事件和人工审批 |
+| `deployments/` | 部署的归属、启动、重启和回收 |
 | `tooling/` | 工具表、调用流程，`builtin/` 是全部内置工具 |
 | `knowledge/` | 知识库的管理、资料的处理和检索，见[知识库](#知识库) |
 | `memory/` | 长期记忆，见[长期记忆](domain/memory/long/README.md) |
@@ -107,7 +108,7 @@ Redis 只负责传输、暂存和执行控制，MongoDB 保存完整历史，两
 
 先读 pending 再读 MongoDB，顺序反了会漏掉中间刚落库的事件。
 
-**运行状态**：修改和查询都直接访问 MongoDB。运行还在进行时，再从 Redis 读取取消标记和执行进程的健康情况。
+**运行状态**：有哪几种状态、可以怎样变化、是否还在进行，都在 `domain/run.py` 定义，MongoDB 的查询条件和 Redis 脚本从这里取值。修改和查询都直接访问 MongoDB。运行还在进行时，再从 Redis 读取取消标记和执行进程的健康情况。
 
 | 键 | 内容 | 过期 |
 | --- | --- | --- |

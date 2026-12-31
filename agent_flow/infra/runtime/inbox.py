@@ -3,16 +3,16 @@ from __future__ import annotations
 
 import json
 
-from infra.runtime.control import RedisExecutionControl, encode
+from infra.runtime.control import RedisExecutionControl, encode, lua_is_active
 
 # 运行还没有占用时返回空；已经结束、失去权限或正在取消时不再接收。
 _ACCEPTING = """
 local control = redis.call('HMGET', KEYS[3], 'status', 'cancel_requested', 'revoked')
 if not control[1] then return '' end
-local open = (control[1] == '"running"' or control[1] == '"pending"')
+local open = STATUS_IS_ACTIVE
   and control[2] ~= 'true' and control[3] ~= 'true'
 local status = redis.call('HGET', KEYS[2], 's:' .. ARGV[1])
-"""
+""".replace("STATUS_IS_ACTIVE", lua_is_active("control[1]"))
 _SEND = _ACCEPTING + """
 if status then return status end
 if not open then return 'closed' end

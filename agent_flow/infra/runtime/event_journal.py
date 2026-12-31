@@ -12,6 +12,7 @@ import uuid
 from contextlib import suppress
 
 from domain.execution import USER_CANCELLED, ExecutionRevoked
+from infra.runtime.control import lua_is_active
 
 log = logging.getLogger(__name__)
 START = '0-0'
@@ -33,7 +34,7 @@ if ARGV[9] ~= '' then
     local lease = redis.call('HMGET', KEYS[7], 'owner_worker', 'execution_token', 'revoked', 'status', 'cancel_requested')
     if lease[1] ~= ARGV[9] or lease[2] ~= ARGV[10] then return {'revoked'} end
     if ARGV[11] == '' then
-        if lease[3] == 'true' or (lease[4] ~= '"pending"' and lease[4] ~= '"running"') then return {'revoked'} end
+        if lease[3] == 'true' or not STATUS_IS_ACTIVE then return {'revoked'} end
         if lease[5] == 'true' then return {'cancelled'} end
     end
 end
@@ -57,7 +58,7 @@ if durable then
     redis.call('SADD', KEYS[6], ARGV[7])
 end
 return {'ok', id}
-"""
+""".replace("STATUS_IS_ACTIVE", lua_is_active("lease[4]"))
 
 # 删掉已经落库的正文。写库期间又有新事件时，运行要留在 waiting 里；已经被删除时返回 1，由调用方删库。
 # KEYS: pending, deleted, waiting    ARGV: 运行编号, 已落库的编号...

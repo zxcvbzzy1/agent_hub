@@ -13,13 +13,12 @@ from pathlib import Path
 
 HOST = "0.0.0.0"
 PORTS = range(8200, 8400)
-READY_TIMEOUT = 15.0
 READY_POLL_INTERVAL = 0.3
 STOP_TIMEOUT = 5.0
 LOG_TAIL_LINES = 200
 
 
-def pick_free_port() -> int:
+def _pick_free_port() -> int:
     for port in PORTS:
         with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
             probe.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
@@ -40,10 +39,11 @@ async def _can_connect(port: int) -> bool:
     return True
 
 
-class ServiceProcess:
-    def __init__(self, port: int):
-        self.port = port
-        self.logs: deque[str] = deque(maxlen=LOG_TAIL_LINES)
+class LocalServiceProcess:
+    def __init__(self):
+        self.port = _pick_free_port()
+        self.url = f"http://{HOST}:{self.port}"
+        self._logs: deque[str] = deque(maxlen=LOG_TAIL_LINES)
         self._process: asyncio.subprocess.Process | None = None
         self._reader: asyncio.Task | None = None
 
@@ -73,13 +73,16 @@ class ServiceProcess:
                 continue  # 单行过长，跳过这一段继续读，避免管道写满。
             if not line:
                 return
-            self.logs.append(line.decode("utf-8", errors="replace").rstrip("\n"))
+            self._logs.append(line.decode("utf-8", errors="replace").rstrip("\n"))
+
+    def log_tail(self, lines: int) -> str:
+        return "\n".join(list(self._logs)[-lines:])
 
     async def alive(self) -> bool:
         return self._process is not None and self._process.returncode is None and await _can_connect(self.port)
 
-    async def wait_ready(self) -> bool:
-        deadline = time.monotonic() + READY_TIMEOUT
+    async def wait_ready(self, timeout: float) -> bool:
+        deadline = time.monotonic() + timeout
         while time.monotonic() < deadline:
             if self._process is None or self._process.returncode is not None:
                 return False

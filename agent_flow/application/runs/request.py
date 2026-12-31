@@ -4,6 +4,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any, Literal
 
+from domain.run import PENDING
+
 RunMode = Literal["react", "plan"]
 
 
@@ -59,5 +61,5 @@ class RunRequest:
             "workspace_path": workspace_path, "project_path": project_path or workspace_path, "memory_scope": scope,
             "memory_write_enabled": self.memory_write_enabled, "knowledge_scope": self.knowledge_scope,
             "allow_dispatch": self.allow_dispatch, "child_conversations": list(self.child_conversations),
-            "status": "pending", "plan": {}, "final": "",
+            "status": PENDING, "plan": {}, "final": "",
             "started_at": None, "finished_at": None}

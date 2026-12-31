@@ -4,7 +4,7 @@ from __future__ import annotations
 import asyncio
 import logging
 from collections.abc import Callable, Collection
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 
 from application.knowledge.documents import revision, searchable
 from application.ports.knowledge import (
@@ -58,6 +58,10 @@ class KnowledgeRetriever:
             self._by_vector(item.index, documents, bases, query))
         hits = await asyncio.to_thread(self._hits, documents, by_keyword, by_vector)
         return SearchResult(hits, notice)
+
+    async def search_records(self, owner_id: str, base_ids: Collection[str], query: str) -> Record:
+        """给界面使用的检索结果：hits 和 notice，字段与 SearchResult 相同。"""
+        return asdict(await self.search(owner_id, base_ids, query))
 
     def close(self) -> None:
         for item in self._loaded.values():

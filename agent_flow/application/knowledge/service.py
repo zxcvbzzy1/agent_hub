@@ -4,6 +4,7 @@ from __future__ import annotations
 import threading
 import uuid
 from collections.abc import Callable
+from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
@@ -25,7 +26,6 @@ from application.ports.knowledge import (
 )
 from domain.ctx_data import KnowledgeSource
 from domain.errors import StateConflict
-from domain.knowledge.models import Chunk
 
 MAX_FILE_BYTES = 50 * 1024 * 1024
 MAX_PAGE = 100
@@ -181,11 +181,11 @@ class KnowledgeService:
             raise KeyError("资料不存在")
         return document
 
-    def chunks(self, owner_id: str, base_id: str, document_id: str, start: int, limit: int) -> tuple[Record, list[Chunk]]:
+    def chunks(self, owner_id: str, base_id: str, document_id: str, start: int, limit: int) -> tuple[Record, list[Record]]:
         document = self.document(owner_id, base_id, document_id)
         if start < 0 or not 1 <= limit <= MAX_PAGE:
             raise ValueError("分页参数不正确")
-        return document, self._chunks.page(document_id, start, limit)
+        return document, [asdict(chunk) for chunk in self._chunks.page(document_id, start, limit)]
 
     def original(self, owner_id: str, base_id: str, document_id: str) -> tuple[Record, Path]:
         document = self.document(owner_id, base_id, document_id)

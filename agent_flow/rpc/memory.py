@@ -2,24 +2,14 @@
 from __future__ import annotations
 
 import asyncio
-from typing import Any
 
 import grpc
 
 from application.memory.management import MemoryManagementService
-from domain.memory.long.processing import ProcessingConfig
-from domain.memory.long.settings import RetrievalSettings
 from gen.agentflow.v1 import memory_pb2, memory_pb2_grpc
 from rpc.convert import plain, struct
 
 Context = grpc.aio.ServicerContext
-
-
-def _config(kind: type, values: dict[str, Any]) -> Any:
-    try:
-        return kind(**values)
-    except TypeError as exc:
-        raise ValueError(f"设置里有不支持的字段或类型：{exc}") from exc
 
 
 class MemoryServicer(memory_pb2_grpc.MemoryServiceServicer):
@@ -63,15 +53,14 @@ class MemoryServicer(memory_pb2_grpc.MemoryServiceServicer):
 
     async def UpdateRetrievalSettings(self, request: memory_pb2.UpdateRetrievalSettingsRequest,
                                       context: Context) -> memory_pb2.UpdateRetrievalSettingsResponse:
-        config = _config(RetrievalSettings, plain(request.settings))
         return memory_pb2.UpdateRetrievalSettingsResponse(result=struct(await asyncio.to_thread(
-            self._memory.save_settings, request.user_id, config)))
+            self._memory.save_settings, request.user_id, plain(request.settings))))
 
     async def TestRecall(self, request: memory_pb2.TestRecallRequest,
                          context: Context) -> memory_pb2.TestRecallResponse:
-        config = _config(RetrievalSettings, plain(request.settings)) if request.HasField("settings") else None
+        settings = plain(request.settings) if request.HasField("settings") else None
         return memory_pb2.TestRecallResponse(result=struct(await asyncio.to_thread(
-            self._memory.recall_test, request.user_id, request.query, config)))
+            self._memory.recall_test, request.user_id, request.query, settings)))
 
     async def GetProcessingSettings(self, request: memory_pb2.GetProcessingSettingsRequest,
                                     context: Context) -> memory_pb2.GetProcessingSettingsResponse:
@@ -80,9 +69,8 @@ class MemoryServicer(memory_pb2_grpc.MemoryServiceServicer):
 
     async def UpdateProcessingSettings(self, request: memory_pb2.UpdateProcessingSettingsRequest,
                                        context: Context) -> memory_pb2.UpdateProcessingSettingsResponse:
-        config = _config(ProcessingConfig, plain(request.settings))
         return memory_pb2.UpdateProcessingSettingsResponse(result=struct(await asyncio.to_thread(
-            self._memory.save_processing_settings, request.user_id, config)))
+            self._memory.save_processing_settings, request.user_id, plain(request.settings))))
 
     async def ListMemoryBatches(self, request: memory_pb2.ListMemoryBatchesRequest,
                                 context: Context) -> memory_pb2.ListMemoryBatchesResponse:

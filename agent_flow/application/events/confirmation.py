@@ -6,7 +6,7 @@ import time
 import uuid
 from typing import Any
 
-from application.events.stream import ACTIVE_STATUSES, RunEvents
+from application.events.stream import RunEvents
 from application.ports.repositories import RunRepository
 from application.ports.runtime import ConfirmationStore
 from domain.agent.agent import Agent
@@ -14,6 +14,7 @@ from domain.errors import StateConflict
 from domain.execution import current_execution_guard, ensure_execution_active, is_internal_stop
 from domain.permission import Permission
 from domain.questions import normalize_questions, validate_question_answers
+from domain.run import is_active
 from domain.tool import Tool
 
 POLL_SECONDS = 0.5
@@ -142,7 +143,7 @@ class HumanConfirmationService:
         run = await asyncio.to_thread(self._runs.get, run_id)
         if not run:
             raise KeyError("运行不存在")
-        if item["status"] == "pending" and run["status"] not in ACTIVE_STATUSES:
+        if item["status"] == "pending" and not is_active(run["status"]):
             raise StateConflict("运行已结束，不能提交答案")
         value = {"answers": validate_question_answers(item["questions"], answers), "attachments": attachments or []}
         item, _ = await self._store.resolve_confirmation(run_id, confirmation_id, True, "用户已回答", answer=value)

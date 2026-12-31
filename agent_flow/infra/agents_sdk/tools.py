@@ -10,9 +10,9 @@ from agents import FunctionTool, FunctionToolResult, RunContextWrapper, ToolsToF
 from agents.tool_context import ToolContext
 
 from application.ports.agents import ToolCalls
+from domain.agent.plan.model import REPLAN_ACTIONS
 from domain.tool import Tool
 from infra.agents_sdk.session import TurnSession
-from infra.llm.agent_events import REPLAN_ACTIONS
 
 _STEPS_SCHEMA = {
     "type": "array",

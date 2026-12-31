@@ -4,9 +4,13 @@ from __future__ import annotations
 import time
 import uuid
 from dataclasses import dataclass, field
-from typing import Literal
+from typing import Literal, get_args
 
 PlanStatus = Literal["pending", "in_progress", "done", "failed", "skipped"]
+# 每批步骤完成后的决定：继续原计划、调整计划、提前结束。
+ReplanAction = Literal["continue", "replan", "finish"]
+REPLAN_ACTIONS: tuple[ReplanAction, ...] = get_args(ReplanAction)
+
 
 @dataclass
 class PlanStep:

@@ -12,8 +12,8 @@ from application.ports.repositories import RunRepository
 from application.ports.runtime import FINAL_EVENTS, EventLog, StreamItem
 from domain.agent.agent import Agent
 from domain.execution import current_execution_guard, current_execution_id, ensure_execution_active, is_internal_stop
+from domain.run import CANCELLED, FAILED, is_active
 
-ACTIVE_STATUSES = frozenset({"pending", "running"})
 # 模型状态事件只允许携带这些字段，避免把请求内容带出去。
 _MODEL_STATUS_FIELDS = frozenset({
     "run_id", "agent_id", "agent_name", "agent_type", "parent_agent_id", "temporary", "call_id", "call_role",
@@ -61,8 +61,8 @@ class RunEvents:
         items = []
         for row in (run.get("context_usage") or {}).values():
             compaction = row.get("compaction")
-            if compaction and compaction.get("status") == "started" and run["status"] not in ACTIVE_STATUSES:
-                compaction = {**compaction, "status": "cancelled" if run["status"] == "cancelled" else "failed",
+            if compaction and compaction.get("status") == "started" and not is_active(run["status"]):
+                compaction = {**compaction, "status": CANCELLED if run["status"] == CANCELLED else FAILED,
                               "updated_at": run.get("finished_at") or time.time()}
             usage = row.get("usage") or {key: value for key, value in (compaction or {}).items()
                                          if key in {"agent_id", "agent_name", "agent_type", "model"}}
@@ -102,7 +102,7 @@ class RunEvents:
         run = await asyncio.to_thread(self._runs.get, run_id)
         if run is None:
             return True
-        return run["status"] not in ACTIVE_STATUSES and any(
+        return not is_active(run["status"]) and any(
             event["name"] in FINAL_EVENTS for event in await self._log.events(run_id))
 
     @asynccontextmanager

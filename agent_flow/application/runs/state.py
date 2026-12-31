@@ -6,7 +6,6 @@ import logging
 import time
 from typing import Any
 
-from application.events.stream import ACTIVE_STATUSES
 from application.execution.context_snapshot import ContextSnapshots
 from application.memory.coordinator import RunMemoryCoordinator
 from application.ports.repositories import RunRepository
@@ -14,9 +13,9 @@ from application.ports.runtime import ExecutionControl, RuntimeUnavailable
 from application.training.recorder import TrainingRecorder
 from domain.errors import StateConflict
 from domain.execution import ExecutionRevoked, current_execution_guard, ensure_execution_active
+from domain.run import ACTIVE_STATUSES, is_active, is_final, sources_of
 
 log = logging.getLogger(__name__)
-FINAL_STATUSES = frozenset({"finished", "failed", "cancelled"})
 
 
 class RunStates:
@@ -31,7 +30,7 @@ class RunStates:
     async def view(self, run_id: str) -> dict[str, Any] | None:
         """给界面看的状态，附带取消请求和执行进程的健康情况。"""
         record = await self.load(run_id)
-        if not record or record["status"] not in ACTIVE_STATUSES:
+        if not record or not is_active(record["status"]):
             return {**record, "cancel_requested": False} if record else None
         try:
             control = await self._control.observe(run_id) or {}
@@ -46,16 +45,21 @@ class RunStates:
         return await asyncio.to_thread(self._runs.create, record)
 
     async def update(self, run_id: str, changes: dict[str, Any]) -> dict[str, Any]:
-        """结束状态不可覆盖，延迟到达的旧执行方也不能再修改。"""
+        """只接受允许的状态变化，结束状态不可覆盖，延迟到达的旧执行方也不能再修改。"""
+        status = changes.get("status")
+        allowed = sources_of(status) if status else ACTIVE_STATUSES
         guard = current_execution_guard.get()
         if guard is not None and not guard.finalizing:
             await ensure_execution_active()
-        item = await asyncio.to_thread(self._runs.update_active, run_id, changes)
+        item = await asyncio.to_thread(self._runs.update_from, run_id, allowed, changes)
         if item is None:
-            if await self.load(run_id) is not None:
-                raise ExecutionRevoked(f"Run 已结束: {run_id}")
-            raise KeyError(f"Run 不存在: {run_id}")
-        if changes.get("status") in FINAL_STATUSES and guard is not None and guard.run_id == run_id:
+            record = await self.load(run_id)
+            if record is None:
+                raise KeyError(f"Run 不存在: {run_id}")
+            if is_active(record["status"]):
+                raise StateConflict(f"运行不能从 {record['status']} 变成 {status}")
+            raise ExecutionRevoked(f"Run 已结束: {run_id}")
+        if is_final(status) and guard is not None and guard.run_id == run_id:
             guard.commit_terminal()
         return item
 
@@ -64,7 +68,7 @@ class RunStates:
         await self._snapshots.flush(run_id)
         await self._recorder.flush(run_id)
         record = await self.load(run_id)
-        if not record or record["status"] not in FINAL_STATUSES:
+        if not record or not is_final(record["status"]):
             return
         await self._memory.archive(record)
         await self._control.release(run_id, record["status"])
@@ -81,12 +85,12 @@ class RunStates:
 
     async def _wait_released(self, run_id: str) -> None:
         control = await self._control.get_state(run_id)
-        if not control or control.get("status") not in ACTIVE_STATUSES or not control.get("owner_worker"):
+        if not control or not is_active(control.get("status")) or not control.get("owner_worker"):
             return
         await self._control.request_cancel(run_id)
         for _ in range(50):
             await asyncio.sleep(0.1)
             control = await self._control.get_state(run_id)
-            if not control or control.get("status") not in ACTIVE_STATUSES:
+            if not control or not is_active(control.get("status")):
                 return
         raise StateConflict("执行仍在停止中，请稍后重试删除")
