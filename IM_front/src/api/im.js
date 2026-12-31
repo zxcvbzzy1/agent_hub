@@ -45,9 +45,6 @@ export const runApi = {
   applyEdit: (runId, editId) => http.post(`${run(runId)}/edits/${id(editId)}/apply`),
   // payload: { file_path, content, base_sha }
   saveFile: (runId, payload) => http.put(`${run(runId)}/files`, payload),
-  fileHistory: (runId, filePath) => http.get(`${run(runId)}/files/history`, { params: { file_path: filePath } }),
-  // payload: { file_path, version }
-  revertFile: (runId, payload) => http.post(`${run(runId)}/files/revert`, payload),
 }
 
 export const favoriteApi = {

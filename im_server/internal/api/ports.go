@@ -86,8 +86,6 @@ type PermissionFlows interface {
 type EditFlows interface {
 	ApplyEdit(ctx context.Context, userID, runID, editID string) (map[string]any, error)
 	SaveText(ctx context.Context, userID, runID, path, content, baseSHA string) (map[string]any, error)
-	FileHistory(ctx context.Context, userID, runID, path string) (map[string]any, error)
-	RevertFile(ctx context.Context, userID, runID, path string, version int) (map[string]any, error)
 }
 
 // TrainingFlows 导出训练数据。conversationID 不为空时导出整个会话。

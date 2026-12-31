@@ -121,7 +121,7 @@ TOOL_CALL_MODE = ToolCallMode.JSON
 
 | 工具 | 用途 | 实现 |
 | --- | --- | --- |
-| `bash` | 执行命令，最长 30 秒 | `infra/tools/shell.py` |
+| `bash` | 执行命令，最长 30 秒。用 git 管理代码的版本 | `infra/tools/shell.py` |
 | `file` | 读写、修改、查找文件 | `infra/tools/files.py` |
 | `diff_editor` | 先展示修改，用户应用后才写入 | `application/tooling/diff_editor.py` |
 | `deploy` | 运行静态网页或后端服务 | `application/tooling/deploy.py` |
@@ -161,7 +161,7 @@ def echo_tool() -> ToolBinding:
 
 需要审批的工具提供审核函数，返回允许、拒绝或询问用户。目前有 `bash`、`file` 和 `deploy`。
 
-`rm`、`sudo`、`chmod`、`kill` 等高危命令按智能体的设置处理，只有创建人能修改，保存在 `metadata.tool_settings.bash`：
+`rm`、`sudo`、`chmod`、`kill`，以及 `git push`、`git reset --hard` 等高危命令按智能体的设置处理，只有创建人能修改，保存在 `metadata.tool_settings.bash`：
 
 | 设置 | 可选值 | 含义 |
 | --- | --- | --- |
@@ -172,7 +172,7 @@ def echo_tool() -> ToolBinding:
 
 | 种类 | 记住的范围 |
 | --- | --- |
-| `command` | 命令名称，例如 `rm`。不限参数和工作目录 |
+| `command` | 命令名称，例如 `rm`。git 按子命令分别记住，例如 `git push`。不限参数和工作目录 |
 | `script` | 完整的命令。解析不了命令名称时使用，之后只有完全相同的命令才沿用 |
 | `directory`、`file` | 文件所在的目录，包括子目录。直接放在用户主目录或根目录里的文件只记住文件本身 |
 | `deploy` | 部署方式：网页，或者后台服务 |
@@ -182,6 +182,19 @@ def echo_tool() -> ToolBinding:
 - 一次操作涉及多项时，每一项都允许过才不再询问。
 - 每次操作都重新读取权限，撤销后立即生效。
 - 创建智能体和会话要用户确认方案，不能记住。
+
+### 用 git 管理代码
+
+智能体通过 `bash` 执行 git，规则写在工具说明里，具体步骤在技能 `skills/git_version_control.md`：
+
+- 系统新建的工作目录：没有仓库时先 `git init`，每完成一部分就提交到本地。
+- 用户指定的已有目录：用户要求时才提交。
+- 推送、改写提交和丢弃改动，都要用户要求。推送和会丢代码的命令还按高危命令审批，规则在 `infra/tools/git_commands.py`：`push`、`reset --hard`、`clean`、`checkout` 和 `restore` 覆盖文件、`branch -D`、`stash drop`、强制的 `switch`、`rm`、`worktree remove`，以及 `reflog expire`。
+- `git checkout <文件名>` 不写 `--` 时和切换分支无法区分，不会询问。
+
+`bash` 把 `GIT_CEILING_DIRECTORIES` 设为 `workspace.root`。受管目录没有仓库时，git 不会找到外层的仓库。需要密码或编辑器的 git 命令会立即失败。
+
+更换 `workspace.root` 时，停止服务，把原来的目录整个移到新位置，再启动。受管目录的路径按当前配置计算，不用修改数据库。
 
 ## 知识库
 
@@ -300,7 +313,7 @@ with open("train.zip", "wb") as output:
 
 ## 文件和部署
 
-- 工作目录由本服务创建在 `workspace.root`，或者使用用户填写的本机目录。后者必须在 `workspace.allowed_roots` 里。
+- 工作目录由本服务创建在 `workspace.root`（默认是 AgentHub 旁边的 `AgentHub-workspaces`），或者使用用户填写的本机目录。后者必须在 `workspace.allowed_roots` 里。
 - 对外只使用工作目录编号和相对路径，不返回本机路径。符号链接不能指到目录外面。
 - 其他人的工作目录、文件和部署按不存在处理。
 - 部署使用 8200–8399 端口，监听所有网卡，没有登录校验。30 分钟没有访问心跳，或运行满 6 小时会自动停止；服务重启后需要重新部署。

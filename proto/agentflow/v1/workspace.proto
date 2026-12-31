@@ -22,8 +22,6 @@ service WorkspaceService {
 
   rpc ApplyEdit(ApplyEditRequest) returns (ApplyEditResponse);
   rpc SaveText(SaveTextRequest) returns (SaveTextResponse);
-  rpc GetFileHistory(GetFileHistoryRequest) returns (GetFileHistoryResponse);
-  rpc RevertFile(RevertFileRequest) returns (RevertFileResponse);
 
   rpc ListDeployments(ListDeploymentsRequest) returns (ListDeploymentsResponse);
   rpc StopDeployment(StopDeploymentRequest) returns (StopDeploymentResponse);
@@ -157,25 +155,6 @@ message SaveTextRequest {
 }
 
 message SaveTextResponse {
-  google.protobuf.Struct result = 1;
-}
-
-message GetFileHistoryRequest {
-  WorkspaceRef workspace = 1;
-  string path = 2;
-}
-
-message GetFileHistoryResponse {
-  google.protobuf.Struct result = 1;
-}
-
-message RevertFileRequest {
-  WorkspaceRef workspace = 1;
-  string path = 2;
-  int32 version = 3;
-}
-
-message RevertFileResponse {
   google.protobuf.Struct result = 1;
 }
 

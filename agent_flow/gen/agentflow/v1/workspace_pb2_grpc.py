@@ -86,16 +86,6 @@ class WorkspaceServiceStub:
                 request_serializer=gen_dot_agentflow_dot_v1_dot_workspace__pb2.SaveTextRequest.SerializeToString,
                 response_deserializer=gen_dot_agentflow_dot_v1_dot_workspace__pb2.SaveTextResponse.FromString,
                 _registered_method=True)
-        self.GetFileHistory = channel.unary_unary(
-                '/agentflow.v1.WorkspaceService/GetFileHistory',
-                request_serializer=gen_dot_agentflow_dot_v1_dot_workspace__pb2.GetFileHistoryRequest.SerializeToString,
-                response_deserializer=gen_dot_agentflow_dot_v1_dot_workspace__pb2.GetFileHistoryResponse.FromString,
-                _registered_method=True)
-        self.RevertFile = channel.unary_unary(
-                '/agentflow.v1.WorkspaceService/RevertFile',
-                request_serializer=gen_dot_agentflow_dot_v1_dot_workspace__pb2.RevertFileRequest.SerializeToString,
-                response_deserializer=gen_dot_agentflow_dot_v1_dot_workspace__pb2.RevertFileResponse.FromString,
-                _registered_method=True)
         self.ListDeployments = channel.unary_unary(
                 '/agentflow.v1.WorkspaceService/ListDeployments',
                 request_serializer=gen_dot_agentflow_dot_v1_dot_workspace__pb2.ListDeploymentsRequest.SerializeToString,
@@ -188,18 +178,6 @@ class WorkspaceServiceServicer:
         context.set_details('Method not implemented!')
         raise NotImplementedError('Method not implemented!')
 
-    def GetFileHistory(self, request, context):
-        """Missing associated documentation comment in .proto file."""
-        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
-        context.set_details('Method not implemented!')
-        raise NotImplementedError('Method not implemented!')
-
-    def RevertFile(self, request, context):
-        """Missing associated documentation comment in .proto file."""
-        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
-        context.set_details('Method not implemented!')
-        raise NotImplementedError('Method not implemented!')
-
     def ListDeployments(self, request, context):
         """Missing associated documentation comment in .proto file."""
         context.set_code(grpc.StatusCode.UNIMPLEMENTED)
@@ -282,16 +260,6 @@ def add_WorkspaceServiceServicer_to_server(servicer, server):
                     servicer.SaveText,
                     request_deserializer=gen_dot_agentflow_dot_v1_dot_workspace__pb2.SaveTextRequest.FromString,
                     response_serializer=gen_dot_agentflow_dot_v1_dot_workspace__pb2.SaveTextResponse.SerializeToString,
-            ),
-            'GetFileHistory': grpc.unary_unary_rpc_method_handler(
-                    servicer.GetFileHistory,
-                    request_deserializer=gen_dot_agentflow_dot_v1_dot_workspace__pb2.GetFileHistoryRequest.FromString,
-                    response_serializer=gen_dot_agentflow_dot_v1_dot_workspace__pb2.GetFileHistoryResponse.SerializeToString,
-            ),
-            'RevertFile': grpc.unary_unary_rpc_method_handler(
-                    servicer.RevertFile,
-                    request_deserializer=gen_dot_agentflow_dot_v1_dot_workspace__pb2.RevertFileRequest.FromString,
-                    response_serializer=gen_dot_agentflow_dot_v1_dot_workspace__pb2.RevertFileResponse.SerializeToString,
             ),
             'ListDeployments': grpc.unary_unary_rpc_method_handler(
                     servicer.ListDeployments,
@@ -591,60 +559,6 @@ class WorkspaceService:
             '/agentflow.v1.WorkspaceService/SaveText',
             gen_dot_agentflow_dot_v1_dot_workspace__pb2.SaveTextRequest.SerializeToString,
             gen_dot_agentflow_dot_v1_dot_workspace__pb2.SaveTextResponse.FromString,
-            options,
-            channel_credentials,
-            insecure,
-            call_credentials,
-            compression,
-            wait_for_ready,
-            timeout,
-            metadata,
-            _registered_method=True)
-
-    @staticmethod
-    def GetFileHistory(request,
-            target,
-            options=(),
-            channel_credentials=None,
-            call_credentials=None,
-            insecure=False,
-            compression=None,
-            wait_for_ready=None,
-            timeout=None,
-            metadata=None):
-        return grpc.experimental.unary_unary(
-            request,
-            target,
-            '/agentflow.v1.WorkspaceService/GetFileHistory',
-            gen_dot_agentflow_dot_v1_dot_workspace__pb2.GetFileHistoryRequest.SerializeToString,
-            gen_dot_agentflow_dot_v1_dot_workspace__pb2.GetFileHistoryResponse.FromString,
-            options,
-            channel_credentials,
-            insecure,
-            call_credentials,
-            compression,
-            wait_for_ready,
-            timeout,
-            metadata,
-            _registered_method=True)
-
-    @staticmethod
-    def RevertFile(request,
-            target,
-            options=(),
-            channel_credentials=None,
-            call_credentials=None,
-            insecure=False,
-            compression=None,
-            wait_for_ready=None,
-            timeout=None,
-            metadata=None):
-        return grpc.experimental.unary_unary(
-            request,
-            target,
-            '/agentflow.v1.WorkspaceService/RevertFile',
-            gen_dot_agentflow_dot_v1_dot_workspace__pb2.RevertFileRequest.SerializeToString,
-            gen_dot_agentflow_dot_v1_dot_workspace__pb2.RevertFileResponse.FromString,
             options,
             channel_credentials,
             insecure,

@@ -231,15 +231,3 @@ func (f *Flows) SaveText(ctx context.Context, userID, runID, path, content, base
 		return f.Workspaces.SaveText(c, path, content, baseSHA)
 	})
 }
-
-// FileHistory 返回文件的历史版本。
-func (f *Flows) FileHistory(ctx context.Context, userID, runID, path string) (map[string]any, error) {
-	return f.edit(ctx, userID, runID, func(c *domain.Ctx) (map[string]any, error) { return f.Workspaces.FileHistory(c, path) })
-}
-
-// RevertFile 把文件恢复到指定版本。
-func (f *Flows) RevertFile(ctx context.Context, userID, runID, path string, version int) (map[string]any, error) {
-	return f.edit(ctx, userID, runID, func(c *domain.Ctx) (map[string]any, error) {
-		return f.Workspaces.RevertFile(c, path, version)
-	})
-}

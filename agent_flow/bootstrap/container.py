@@ -78,7 +78,6 @@ from infra.persistence.repositories import (
 from infra.persistence.training_turns import MongoTrainingTurns
 from infra.runtime.redis_runtime import RedisRuntime
 from infra.skills.files import SkillFileStore
-from infra.storage.history import LocalEditHistory
 from infra.storage.inputs import LocalFileStore
 from infra.storage.training import LocalTrainingImages
 from infra.storage.workspaces import LocalWorkspaceStorage
@@ -127,7 +126,7 @@ class Container:
         config = self.settings.workspace
         storage = LocalWorkspaceStorage(config.root, config.allowed_roots)
         self.workspaces = WorkspaceService(MongoWorkspaces(self.store), storage)
-        self.edits = FileEditService(self.workspaces, storage, LocalEditHistory())
+        self.edits = FileEditService(self.workspaces, storage)
         self.inputs = InputFileService(MongoInputFiles(self.store), LocalFileStore(self._data / "inputs"))
         self.deployments = DeploymentManager(self._data / "deployments")
 
@@ -174,7 +173,7 @@ class Container:
 
     def _register_tools(self, executor: AgentExecutionService, delegation: DelegationService) -> None:
         for binding in (
-                bash_tool(), file_tool(), recall_skill_tool(self.retriever), diff_editor_tool(self.edits),
+                bash_tool(self.settings.workspace.root), file_tool(), recall_skill_tool(self.retriever), diff_editor_tool(self.edits),
                 deploy_tool(self.deployments), inline_artifact_tool(), load_images_tool(executor),
                 ask_user_tool(self.confirmations), manage_memory_tool(MemoryCommandService(self.memory, self.runs)),
                 delegate_agent_tool(delegation), search_knowledge_tool(self.knowledge.retriever),

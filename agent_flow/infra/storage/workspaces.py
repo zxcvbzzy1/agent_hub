@@ -12,8 +12,7 @@ from typing import Any
 from application.ports.files import FileConflict
 
 CHUNK_BYTES = 256 * 1024
-HISTORY_DIRECTORY = ".diff_editor_history"
-HIDDEN = frozenset({HISTORY_DIRECTORY, ".agent_inputs"})
+HIDDEN = frozenset({".git", ".agent_inputs"})
 
 
 def file_sha256(path: Path) -> str:
@@ -37,10 +36,13 @@ class LocalWorkspaceStorage:
 
     # ── 目录 ─────────────────────────────────────────────────────
 
+    def managed_path(self, workspace_id: str) -> str:
+        return str(self._root / workspace_id)
+
     def create_managed(self, workspace_id: str) -> str:
-        path = self._root / workspace_id
-        path.mkdir(parents=True, exist_ok=False)
-        return str(path)
+        path = self.managed_path(workspace_id)
+        Path(path).mkdir(parents=True, exist_ok=False)
+        return path
 
     def register_existing(self, path: str) -> str:
         target = Path(path).expanduser().resolve()

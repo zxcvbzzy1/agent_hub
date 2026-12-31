@@ -85,15 +85,6 @@ class WorkspaceServicer(workspace_pb2_grpc.WorkspaceServiceServicer):
             self._edits.save, request.workspace.workspace_id, request.workspace.owner_id, request.path, request.content,
             request.base_sha256)))
 
-    async def GetFileHistory(self, request: pb.GetFileHistoryRequest, context: Context) -> pb.GetFileHistoryResponse:
-        return pb.GetFileHistoryResponse(result=struct(await asyncio.to_thread(
-            self._edits.history, request.workspace.workspace_id, request.workspace.owner_id, request.path)))
-
-    async def RevertFile(self, request: pb.RevertFileRequest, context: Context) -> pb.RevertFileResponse:
-        return pb.RevertFileResponse(result=struct(await asyncio.to_thread(
-            self._edits.revert, request.workspace.workspace_id, request.workspace.owner_id, request.path,
-            request.version)))
-
     # ── 部署 ─────────────────────────────────────────────────────
 
     async def ListDeployments(self, request: pb.ListDeploymentsRequest, context: Context) -> pb.ListDeploymentsResponse:

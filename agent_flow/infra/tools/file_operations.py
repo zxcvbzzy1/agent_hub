@@ -12,6 +12,8 @@ MAX_OUTPUT_CHARS = 50000
 GLOB_RESULT_CAP = 1000
 SEARCH_DEFAULT_MAX = 200
 SEARCH_MAX_FILE_BYTES = 5 * 1024 * 1024
+# 递归列目录和搜索时跳过，里面是 git 的内部文件。
+GIT_DIRECTORY = ".git"
 
 
 def _resolve(value: str, root: Path) -> Path:
@@ -178,9 +180,9 @@ def list_dir(path: str, root: Path, recursive=False) -> str:
     entries: list[str] = []
     if recursive:
         for root, dirs, files in os.walk(base):
-            dirs.sort()
+            dirs[:] = sorted(name for name in dirs if name != GIT_DIRECTORY)
             root_path = Path(root)
-            for d in sorted(dirs):
+            for d in dirs:
                 dp = root_path / d
                 entries.append(f"[dir]  {_rel_display(dp, base)}/")
             for f in sorted(files):
@@ -254,7 +256,7 @@ def search_text(
     elif base.is_file():
         candidates = [base]
     else:
-        candidates = [p for p in base.rglob("*") if p.is_file()]
+        candidates = [p for p in base.rglob("*") if GIT_DIRECTORY not in p.relative_to(base).parts and p.is_file()]
 
     candidates.sort()
 

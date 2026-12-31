@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import asyncio
-import time
 from typing import Any
 
 from application.ports.agents import ToolBinding
@@ -17,8 +16,6 @@ DIFF_EDITOR = Tool(
         "- propose_edit：读取目标文件，基于你给出的 new_content 生成一份 Diff 卡片展示给用户，"
         "由用户在卡片上一键应用后才真正落盘（不要用 file.write 直接覆盖需要协同确认的文件）。"
         "可选 instruction（本次修改说明）、selection（用户选中的局部代码，用于局部修改）。\n"
-        "- list_history：列出某文件的版本历史。\n"
-        "- revert：把某文件回退到指定版本。\n"
         "- open_document：把某文件以可编辑文档卡片打开，用户可在卡片内编辑并回写原文件。\n"
         "路径处理：绝对路径直接使用，相对路径相对于工作目录解析。"
     ),
@@ -29,7 +26,7 @@ DIFF_EDITOR = Tool(
         "properties": {
             "operation": {
                 "type": "string",
-                "enum": ["propose_edit", "list_history", "revert", "open_document"],
+                "enum": ["propose_edit", "open_document"],
                 "description": "要执行的协同编辑操作",
             },
             "propose_edit": {
@@ -50,21 +47,6 @@ DIFF_EDITOR = Tool(
                     },
                 },
             },
-            "list_history": {
-                "type": "object",
-                "description": "列出某文件版本历史的参数。必填 path。",
-                "properties": {
-                    "path": {"type": "string", "description": "目标文件路径"},
-                },
-            },
-            "revert": {
-                "type": "object",
-                "description": "把某文件回退到指定版本的参数。必填 path、version。",
-                "properties": {
-                    "path": {"type": "string", "description": "目标文件路径"},
-                    "version": {"type": "integer", "description": "要回退到的版本号"},
-                },
-            },
             "open_document": {
                 "type": "object",
                 "description": "把某文件以可编辑文档卡片打开的参数。必填 path。",
@@ -81,8 +63,7 @@ DIFF_EDITOR = Tool(
 class DiffEditor:
     def __init__(self, edits: FileEditService):
         self._edits = edits
-        self._operations = {"propose_edit": self._propose, "open_document": self._open,
-                            "list_history": self._history, "revert": self._revert}
+        self._operations = {"propose_edit": self._propose, "open_document": self._open}
 
     async def handle(self, context: ToolContext, arguments: dict[str, Any]) -> str:
         operation = str(arguments.get("operation") or "").strip().lower()
@@ -106,7 +87,7 @@ class DiffEditor:
             raise ValueError("需要提供 new_content（修改后的完整文件内容）")
         instruction = str(params.get("instruction") or "")
         proposed = await asyncio.to_thread(self._edits.propose, context.agent.work_path, params["path"],
-                                           str(params["new_content"]), instruction)
+                                           str(params["new_content"]))
         if proposed is None:
             return f"{params['path']}: 新内容与当前文件一致，无需修改。"
         edit, before = proposed
@@ -128,22 +109,6 @@ class DiffEditor:
             "language": file_language(path), "editable": True,
             "metadata": self._metadata(context, file_path=path, base_sha=text_digest(content))}))
         return f"已打开可编辑文档卡片: {path}"
-
-    async def _history(self, context: ToolContext, params: dict[str, Any]) -> str:
-        result = await asyncio.to_thread(self._edits.history_in, context.agent.work_path, params["path"])
-        if not result["versions"]:
-            return f"{result['file_path']}: 暂无版本历史。"
-        lines = [f"{result['file_path']} 版本历史（共 {len(result['versions'])} 版）:"]
-        for item in result["versions"]:
-            created = time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(item["created_at"]))
-            lines.append(f"  v{item['version']}  {created}  {item['bytes']}B" + (f" - {item['note']}" if item["note"] else ""))
-        return "\n".join(lines)
-
-    async def _revert(self, context: ToolContext, params: dict[str, Any]) -> str:
-        if not isinstance(params.get("version"), int):
-            raise ValueError("需要提供 version")
-        result = await asyncio.to_thread(self._edits.revert_in, context.agent.work_path, params["path"], params["version"])
-        return f"{result['file_path']} 已回退到 v{result['reverted_to']}（记为 v{result['version']}）。"
 
 
 def diff_editor_tool(edits: FileEditService) -> ToolBinding:

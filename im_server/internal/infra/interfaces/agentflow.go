@@ -264,8 +264,6 @@ type WorkspaceGateway interface {
 	WriteFile(ctx context.Context, ref WorkspaceRef, path string, content io.Reader) error
 	ApplyEdit(ctx context.Context, ref WorkspaceRef, editID string) (map[string]any, error)
 	SaveText(ctx context.Context, ref WorkspaceRef, path, content, baseSHA string) (map[string]any, error)
-	FileHistory(ctx context.Context, ref WorkspaceRef, path string) (map[string]any, error)
-	RevertFile(ctx context.Context, ref WorkspaceRef, path string, version int) (map[string]any, error)
 }
 
 // DeploymentRecord 是智能体部署的网页或服务。
