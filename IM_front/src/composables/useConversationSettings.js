@@ -4,14 +4,16 @@ import { conversationApi } from '@/api/im'
 import { useConversationStore } from '@/stores/conversations'
 import { collectDirectoryDrop, workspaceForm, workspaceManifest } from '@/utils/workspaceImport'
 
-/** 会话的执行方式、记忆和工作目录。还没有创建的会话先保存在本地。 */
+/** 会话的执行方式、审批设置、记忆和工作目录。还没有创建的会话先保存在本地。 */
 export function useConversationSettings(chat, ensureConversation) {
   const saving = ref(false)
-  async function save(changes) {
+  const save = changes => submit(() => chat.updateSettings(changes))
+  const saveAccess = changes => submit(() => chat.updateAccess(changes))
+  async function submit(work) {
     if (saving.value) return false
     saving.value = true
     try {
-      await chat.updateSettings(changes)
+      await work()
       return true
     } catch { return false /* 请求层已经提示错误。 */ } finally { saving.value = false }
   }
@@ -49,7 +51,7 @@ export function useConversationSettings(chat, ensureConversation) {
   }
 
   return {
-    saving, save, saveWorkspacePath, workspacePath, importing, progress,
+    saving, save, saveAccess, saveWorkspacePath, workspacePath, importing, progress,
     importDrop: transfer => runImport(signal => collectDirectoryDrop(transfer.items, undefined, signal)),
     importFiles: list => {
       const files = Array.from(list).map(file => ({ file, path: file.webkitRelativePath || file.name }))

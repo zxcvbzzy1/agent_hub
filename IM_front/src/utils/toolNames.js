@@ -7,6 +7,9 @@ const labels = {
   search_knowledge: '查找知识库', read_knowledge: '阅读知识库资料',
 }
 
+// 这些工具本来就要用户填写或确认内容，不能设置审批。和 agent_flow 的 FIXED_TOOLS 一致。
+export const FIXED_TOOLS = ['ask_user', 'create_agent']
+
 export function toolLabel(name) { return labels[name] || name }
 
 // 由系统决定是否提供的工具，不能分配给新智能体。和 agent_flow 的 MANAGED_TOOLS 一致。

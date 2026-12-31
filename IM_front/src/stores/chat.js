@@ -17,14 +17,19 @@ export const ASSISTANT_ID = 'agenthub_assistant'
 const PAGE_SIZE = 30
 const byTime = (a, b) => a.created_at - b.created_at || a.message_id.localeCompare(b.message_id)
 
+// 会话的审批设置：已经允许的操作、完全访问、工具名单
+const noAccess = () => ({ items: [], full_access: false, tools: {} })
+let accessRequest = 0 // 只采用最后一次请求的结果
+let draftAccess = null // 新会话还没有保存成功的审批设置：{ id, changes }
+
 const newDraft = (leadAgentId = ASSISTANT_ID) => ({
   lead_agent_id: leadAgentId, member_agent_ids: [], mode: 'react', memory_write_enabled: false,
-  workspace: { path: '' }, knowledge: allKnowledge(),
+  workspace: { path: '' }, knowledge: allKnowledge(), access: noAccess(),
 })
 
 const emptyView = () => ({
   messages: [], hasMore: false, loadingOlder: false,
-  runs: {}, calls: {}, confirmations: [], favorites: [],
+  runs: {}, calls: {}, confirmations: [], favorites: [], savedAccess: noAccess(),
   contextEvent: null, // 最近一条上下文用量事件
   streamStatus: 'closed',
 })
@@ -46,6 +51,7 @@ export const useChatStore = defineStore('chat', {
     queued: state => state.messages.filter(item => item.status === 'queued'),
     history: state => state.messages.filter(item => item.status !== 'queued'),
     run(state) { return latestRun(state.runs, this.conversation?.conversation_id) },
+    access() { return this.conversation ? this.savedAccess : this.draft.access },
     // 等待允许的操作，先请求的在前。其他种类的确认在消息里用卡片处理。
     approvals: state => state.confirmations.filter(item => item.kind === 'approval').sort((a, b) => a.created_at - b.created_at),
   },
@@ -76,6 +82,7 @@ export const useChatStore = defineStore('chat', {
     },
     async load(conversationId) {
       const revision = this.revision
+      this.loadAccess().catch(() => {})
       const known = new Set(this.messages.map(item => item.message_id))
       const [page, tasks, favorites] = await Promise.all([
         conversationApi.messages(conversationId, { limit: PAGE_SIZE }),
@@ -152,6 +159,32 @@ export const useChatStore = defineStore('chat', {
       if (revision !== this.revision) return
       this.confirmations = responses.flatMap(response => response.items).filter(item => item.status === 'pending')
     },
+    loadAccess() { return this.receiveAccess(conversationApi.permissions(this.conversation.conversation_id)) },
+    async receiveAccess(request) {
+      const [revision, sequence] = [this.revision, ++accessRequest]
+      const { items, full_access, tools } = await request
+      if (revision === this.revision && sequence === accessRequest) this.savedAccess = { items, full_access, tools }
+    },
+    /** changes: { full_access, tools }，只修改给出的部分。现在已经允许的等待项由后端一起通过。 */
+    async updateAccess(changes) {
+      if (!this.conversation) {
+        const tools = Object.entries({ ...this.draft.access.tools, ...changes.tools }).filter(([, rule]) => rule)
+        Object.assign(this.draft.access, changes, { tools: Object.fromEntries(tools) })
+        return
+      }
+      await this.receiveAccess(conversationApi.updatePermissions(this.conversation.conversation_id, changes))
+      await this.syncConfirmations()
+    },
+    /** 保存新会话在创建之前选好的设置。失败时抛出错误，调用方不能接着发送消息，否则任务会按默认规则执行。 */
+    async saveDraftAccess() {
+      if (draftAccess?.id !== this.conversation?.conversation_id) return
+      await this.updateAccess(draftAccess.changes)
+      draftAccess = null
+    },
+    async revokePermission(permissionId) {
+      await conversationApi.revokePermission(this.conversation.conversation_id, permissionId)
+      await this.loadAccess()
+    },
     connect(conversationId) {
       const revision = this.revision
       const guard = work => (...args) => { if (revision === this.revision) work(...args) }
@@ -185,10 +218,11 @@ export const useChatStore = defineStore('chat', {
       Object.assign(this.draft, rest, path === undefined ? {} : { workspace: { path } })
       return this.draft
     },
-    /** 用草稿里的设置创建会话并打开。 */
+    /** 用草稿里的设置创建会话并打开。审批设置由 saveDraftAccess 保存。 */
     async create(title) {
-      const { workspace, ...draft } = this.draft
+      const { workspace, access: { full_access, tools }, ...draft } = this.draft
       const item = await useConversationStore().create({ ...draft, title, workspace_path: workspace.path })
+      if (full_access || Object.keys(tools).length) draftAccess = { id: item.conversation_id, changes: { full_access, tools } }
       await this.open(item.conversation_id)
       return item.conversation_id
     },
@@ -230,6 +264,7 @@ export const useChatStore = defineStore('chat', {
       } finally {
         await this.syncConfirmations()
       }
+      if (decision.remember) this.loadAccess().catch(() => {})
     },
     async answerQuestion(runId, confirmationId, payload) {
       const { item, message } = await runApi.answer(runId, confirmationId, payload)

@@ -5,7 +5,7 @@ import { SafetyOutlined, SettingOutlined, StopOutlined } from '@ant-design/icons
 import SubSidebarToggle from '@/components/layout/SubSidebarToggle.vue'
 import UserAvatar from '@/components/UserAvatar.vue'
 import { useAgentStore } from '@/stores/agents'
-import { ASSISTANT_ID, useChatStore } from '@/stores/chat'
+import { useChatStore } from '@/stores/chat'
 import { useConversationStore } from '@/stores/conversations'
 import { isActive } from '@/utils/runs'
 
@@ -50,7 +50,7 @@ defineExpose({ confirmCancel })
     <div class="hero-actions">
       <span v-if="running && chat.run.cancel_requested" role="status">正在停止…</span>
       <a-button v-else-if="running" danger aria-label="停止任务" @click="confirmCancel(chat.run)"><template #icon><StopOutlined /></template><span class="hero-label">停止任务</span></a-button>
-      <a-button v-if="chat.conversation || leadId === ASSISTANT_ID" aria-label="权限" @click="$emit('permissions')"><template #icon><SafetyOutlined /></template><span class="hero-label">权限</span></a-button>
+      <a-button aria-label="权限" @click="$emit('permissions')"><template #icon><SafetyOutlined /></template><span class="hero-label">权限</span></a-button>
       <a-button aria-label="对话设置" @click="$emit('settings')"><template #icon><SettingOutlined /></template><span class="hero-label">对话设置</span></a-button>
     </div>
   </header>

@@ -120,6 +120,6 @@ onUnmounted(() => {
     <MessagePreview v-model:message="preview.message" :title="preview.title" @selection-edit="refer('selection', $event)" @file-deleted="chat.markFileDeleted" />
     <TrainingExportModal />
     <FileEditModal v-model:target="editTarget" />
-    <ConversationPermissions v-model:open="permissionsOpen" />
+    <ConversationPermissions v-model:open="permissionsOpen" :settings="settings" />
   </main>
 </template>

@@ -21,8 +21,10 @@ export const conversationApi = {
   workspace: conversationId => http.get(`${conversation(conversationId)}/workspace`),
   importWorkspace: (conversationId, form, config) =>
     http.post(`${conversation(conversationId)}/workspace/import`, form, { timeout: 0, ...config }),
-  // 会话里已经允许的操作
+  // 会话的审批设置：{ items, full_access, tools }。items 是已经允许的操作，tools 是工具名称 → allow 或 ask
   permissions: conversationId => http.get(`${conversation(conversationId)}/permissions`),
+  // 只修改给出的部分，返回修改后的设置。工具的规则为空表示移出名单
+  updatePermissions: (conversationId, payload) => http.patch(`${conversation(conversationId)}/permissions`, payload),
   revokePermission: (conversationId, permissionId) => http.delete(`${conversation(conversationId)}/permissions/${id(permissionId)}`),
   eventsPath: conversationId => `${conversation(conversationId)}/events`,
 }
