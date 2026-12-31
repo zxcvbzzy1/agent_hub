@@ -147,3 +147,18 @@ class DelegatesProvider(ContextProvider):
                 line += "; 用户点名，必须请它参与"
             parts.append(line)
         return ["\n".join(parts)]
+
+
+class ChildConversationsProvider(ContextProvider):
+    """当前会话已经派发的子会话。没有时不输出。"""
+    name = "child_conversations"
+
+    def get(self, state: dict) -> list[str]:
+        children = state.get("child_conversations") or []
+        if not children:
+            return []
+        parts = ["## 已经派发的子会话"]
+        for item in children:
+            status = "running" if item.get("running") else "idle"
+            parts.append(f"- conversation_id: {item['conversation_id']}; title: {item['title']}; status: {status}")
+        return ["\n".join(parts)]

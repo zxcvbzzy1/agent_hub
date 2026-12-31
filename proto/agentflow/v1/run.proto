@@ -89,6 +89,7 @@ message RunOptions {
   string workspace_id = 2;
   bool memory_write = 3;
   KnowledgeScope knowledge = 4;  // 不填时不能查知识库
+  bool allow_dispatch = 5;       // 主智能体可以派发子会话
 }
 
 // 这次运行可以查哪些知识库。只在发起任务的用户自己的知识库里生效。
@@ -100,6 +101,13 @@ message KnowledgeScope {
 message MemoryScope {
   string user_id = 1;
   string conversation_id = 2;
+}
+
+// 主智能体派发的子会话，写进它的上下文。
+message ChildConversation {
+  string conversation_id = 1;
+  string title = 2;
+  bool running = 3;
 }
 
 message StartRunRequest {
@@ -115,6 +123,7 @@ message StartRunRequest {
   RunOptions options = 10;
   MemoryScope memory_scope = 11;
   repeated string required_agent_ids = 12;  // 用户点名的智能体，必须参与
+  repeated ChildConversation child_conversations = 13;  // 当前会话已经派发的子会话
 }
 
 message StartRunResponse {

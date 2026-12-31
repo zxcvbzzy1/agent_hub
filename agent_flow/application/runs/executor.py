@@ -111,6 +111,8 @@ class RunExecutor:
                                           max_parallel=self._limits.max_parallel_agents,
                                           max_total=self._limits.max_delegations)
         self._assembler.allow_delegation(lead)
+        if record.get("allow_dispatch"):
+            self._assembler.allow_dispatch(lead, record.get("child_conversations") or ())
         await self._events.publish_agent(lead, "workflow.started", {"mode": "react", "prompt": record["prompt"]})
         async with self._events.execution(lead):
             with self._observer.agent(lead, "execute"):

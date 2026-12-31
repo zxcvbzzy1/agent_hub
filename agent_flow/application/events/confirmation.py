@@ -1,4 +1,4 @@
-"""人工确认和提问。确认记录跨进程共享，只有等待中的执行留在本进程。"""
+"""人工确认、提问和派发请求。记录跨进程共享，只有等待中的执行留在本进程。"""
 from __future__ import annotations
 
 import asyncio
@@ -16,6 +16,9 @@ from domain.questions import normalize_questions, validate_question_answers
 from domain.tool import Tool
 
 POLL_SECONDS = 0.5
+CONVERSATION_KIND = "conversation"
+# 这些请求由 im_server 处理，同意时必须带上处理结果。
+RESULT_KINDS = frozenset({"creation", CONVERSATION_KIND})
 
 
 def public_item(item: dict[str, Any]) -> dict[str, Any]:
@@ -58,9 +61,16 @@ class HumanConfirmationService:
 
     async def propose(self, agent: Agent, tool: Tool, proposal: dict[str, Any]) -> dict[str, Any]:
         """提出创建方案并等待用户确认。创建由 im_server 完成，结果随确认一起返回。"""
-        resolved = await self._wait(self._new_item(agent, tool, {}, kind="creation", proposal=proposal))
+        return self._answered(await self._wait(self._new_item(agent, tool, {}, kind="creation", proposal=proposal)))
+
+    async def request(self, agent: Agent, tool: Tool, request: dict[str, Any]) -> dict[str, Any]:
+        """请 im_server 创建或操作子会话，不需要用户确认。返回 approved、reason 和 result。"""
+        return self._answered(await self._wait(self._new_item(agent, tool, {}, kind=CONVERSATION_KIND, request=request)))
+
+    @staticmethod
+    def _answered(resolved: dict[str, Any] | None) -> dict[str, Any]:
         if resolved is None:
-            return {"approved": False, "reason": "确认请求已删除"}
+            return {"approved": False, "reason": "请求已删除"}
         return {"approved": resolved["approved"], "reason": resolved["reason"], "result": resolved.get("result") or {}}
 
     @staticmethod
@@ -97,8 +107,9 @@ class HumanConfirmationService:
             current_execution_guard.reset(binding)
 
     async def _publish(self, item: dict[str, Any], phase: str) -> None:
-        # 事件编号固定，重复发布由事件日志去重。
-        await self._events.publish(item["run_id"], f"human.confirmation.{phase}", public_item(item),
+        """派发请求不需要用户处理，使用单独的事件名。事件编号固定，重复发布由事件日志去重。"""
+        name = CONVERSATION_KIND if item.get("kind") == CONVERSATION_KIND else "human.confirmation"
+        await self._events.publish(item["run_id"], f"{name}.{phase}", public_item(item),
                                    event_id=confirmation_event_id(item, phase))
 
     async def list_pending(self, run_id: str) -> list[dict[str, Any]]:
@@ -109,11 +120,12 @@ class HumanConfirmationService:
         current = await self._store.get_confirmation(confirmation_id)
         if current and current.get("kind") == "question" and approved:
             raise ValueError("问题必须通过答案接口提交，不能通过允许执行来回答")
-        if current and current.get("kind") == "creation" and approved and not result:
-            raise ValueError("创建方案必须通过创建接口确认，不能只允许执行")
+        needs_result = bool(current) and current.get("kind") in RESULT_KINDS
+        if needs_result and approved and not result:
+            raise ValueError("这个请求由系统处理，不能只允许执行")
         item, changed = await self._store.resolve_confirmation(
             run_id, confirmation_id, approved, reason or ("用户已确认" if approved else "用户拒绝执行"),
-            result=result if approved and current and current.get("kind") == "creation" else None)
+            result=result if approved and needs_result else None)
         if changed:
             await self._publish(item, "resolved")
         return public_item(item)
