@@ -47,7 +47,7 @@ modules = ["infra.agents_sdk", "infra.json_protocol"]
 name = "Langfuse 只在 infra.observability 使用"
 type = "forbidden"
 source_modules = [
-    "infra.agents_sdk", "infra.deploy", "infra.jev", "infra.json_protocol", "infra.knowledge", "infra.llm",
-    "infra.memory", "infra.persistence", "infra.runtime", "infra.skills", "infra.storage", "infra.tools", "rpc"]
+    "infra.agents_sdk", "infra.deploy", "infra.files", "infra.jev", "infra.json_protocol", "infra.knowledge", "infra.llm",
+    "infra.memory", "infra.persistence", "infra.runtime", "infra.shell", "infra.skills", "infra.storage", "rpc"]
 forbidden_modules = ["langfuse", "openinference"]
 allow_indirect_imports = true

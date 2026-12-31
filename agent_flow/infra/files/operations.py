@@ -6,7 +6,7 @@ import os
 import re
 from pathlib import Path
 
-from infra.tools.patching import PatchError, apply_hunks, parse_patch
+from infra.files.patching import PatchError, apply_hunks, parse_patch
 
 MAX_OUTPUT_CHARS = 50000
 GLOB_RESULT_CAP = 1000

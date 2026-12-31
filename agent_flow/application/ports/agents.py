@@ -1,31 +1,19 @@
 """运行智能体所需的外部能力。"""
 from __future__ import annotations
 
-from collections.abc import Awaitable, Callable, Sequence
+from collections.abc import Sequence
 from contextlib import AbstractAsyncContextManager, AbstractContextManager
-from dataclasses import dataclass
 from typing import Any, Protocol
 
 from application.ports.metrics import CallMetrics
 from domain.agent.agent import Agent
 from domain.agent.images import ImageReference
-from domain.tool import ReviewDecision, Tool, ToolContext, ToolResult
+from domain.tool import Tool, ToolResult
 
 # 压缩后的历史以这段文字开头，用量统计据此把它归入工具反馈。
 TOOL_SUMMARY_TITLE = "## 先前工具反馈：重要事实、已有决策与未完成事项（矛盾时以后面的反馈为准）\n"
 # 运行中收到的消息都以这段文字开头。
 GUIDANCE_TITLE = "## 运行中收到的新消息"
-ToolHandler = Callable[[ToolContext, dict[str, Any]], Awaitable[Any]]
-ToolReview = Callable[[Agent, dict[str, Any]], ReviewDecision]
-
-
-@dataclass(frozen=True)
-class ToolBinding:
-    """工具说明、执行函数和执行前的审核规则。"""
-
-    tool: Tool
-    handler: ToolHandler
-    review: ToolReview | None = None
 
 
 class ToolCalls(Protocol):

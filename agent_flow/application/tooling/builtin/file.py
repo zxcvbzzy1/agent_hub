@@ -2,15 +2,15 @@
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Callable
+from functools import partial
 from pathlib import Path
 from typing import Any
 
-from application.ports.agents import ToolBinding
+from application.ports.tools import WorkFiles
+from application.tooling.binding import ToolBinding, ToolContext
 from domain.agent.agent import Agent
 from domain.permission import Permission
-from domain.tool import ReviewDecision, Tool, ToolContext, ToolError
-from infra.tools import file_operations as operations
+from domain.tool import ReviewDecision, Tool, ToolError
 
 FILE = Tool(
     name="file",
@@ -120,40 +120,29 @@ FILE = Tool(
     },
 )
 
-_OPERATIONS: dict[str, tuple[str, Callable[[dict[str, Any], Path], str]]] = {
-    "read": ("读取失败", lambda p, root: operations.read_file(p["path"], root, p.get("start_line"), p.get("end_line"))),
-    "write": ("写入失败", lambda p, root: operations.write_file(p["path"], p["content"], root)),
-    "append": ("追加失败", lambda p, root: operations.append_file(p["path"], p["content"], root)),
-    "edit": ("编辑失败", lambda p, root: operations.edit_file(
-        p["path"], p["old_string"], p["new_string"], root, bool(p.get("replace_all", False)))),
-    "apply_patch": ("应用补丁失败", lambda p, root: "已应用补丁，改动文件:\n" + "\n".join(
-        operations.apply_patch(p["patch"], root))),
-    "list_dir": ("列目录失败", lambda p, root: operations.list_dir(p.get("path", "."), root, bool(p.get("recursive")))),
-    "glob": ("glob 失败", lambda p, root: operations.match_files(p["pattern"], root, p.get("path"))),
-    "search_text": ("搜索失败", lambda p, root: operations.search_text(
-        p["pattern"], root, p.get("path"), bool(p.get("regex")), p.get("glob"), p.get("max_results"))),
-}
+# 每种操作失败时的说明。
+_FAILURES = {"read": "读取失败", "write": "写入失败", "append": "追加失败", "edit": "编辑失败", "apply_patch": "应用补丁失败",
+             "list_dir": "列目录失败", "glob": "glob 失败", "search_text": "搜索失败"}
 
 
-async def _handle(context: ToolContext, arguments: dict[str, Any]) -> str:
+async def _handle(files: WorkFiles, context: ToolContext, arguments: dict[str, Any]) -> str:
     operation = str(arguments.get("operation") or "").strip().lower()
-    if operation not in _OPERATIONS:
+    if operation not in _FAILURES:
         raise ToolError(f"不支持的 operation: {operation}")
-    message, execute = _OPERATIONS[operation]
     params = arguments.get(operation)
     if not isinstance(params, dict):
         if operation != "list_dir":
             raise ToolError(f"操作 {operation} 需要提供 `{operation}` 参数对象")
         params = {}
     try:
-        return await asyncio.to_thread(execute, params, Path(context.agent.work_path))
+        return await asyncio.to_thread(files.execute, operation, params, Path(context.agent.work_path))
     except KeyError as exc:
-        raise ToolError(f"{message}: 缺少参数 {exc}") from exc
+        raise ToolError(f"{_FAILURES[operation]}: 缺少参数 {exc}") from exc
     except Exception as exc:
-        raise ToolError(f"{message}: {exc}") from exc
+        raise ToolError(f"{_FAILURES[operation]}: {exc}") from exc
 
 
-def review_file(agent: Agent, arguments: dict[str, Any]) -> ReviewDecision:
+def review_file(files: WorkFiles, agent: Agent, arguments: dict[str, Any]) -> ReviewDecision:
     """按设置检查修改的文件是不是都在工作目录里。参数有误时放行，由执行时报告具体原因。"""
     if (agent.definition.tool_settings.get("file") or {}).get("outside", "allow") != "ask":
         return ReviewDecision("allow")
@@ -161,7 +150,7 @@ def review_file(agent: Agent, arguments: dict[str, Any]) -> ReviewDecision:
     params = arguments.get(operation)
     if not isinstance(params, dict):
         return ReviewDecision("allow")
-    outside = operations.outside_targets(operation, params, Path(agent.work_path))
+    outside = files.outside_targets(operation, params, Path(agent.work_path))
     if not outside:
         return ReviewDecision("allow")
     return ReviewDecision("ask", f"要修改工作目录以外的文件：{'、'.join(outside)}",
@@ -176,5 +165,5 @@ def _permission(path: str) -> Permission:
     return Permission("directory", str(parent))
 
 
-def file_tool() -> ToolBinding:
-    return ToolBinding(FILE, _handle, review_file)
+def file_tool(files: WorkFiles) -> ToolBinding:
+    return ToolBinding(FILE, partial(_handle, files), partial(review_file, files))

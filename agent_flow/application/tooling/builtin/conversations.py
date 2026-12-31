@@ -9,15 +9,15 @@ import json
 from typing import Any, Protocol
 
 from application.catalog.drafts import dispatch_draft
-from application.ports.agents import ToolBinding
+from application.tooling.binding import ToolBinding, ToolContext
 from domain.agent.agent import Agent
-from domain.tool import Tool, ToolContext, ToolError
+from domain.tool import CREATE_CONVERSATION_TOOL, READ_CONVERSATION_TOOL, SEND_MESSAGE_TOOL, Tool, ToolError
 
 MAX_READ = 20
 _CONVERSATION_ID = {"type": "string", "description": "子会话的 conversation_id，只能是当前会话派发的子会话"}
 
 CREATE_CONVERSATION = Tool(
-    name="create_conversation", field="conversation",
+    name=CREATE_CONVERSATION_TOOL, assignable=False, field="conversation",
     description="派发一个子会话，让智能体在里面独立完成任务。立即返回 conversation_id，不等待任务完成；"
                 "完成后结果会作为新消息送回当前会话。互相独立的任务可以在同一轮里派发多个，它们并行执行。"
                 "对方看不到这里的聊天记录，message 要写清楚背景、任务和期望的结果。",
@@ -29,7 +29,7 @@ CREATE_CONVERSATION = Tool(
         "required": ["title", "message"]})
 
 SEND_MESSAGE = Tool(
-    name="send_conversation_message", field="conversation",
+    name=SEND_MESSAGE_TOOL, assignable=False, field="conversation",
     description="往已经派发的子会话继续发消息，例如补充要求或根据结果追问。子会话空闲时开始新任务，正在运行时会在它下一步之前读到。"
                 "立即返回，结果同样会送回当前会话。",
     input_schema={"type": "object", "properties": {
@@ -37,7 +37,7 @@ SEND_MESSAGE = Tool(
         "required": ["conversation_id", "message"]})
 
 READ_CONVERSATION = Tool(
-    name="read_conversation", field="conversation",
+    name=READ_CONVERSATION_TOOL, assignable=False, field="conversation",
     description="查看子会话的状态和最近的消息。用户可能直接在子会话里发过消息，需要最新情况时调用。"
                 "结果会自动送回，不要为了等待结果反复调用。内容被截断时，用 message_id 和 offset 继续读这一条消息。",
     input_schema={"type": "object", "properties": {
@@ -46,8 +46,6 @@ READ_CONVERSATION = Tool(
         "message_id": {"type": "string", "description": "只读这一条消息的全文"},
         "offset": {"type": "integer", "minimum": 0, "description": "从第几个字开始读，和 message_id 一起使用"}},
         "required": ["conversation_id"]})
-
-CONVERSATION_TOOLS = (CREATE_CONVERSATION.name, SEND_MESSAGE.name, READ_CONVERSATION.name)
 
 
 class ConversationRequests(Protocol):

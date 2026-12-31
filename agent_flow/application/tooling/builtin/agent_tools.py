@@ -7,13 +7,13 @@ from typing import Any, Protocol
 from application.events import HumanConfirmationService
 from application.execution.delegation import DelegationService
 from application.execution.executor import AgentExecutionService
-from application.ports.agents import ToolBinding
+from application.tooling.binding import ToolBinding, ToolContext
 from domain.agent.images import IMAGE_SCHEMA, ImageReference
 from domain.skill.retriever import BaseSkillRetriever
-from domain.tool import Tool, ToolContext, ToolError
+from domain.tool import ASK_USER_TOOL, DELEGATE_TOOL, LOAD_IMAGES_TOOL, MEMORY_TOOL, Tool, ToolError
 
 ASK_USER = Tool(
-    name="ask_user", field="human",
+    name=ASK_USER_TOOL, assignable=False, approval_configurable=False, field="human",
     description="当需求、设计边界或执行条件不清楚时向用户提问，也可以主动提问，等待回答后继续。每次 1～3 题，支持单选、多选和纯文本。"
                 "选择题提供 2～4 项，系统自动追加‘其他’，用户可上传附件。不要自行猜测重要决策。",
     input_schema={"type": "object", "properties": {"questions": {
@@ -26,7 +26,7 @@ ASK_USER = Tool(
             "required": ["question", "type"]}}}, "required": ["questions"]})
 
 DELEGATE_AGENT = Tool(
-    name="delegate_agent", field="system",
+    name=DELEGATE_TOOL, assignable=False, field="system",
     description="请另一个智能体完成一项独立任务，并返回它的结果。agent_id 请已有的智能体，只能从上下文列出的名单里选；"
                 "agent_type 请临时智能体：react 执行普通任务，vlm 按 task 要求解析图片并返回文字。两者必须且只能提供一个。"
                 "对方看不到聊天历史，请在 task 里写清楚任务、背景和期望的结果，需要图片时用 images 传引用。",
@@ -36,7 +36,7 @@ DELEGATE_AGENT = Tool(
         "task": {"type": "string", "minLength": 1}, "images": IMAGE_SCHEMA}, "required": ["task"]})
 
 LOAD_IMAGES = Tool(
-    name="load_images",
+    name=LOAD_IMAGES_TOOL, assignable=False,
     description="按需查看历史或新生成的图片。upload 的 value 是聊天文件 ID；path 是当前工作目录内路径；url 是公网图片地址。"
                 "加载后原图在下一轮推理可见。",
     input_schema={"type": "object", "properties": {"images": IMAGE_SCHEMA}, "required": ["images"]})
@@ -50,7 +50,7 @@ RECALL_SKILL = Tool(
         "k": {"type": "integer", "description": "返回条数，默认 5"}}, "required": ["query"]})
 
 MANAGE_MEMORY = Tool(
-    name="manage_memory", field="memory",
+    name=MEMORY_TOOL, assignable=False, field="memory",
     description="查询长期记忆，或在用户明确要求记住、更正、忘记时修改记忆。修改时必须引用当前用户原话 request_quote。"
                 "更正/忘记须先 search 确定 block_id；目标不明确时询问用户。自动归档关闭不影响这些明确操作。",
     input_schema={"type": "object", "additionalProperties": False, "properties": {

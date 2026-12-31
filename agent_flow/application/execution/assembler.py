@@ -15,13 +15,15 @@ from domain.context.context import ContextEngine
 from domain.context.providers import ContextProvider
 from domain.knowledge.providers import KnowledgeProvider
 from domain.memory.long.providers import MemoryDocumentProvider
+from domain.tool import (
+    CONVERSATION_TOOLS,
+    CREATION_TOOL,
+    DELEGATE_TOOL,
+    KNOWLEDGE_TOOLS,
+    LOAD_IMAGES_TOOL,
+    MEMORY_TOOL,
+)
 
-DELEGATE_TOOL = "delegate_agent"
-LOAD_IMAGES_TOOL = "load_images"
-MEMORY_TOOL = "manage_memory"
-CREATION_TOOL = "create_agent"
-CONVERSATION_TOOLS = ("create_conversation", "send_conversation_message", "read_conversation")
-KNOWLEDGE_TOOLS = ("search_knowledge", "read_knowledge")
 MAX_REQUIRED_REMINDERS = 2
 TEMPORARY_KINDS = {"react": "llm", "vlm": "vlm"}
 

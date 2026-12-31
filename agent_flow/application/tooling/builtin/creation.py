@@ -5,14 +5,10 @@ from collections.abc import Collection
 from typing import Any, Protocol
 
 from application.catalog.drafts import agent_draft, conversation_draft
-from application.ports.agents import ToolBinding
+from application.tooling.binding import ToolBinding, ToolContext
 from domain.agent.agent import Agent
-from domain.tool import Tool, ToolContext, ToolError
+from domain.tool import CREATION_TOOL, Tool, ToolError
 
-# 组装智能体时由系统决定是否提供，不能写进方案。
-MANAGED_TOOLS = frozenset({"ask_user", "delegate_agent", "load_images", "manage_memory", "search_knowledge",
-                           "read_knowledge", "create_agent", "create_conversation", "send_conversation_message",
-                           "read_conversation"})
 _CONVERSATION = {
     "title": {"type": "string", "description": "会话标题"},
     "member_agent_ids": {"type": "array", "items": {"type": "string"},
@@ -27,7 +23,7 @@ class Proposals(Protocol):
 
 def _create_agent(tools: Collection[str]) -> Tool:
     return Tool(
-        name="create_agent", field="write_agent",
+        name=CREATION_TOOL, assignable=False, approval_configurable=False, field="write_agent",
         description="为用户新建一个可以反复使用的智能体，可以同时新建由它处理的会话。方案以卡片展示给用户，用户修改并确认后才会创建；会话打开完全访问时直接创建。"
                     "已有合适的智能体时不要新建。",
         input_schema={"type": "object", "properties": {
@@ -79,9 +75,9 @@ async def _propose(proposals: Proposals, context: ToolContext, tool: Tool, propo
     return _summary(answer["result"])
 
 
-def create_agent_tool(proposals: Proposals, tools: Collection[str]) -> ToolBinding:
-    """tools 是可以分配给新智能体的工具。"""
-    assignable = [name for name in tools if name not in MANAGED_TOOLS]
+def create_agent_tool(proposals: Proposals, tools: Collection[Tool]) -> ToolBinding:
+    """tools 是已经登记的工具，方案只能从中选择可以分配的。"""
+    assignable = [tool.name for tool in tools if tool.assignable]
     tool = _create_agent(assignable)
 
     async def handle(context: ToolContext, arguments: dict[str, Any]) -> str:

@@ -4,8 +4,8 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
-from application.ports.agents import ToolBinding
-from domain.tool import Tool, ToolContext, ToolError
+from application.tooling.binding import ToolBinding, ToolContext
+from domain.tool import Tool, ToolError
 
 INLINE_ARTIFACT = Tool(
     name="inline_artifact",

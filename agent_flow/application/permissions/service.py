@@ -8,7 +8,7 @@ from typing import Any
 
 from application.events import HumanConfirmationService
 from application.ports.repositories import PermissionRepository
-from domain.access import FIXED_TOOLS, TOOL_RULES, ConversationAccess
+from domain.access import TOOL_RULES, ConversationAccess
 from domain.agent.agent import Agent
 from domain.permission import Permission
 from domain.tool import ReviewDecision
@@ -23,8 +23,9 @@ def _parse(items: Iterable[dict[str, Any]]) -> tuple[Permission, ...]:
 
 class PermissionService:
     def __init__(self, repository: PermissionRepository, confirmations: HumanConfirmationService,
-                 has_tool: Callable[[str], bool]):
-        self._repository, self._confirmations, self._has_tool = repository, confirmations, has_tool
+                 configurable: Callable[[str], bool]):
+        """configurable 判断一个工具能不能设置审批，没有登记的工具也不能。"""
+        self._repository, self._confirmations, self._configurable = repository, confirmations, configurable
 
     async def judge(self, agent: Agent, tool: str, decision: ReviewDecision) -> ReviewDecision:
         """按会话的设置调整审核结果。每次都重新读取，修改以后立即生效。"""
@@ -74,7 +75,7 @@ class PermissionService:
         """只修改给出的部分，工具的规则为空表示移出名单。run_id 是进行中的任务，现在允许的等待项一起通过。"""
         tools = dict(tools or {})
         for name, rule in tools.items():
-            if name in FIXED_TOOLS or not self._has_tool(name):
+            if not self._configurable(name):
                 raise ValueError(f"不能设置这个工具的审批: {name}")
             if rule and rule not in TOOL_RULES:
                 raise ValueError("工具的审批规则必须是 allow、ask，或者为空")

@@ -6,7 +6,7 @@ from typing import Any, Protocol
 
 from domain.agent.agent import Agent
 from domain.execution import ensure_execution_active
-from domain.tool import ToolResult
+from domain.tool import ASK_USER_TOOL, ToolResult
 
 
 class SystemToolCalls(Protocol):
@@ -19,7 +19,7 @@ class SystemQuestions:
 
     async def ask(self, agent: Agent, questions: list[dict[str, Any]]) -> dict[str, Any]:
         await ensure_execution_active()
-        result = await self._tools.invoke_system(agent, "ask_user", {"questions": questions}, "需要用户澄清后继续")
+        result = await self._tools.invoke_system(agent, ASK_USER_TOOL, {"questions": questions}, "需要用户澄清后继续")
         await ensure_execution_active()
         if not result.success:
             raise RuntimeError(f"人工澄清不可用：{result.respond}")

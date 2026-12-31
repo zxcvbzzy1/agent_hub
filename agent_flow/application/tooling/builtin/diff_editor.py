@@ -4,10 +4,10 @@ from __future__ import annotations
 import asyncio
 from typing import Any
 
-from application.ports.agents import ToolBinding
-from application.tooling.artifacts import build_artifact, file_format, file_language, publish_artifact
+from application.tooling.binding import ToolBinding, ToolContext
+from application.tooling.builtin.artifacts import build_artifact, file_format, file_language, publish_artifact
 from application.workspaces.edits import FileEditService, text_digest
-from domain.tool import Tool, ToolContext, ToolError
+from domain.tool import Tool, ToolError
 
 DIFF_EDITOR = Tool(
     name="diff_editor",

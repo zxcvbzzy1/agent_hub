@@ -4,11 +4,11 @@ from __future__ import annotations
 from collections.abc import Collection
 from typing import Any
 
+from domain.tool import ASK_USER_TOOL
+
 AGENT_TYPES = ("executor", "planner")
 MODES = ("react", "plan")
 MAX_NAME, MAX_TITLE, MAX_TAGS = 60, 200, 2
-# 所有智能体都有的工具。写进范围里，方案没有选择其他工具时才不会得到默认的全部系统工具。
-ALWAYS = "ask_user"
 
 
 def _text(value: Any) -> str:
@@ -29,12 +29,14 @@ def agent_draft(raw: dict[str, Any], tools: Collection[str]) -> dict[str, Any]:
         raise ValueError("agent_type 必须是 executor 或 planner")
     executor = agent_type == "executor"
     chosen = _strings(raw.get("tool_names")) if executor else []
-    if unknown := [item for item in chosen if item not in tools and item != ALWAYS]:
+    if unknown := [item for item in chosen if item not in tools and item != ASK_USER_TOOL]:
         raise ValueError(f"不能分配这些工具: {'、'.join(unknown)}。可选: {'、'.join(tools)}")
+    # 所有智能体都能提问。写进范围里，方案没有选择其他工具时才不会得到默认的全部系统工具。
+    names = list(dict.fromkeys([ASK_USER_TOOL, *chosen])) if executor else []
     return {"name": name, "agent_type": agent_type, "description": _text(raw.get("description")),
             "role_prompt": _text(raw.get("role_prompt")),
             "model_kind": "vlm" if executor and raw.get("model_kind") == "vlm" else "llm",
-            "tool_names": list(dict.fromkeys([ALWAYS, *chosen])) if executor else [],
+            "tool_names": names,
             "tags": _strings(raw.get("tags"))[:MAX_TAGS]}
 
 

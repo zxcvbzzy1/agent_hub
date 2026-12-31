@@ -38,7 +38,7 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 | `runs/` | 运行的启动、取消、状态和提问 |
 | `execution/` | 组装智能体、执行、委派、计划、压缩和用量统计 |
 | `events/` | 运行事件和人工审批 |
-| `tooling/` | 工具登记、调用流程和属于业务的工具 |
+| `tooling/` | 工具表、调用流程，`builtin/` 是全部内置工具 |
 | `knowledge/` | 知识库的管理、资料的处理和检索，见[知识库](#知识库) |
 | `memory/` | 长期记忆，见[长期记忆](domain/memory/long/README.md) |
 | `metrics/` | 模型性能的指标定义和统计 |
@@ -129,25 +129,25 @@ TOOL_CALL_MODE = ToolCallMode.JSON
 
 | 工具 | 用途 | 实现 |
 | --- | --- | --- |
-| `bash` | 执行命令，最长 30 秒。用 git 管理代码的版本 | `infra/tools/shell.py` |
-| `file` | 读写、修改、查找文件 | `infra/tools/files.py` |
-| `diff_editor` | 先展示修改，用户应用后才写入 | `application/tooling/diff_editor.py` |
-| `deploy` | 运行静态网页或后端服务 | `application/tooling/deploy.py` |
-| `inline_artifact` | 展示图片、文档、网页等产物 | `application/tooling/artifacts.py` |
-| `ask_user`、`delegate_agent`、`load_images`、`recall_skill`、`manage_memory` | 提问、委派、加载图片、召回技能、修改记忆 | `application/tooling/agent_tools.py` |
-| `search_knowledge`、`read_knowledge` | 查找资料、阅读前后的内容。只有这次运行有可以查的知识库时才提供 | `application/tooling/knowledge.py` |
-| `create_agent` | 提出新建智能体的方案，用户确认后由 `im_server` 创建。只提供给内置助手 | `application/tooling/creation.py` |
-| `create_conversation`、`send_conversation_message`、`read_conversation` | 派发子会话、继续发消息、查看进展，见[子会话](#子会话) | `application/tooling/conversations.py` |
+| `bash` | 执行命令，最长 30 秒。用 git 管理代码的版本 | `application/tooling/builtin/bash.py` |
+| `file` | 读写、修改、查找文件 | `application/tooling/builtin/file.py` |
+| `diff_editor` | 先展示修改，用户应用后才写入 | `application/tooling/builtin/diff_editor.py` |
+| `deploy` | 运行静态网页或后端服务 | `application/tooling/builtin/deploy.py` |
+| `inline_artifact` | 展示图片、文档、网页等产物 | `application/tooling/builtin/artifacts.py` |
+| `ask_user`、`delegate_agent`、`load_images`、`recall_skill`、`manage_memory` | 提问、委派、加载图片、召回技能、修改记忆 | `application/tooling/builtin/agent_tools.py` |
+| `search_knowledge`、`read_knowledge` | 查找资料、阅读前后的内容。只有这次运行有可以查的知识库时才提供 | `application/tooling/builtin/knowledge.py` |
+| `create_agent` | 提出新建智能体的方案，用户确认后由 `im_server` 创建。只提供给内置助手 | `application/tooling/builtin/creation.py` |
+| `create_conversation`、`send_conversation_message`、`read_conversation` | 派发子会话、继续发消息、查看进展，见[子会话](#子会话) | `application/tooling/builtin/conversations.py` |
 
 工具失败时，错误作为结果返回给智能体，不会自动重跑，也不会中断运行。
 
 ### 增加工具
 
-写一个返回 `ToolBinding` 的函数，再加到 `bootstrap/container.py` 的 `_register_tools`。登记顺序就是提供给模型的顺序。
+在 `application/tooling/builtin/` 写一个返回 `ToolBinding` 的函数，再加到 `bootstrap/tools.py` 的登记表。登记顺序就是提供给模型的顺序。
 
 ```python
-from application.ports.agents import ToolBinding
-from domain.tool import Tool, ToolContext, ToolError
+from application.tooling.binding import ToolBinding, ToolContext
+from domain.tool import Tool, ToolError
 
 ECHO = Tool(
     name="echo", description="返回收到的文字", field="system",
@@ -165,6 +165,10 @@ def echo_tool() -> ToolBinding:
 ```
 
 工具不能保存全局状态，需要的智能体、运行编号和工作目录都从 `ToolContext` 读取。
+
+- 工具都定义在应用层。需要操作本机或外部服务时，在 `application/ports/` 定义接口，由 `infra/` 实现，例如 `bash` 使用的 `Shell` 和 `file` 使用的 `WorkFiles`。
+- 需要按条件提供的工具，设置 `assignable=False`，再在 `application/execution/assembler.py` 写明条件。它们不能分配给新智能体。
+- 本来就要用户填写或确认内容的工具，设置 `approval_configurable=False`，不能放进会话的审批名单。
 
 ### 工具审批
 
@@ -210,7 +214,7 @@ def echo_tool() -> ToolBinding:
 
 - 系统新建的工作目录：没有仓库时先 `git init`，每完成一部分就提交到本地。
 - 用户指定的已有目录：用户要求时才提交。
-- 推送、改写提交和丢弃改动，都要用户要求。推送和会丢代码的命令还按高危命令审批，规则在 `infra/tools/git_commands.py`：`push`、`reset --hard`、`clean`、`checkout` 和 `restore` 覆盖文件、`branch -D`、`stash drop`、强制的 `switch`、`rm`、`worktree remove`，以及 `reflog expire`。
+- 推送、改写提交和丢弃改动，都要用户要求。推送和会丢代码的命令还按高危命令审批，规则在 `domain/command_risk.py`：`push`、`reset --hard`、`clean`、`checkout` 和 `restore` 覆盖文件、`branch -D`、`stash drop`、强制的 `switch`、`rm`、`worktree remove`，以及 `reflog expire`。
 - `git checkout <文件名>` 不写 `--` 时和切换分支无法区分，不会询问。
 
 `bash` 把 `GIT_CEILING_DIRECTORIES` 设为 `workspace.root`。受管目录没有仓库时，git 不会找到外层的仓库。需要密码或编辑器的 git 命令会立即失败。
