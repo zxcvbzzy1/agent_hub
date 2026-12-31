@@ -27,8 +27,16 @@ class PermissionServicer(permission_pb2_grpc.PermissionServiceServicer):
 
     async def ListPermissions(self, request: permission_pb2.ListPermissionsRequest,
                               context: Context) -> permission_pb2.ListPermissionsResponse:
-        items = await self._permissions.list(_required(request.conversation_id, "conversation_id"))
-        return permission_pb2.ListPermissionsResponse(items=map(struct, items))
+        value = await self._permissions.get(_required(request.conversation_id, "conversation_id"))
+        return permission_pb2.ListPermissionsResponse(
+            items=map(struct, value["items"]), full_access=value["full_access"], tools=value["tools"])
+
+    async def UpdatePermissions(self, request: permission_pb2.UpdatePermissionsRequest,
+                                context: Context) -> permission_pb2.UpdatePermissionsResponse:
+        await self._permissions.update(
+            _required(request.conversation_id, "conversation_id"), run_id=request.run_id, tools=request.tools,
+            full_access=request.full_access if request.HasField("full_access") else None)
+        return permission_pb2.UpdatePermissionsResponse()
 
     async def RevokePermission(self, request: permission_pb2.RevokePermissionRequest,
                                context: Context) -> permission_pb2.RevokePermissionResponse:

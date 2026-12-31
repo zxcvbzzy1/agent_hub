@@ -6,11 +6,13 @@ import "google/protobuf/struct.proto";
 
 option go_package = "agenthub/gen/agentflow/v1;agentflowv1";
 
-// 会话里已经允许的操作，对会话里的全部智能体有效。会话属于哪个用户由调用方检查。
+// 会话对工具审批的设置：完全访问、工具名单和已经允许的操作，对会话里的全部智能体有效。会话属于哪个用户由调用方检查。
 service PermissionService {
   // 允许一次等待中的操作，并在会话里记住。范围由 agent_flow 决定。
   rpc ApproveForConversation(ApproveForConversationRequest) returns (ApproveForConversationResponse);
   rpc ListPermissions(ListPermissionsRequest) returns (ListPermissionsResponse);
+  // 修改完全访问和工具名单，只修改给出的部分。
+  rpc UpdatePermissions(UpdatePermissionsRequest) returns (UpdatePermissionsResponse);
   // 撤销一项，下一次操作时重新询问。重复撤销不报错。
   rpc RevokePermission(RevokePermissionRequest) returns (RevokePermissionResponse);
   // 新会话沿用来源会话现在的权限。只有第一次调用有效，可以重试。
@@ -34,7 +36,18 @@ message ListPermissionsRequest {
 
 message ListPermissionsResponse {
   repeated google.protobuf.Struct items = 1;
+  bool full_access = 2;
+  map<string, string> tools = 3;  // 工具名称 → allow（不审批）或 ask（每次审批）
 }
+
+message UpdatePermissionsRequest {
+  string conversation_id = 1;
+  string run_id = 2;  // 会话里进行中的任务，没有时为空。修改后已经允许的等待项一起通过
+  optional bool full_access = 3;
+  map<string, string> tools = 4;  // 规则为空表示移出名单
+}
+
+message UpdatePermissionsResponse {}
 
 message RevokePermissionRequest {
   string conversation_id = 1;

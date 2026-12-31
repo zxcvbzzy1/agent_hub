@@ -26,7 +26,7 @@ if _version_not_supported:
 
 
 class PermissionServiceStub:
-    """会话里已经允许的操作，对会话里的全部智能体有效。会话属于哪个用户由调用方检查。
+    """会话对工具审批的设置：完全访问、工具名单和已经允许的操作，对会话里的全部智能体有效。会话属于哪个用户由调用方检查。
     """
 
     def __init__(self, channel):
@@ -44,6 +44,11 @@ class PermissionServiceStub:
                 '/agentflow.v1.PermissionService/ListPermissions',
                 request_serializer=gen_dot_agentflow_dot_v1_dot_permission__pb2.ListPermissionsRequest.SerializeToString,
                 response_deserializer=gen_dot_agentflow_dot_v1_dot_permission__pb2.ListPermissionsResponse.FromString,
+                _registered_method=True)
+        self.UpdatePermissions = channel.unary_unary(
+                '/agentflow.v1.PermissionService/UpdatePermissions',
+                request_serializer=gen_dot_agentflow_dot_v1_dot_permission__pb2.UpdatePermissionsRequest.SerializeToString,
+                response_deserializer=gen_dot_agentflow_dot_v1_dot_permission__pb2.UpdatePermissionsResponse.FromString,
                 _registered_method=True)
         self.RevokePermission = channel.unary_unary(
                 '/agentflow.v1.PermissionService/RevokePermission',
@@ -63,7 +68,7 @@ class PermissionServiceStub:
 
 
 class PermissionServiceServicer:
-    """会话里已经允许的操作，对会话里的全部智能体有效。会话属于哪个用户由调用方检查。
+    """会话对工具审批的设置：完全访问、工具名单和已经允许的操作，对会话里的全部智能体有效。会话属于哪个用户由调用方检查。
     """
 
     def ApproveForConversation(self, request, context):
@@ -75,6 +80,13 @@ class PermissionServiceServicer:
 
     def ListPermissions(self, request, context):
         """Missing associated documentation comment in .proto file."""
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
+    def UpdatePermissions(self, request, context):
+        """修改完全访问和工具名单，只修改给出的部分。
+        """
         context.set_code(grpc.StatusCode.UNIMPLEMENTED)
         context.set_details('Method not implemented!')
         raise NotImplementedError('Method not implemented!')
@@ -113,6 +125,11 @@ def add_PermissionServiceServicer_to_server(servicer, server):
                     request_deserializer=gen_dot_agentflow_dot_v1_dot_permission__pb2.ListPermissionsRequest.FromString,
                     response_serializer=gen_dot_agentflow_dot_v1_dot_permission__pb2.ListPermissionsResponse.SerializeToString,
             ),
+            'UpdatePermissions': grpc.unary_unary_rpc_method_handler(
+                    servicer.UpdatePermissions,
+                    request_deserializer=gen_dot_agentflow_dot_v1_dot_permission__pb2.UpdatePermissionsRequest.FromString,
+                    response_serializer=gen_dot_agentflow_dot_v1_dot_permission__pb2.UpdatePermissionsResponse.SerializeToString,
+            ),
             'RevokePermission': grpc.unary_unary_rpc_method_handler(
                     servicer.RevokePermission,
                     request_deserializer=gen_dot_agentflow_dot_v1_dot_permission__pb2.RevokePermissionRequest.FromString,
@@ -137,7 +154,7 @@ def add_PermissionServiceServicer_to_server(servicer, server):
 
  # This class is part of an EXPERIMENTAL API.
 class PermissionService:
-    """会话里已经允许的操作，对会话里的全部智能体有效。会话属于哪个用户由调用方检查。
+    """会话对工具审批的设置：完全访问、工具名单和已经允许的操作，对会话里的全部智能体有效。会话属于哪个用户由调用方检查。
     """
 
     @staticmethod
@@ -184,6 +201,33 @@ class PermissionService:
             '/agentflow.v1.PermissionService/ListPermissions',
             gen_dot_agentflow_dot_v1_dot_permission__pb2.ListPermissionsRequest.SerializeToString,
             gen_dot_agentflow_dot_v1_dot_permission__pb2.ListPermissionsResponse.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+    @staticmethod
+    def UpdatePermissions(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/agentflow.v1.PermissionService/UpdatePermissions',
+            gen_dot_agentflow_dot_v1_dot_permission__pb2.UpdatePermissionsRequest.SerializeToString,
+            gen_dot_agentflow_dot_v1_dot_permission__pb2.UpdatePermissionsResponse.FromString,
             options,
             channel_credentials,
             insecure,

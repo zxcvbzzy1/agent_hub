@@ -21,6 +21,7 @@ const _ = grpc.SupportPackageIsVersion9
 const (
 	PermissionService_ApproveForConversation_FullMethodName = "/agentflow.v1.PermissionService/ApproveForConversation"
 	PermissionService_ListPermissions_FullMethodName        = "/agentflow.v1.PermissionService/ListPermissions"
+	PermissionService_UpdatePermissions_FullMethodName      = "/agentflow.v1.PermissionService/UpdatePermissions"
 	PermissionService_RevokePermission_FullMethodName       = "/agentflow.v1.PermissionService/RevokePermission"
 	PermissionService_CopyPermissions_FullMethodName        = "/agentflow.v1.PermissionService/CopyPermissions"
 	PermissionService_DeletePermissions_FullMethodName      = "/agentflow.v1.PermissionService/DeletePermissions"
@@ -30,11 +31,13 @@ const (
 //
 // For semantics around ctx use and closing/ending streaming RPCs, please refer to https://pkg.go.dev/google.golang.org/grpc/?tab=doc#ClientConn.NewStream.
 //
-// 会话里已经允许的操作，对会话里的全部智能体有效。会话属于哪个用户由调用方检查。
+// 会话对工具审批的设置：完全访问、工具名单和已经允许的操作，对会话里的全部智能体有效。会话属于哪个用户由调用方检查。
 type PermissionServiceClient interface {
 	// 允许一次等待中的操作，并在会话里记住。范围由 agent_flow 决定。
 	ApproveForConversation(ctx context.Context, in *ApproveForConversationRequest, opts ...grpc.CallOption) (*ApproveForConversationResponse, error)
 	ListPermissions(ctx context.Context, in *ListPermissionsRequest, opts ...grpc.CallOption) (*ListPermissionsResponse, error)
+	// 修改完全访问和工具名单，只修改给出的部分。
+	UpdatePermissions(ctx context.Context, in *UpdatePermissionsRequest, opts ...grpc.CallOption) (*UpdatePermissionsResponse, error)
 	// 撤销一项，下一次操作时重新询问。重复撤销不报错。
 	RevokePermission(ctx context.Context, in *RevokePermissionRequest, opts ...grpc.CallOption) (*RevokePermissionResponse, error)
 	// 新会话沿用来源会话现在的权限。只有第一次调用有效，可以重试。
@@ -65,6 +68,16 @@ func (c *permissionServiceClient) ListPermissions(ctx context.Context, in *ListP
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(ListPermissionsResponse)
 	err := c.cc.Invoke(ctx, PermissionService_ListPermissions_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *permissionServiceClient) UpdatePermissions(ctx context.Context, in *UpdatePermissionsRequest, opts ...grpc.CallOption) (*UpdatePermissionsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(UpdatePermissionsResponse)
+	err := c.cc.Invoke(ctx, PermissionService_UpdatePermissions_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -105,11 +118,13 @@ func (c *permissionServiceClient) DeletePermissions(ctx context.Context, in *Del
 // All implementations must embed UnimplementedPermissionServiceServer
 // for forward compatibility.
 //
-// 会话里已经允许的操作，对会话里的全部智能体有效。会话属于哪个用户由调用方检查。
+// 会话对工具审批的设置：完全访问、工具名单和已经允许的操作，对会话里的全部智能体有效。会话属于哪个用户由调用方检查。
 type PermissionServiceServer interface {
 	// 允许一次等待中的操作，并在会话里记住。范围由 agent_flow 决定。
 	ApproveForConversation(context.Context, *ApproveForConversationRequest) (*ApproveForConversationResponse, error)
 	ListPermissions(context.Context, *ListPermissionsRequest) (*ListPermissionsResponse, error)
+	// 修改完全访问和工具名单，只修改给出的部分。
+	UpdatePermissions(context.Context, *UpdatePermissionsRequest) (*UpdatePermissionsResponse, error)
 	// 撤销一项，下一次操作时重新询问。重复撤销不报错。
 	RevokePermission(context.Context, *RevokePermissionRequest) (*RevokePermissionResponse, error)
 	// 新会话沿用来源会话现在的权限。只有第一次调用有效，可以重试。
@@ -131,6 +146,9 @@ func (UnimplementedPermissionServiceServer) ApproveForConversation(context.Conte
 }
 func (UnimplementedPermissionServiceServer) ListPermissions(context.Context, *ListPermissionsRequest) (*ListPermissionsResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ListPermissions not implemented")
+}
+func (UnimplementedPermissionServiceServer) UpdatePermissions(context.Context, *UpdatePermissionsRequest) (*UpdatePermissionsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method UpdatePermissions not implemented")
 }
 func (UnimplementedPermissionServiceServer) RevokePermission(context.Context, *RevokePermissionRequest) (*RevokePermissionResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method RevokePermission not implemented")
@@ -194,6 +212,24 @@ func _PermissionService_ListPermissions_Handler(srv interface{}, ctx context.Con
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(PermissionServiceServer).ListPermissions(ctx, req.(*ListPermissionsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _PermissionService_UpdatePermissions_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(UpdatePermissionsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(PermissionServiceServer).UpdatePermissions(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: PermissionService_UpdatePermissions_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(PermissionServiceServer).UpdatePermissions(ctx, req.(*UpdatePermissionsRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -266,6 +302,10 @@ var PermissionService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "ListPermissions",
 			Handler:    _PermissionService_ListPermissions_Handler,
+		},
+		{
+			MethodName: "UpdatePermissions",
+			Handler:    _PermissionService_UpdatePermissions_Handler,
 		},
 		{
 			MethodName: "RevokePermission",

@@ -25,7 +25,7 @@ _sym_db = _symbol_database.Default()
 from google.protobuf import struct_pb2 as google_dot_protobuf_dot_struct__pb2
 
 
-DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n!gen/agentflow/v1/permission.proto\x12\x0c\x61gentflow.v1\x1a\x1cgoogle/protobuf/struct.proto\"H\n\x1d\x41pproveForConversationRequest\x12\x0e\n\x06run_id\x18\x01 \x01(\t\x12\x17\n\x0f\x63onfirmation_id\x18\x02 \x01(\t\"G\n\x1e\x41pproveForConversationResponse\x12%\n\x04item\x18\x01 \x01(\x0b\x32\x17.google.protobuf.Struct\"1\n\x16ListPermissionsRequest\x12\x17\n\x0f\x63onversation_id\x18\x01 \x01(\t\"A\n\x17ListPermissionsResponse\x12&\n\x05items\x18\x01 \x03(\x0b\x32\x17.google.protobuf.Struct\"I\n\x17RevokePermissionRequest\x12\x17\n\x0f\x63onversation_id\x18\x01 \x01(\t\x12\x15\n\rpermission_id\x18\x02 \x01(\t\"\x1a\n\x18RevokePermissionResponse\"X\n\x16\x43opyPermissionsRequest\x12\x1e\n\x16source_conversation_id\x18\x01 \x01(\t\x12\x1e\n\x16target_conversation_id\x18\x02 \x01(\t\"\x19\n\x17\x43opyPermissionsResponse\"3\n\x18\x44\x65letePermissionsRequest\x12\x17\n\x0f\x63onversation_id\x18\x01 \x01(\t\"\x1b\n\x19\x44\x65letePermissionsResponse2\x91\x04\n\x11PermissionService\x12s\n\x16\x41pproveForConversation\x12+.agentflow.v1.ApproveForConversationRequest\x1a,.agentflow.v1.ApproveForConversationResponse\x12^\n\x0fListPermissions\x12$.agentflow.v1.ListPermissionsRequest\x1a%.agentflow.v1.ListPermissionsResponse\x12\x61\n\x10RevokePermission\x12%.agentflow.v1.RevokePermissionRequest\x1a&.agentflow.v1.RevokePermissionResponse\x12^\n\x0f\x43opyPermissions\x12$.agentflow.v1.CopyPermissionsRequest\x1a%.agentflow.v1.CopyPermissionsResponse\x12\x64\n\x11\x44\x65letePermissions\x12&.agentflow.v1.DeletePermissionsRequest\x1a\'.agentflow.v1.DeletePermissionsResponseB\'Z%agenthub/gen/agentflow/v1;agentflowv1b\x06proto3')
+DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n!gen/agentflow/v1/permission.proto\x12\x0c\x61gentflow.v1\x1a\x1cgoogle/protobuf/struct.proto\"H\n\x1d\x41pproveForConversationRequest\x12\x0e\n\x06run_id\x18\x01 \x01(\t\x12\x17\n\x0f\x63onfirmation_id\x18\x02 \x01(\t\"G\n\x1e\x41pproveForConversationResponse\x12%\n\x04item\x18\x01 \x01(\x0b\x32\x17.google.protobuf.Struct\"1\n\x16ListPermissionsRequest\x12\x17\n\x0f\x63onversation_id\x18\x01 \x01(\t\"\xc5\x01\n\x17ListPermissionsResponse\x12&\n\x05items\x18\x01 \x03(\x0b\x32\x17.google.protobuf.Struct\x12\x13\n\x0b\x66ull_access\x18\x02 \x01(\x08\x12?\n\x05tools\x18\x03 \x03(\x0b\x32\x30.agentflow.v1.ListPermissionsResponse.ToolsEntry\x1a,\n\nToolsEntry\x12\x0b\n\x03key\x18\x01 \x01(\t\x12\r\n\x05value\x18\x02 \x01(\t:\x02\x38\x01\"\xdd\x01\n\x18UpdatePermissionsRequest\x12\x17\n\x0f\x63onversation_id\x18\x01 \x01(\t\x12\x0e\n\x06run_id\x18\x02 \x01(\t\x12\x18\n\x0b\x66ull_access\x18\x03 \x01(\x08H\x00\x88\x01\x01\x12@\n\x05tools\x18\x04 \x03(\x0b\x32\x31.agentflow.v1.UpdatePermissionsRequest.ToolsEntry\x1a,\n\nToolsEntry\x12\x0b\n\x03key\x18\x01 \x01(\t\x12\r\n\x05value\x18\x02 \x01(\t:\x02\x38\x01\x42\x0e\n\x0c_full_access\"\x1b\n\x19UpdatePermissionsResponse\"I\n\x17RevokePermissionRequest\x12\x17\n\x0f\x63onversation_id\x18\x01 \x01(\t\x12\x15\n\rpermission_id\x18\x02 \x01(\t\"\x1a\n\x18RevokePermissionResponse\"X\n\x16\x43opyPermissionsRequest\x12\x1e\n\x16source_conversation_id\x18\x01 \x01(\t\x12\x1e\n\x16target_conversation_id\x18\x02 \x01(\t\"\x19\n\x17\x43opyPermissionsResponse\"3\n\x18\x44\x65letePermissionsRequest\x12\x17\n\x0f\x63onversation_id\x18\x01 \x01(\t\"\x1b\n\x19\x44\x65letePermissionsResponse2\xf7\x04\n\x11PermissionService\x12s\n\x16\x41pproveForConversation\x12+.agentflow.v1.ApproveForConversationRequest\x1a,.agentflow.v1.ApproveForConversationResponse\x12^\n\x0fListPermissions\x12$.agentflow.v1.ListPermissionsRequest\x1a%.agentflow.v1.ListPermissionsResponse\x12\x64\n\x11UpdatePermissions\x12&.agentflow.v1.UpdatePermissionsRequest\x1a\'.agentflow.v1.UpdatePermissionsResponse\x12\x61\n\x10RevokePermission\x12%.agentflow.v1.RevokePermissionRequest\x1a&.agentflow.v1.RevokePermissionResponse\x12^\n\x0f\x43opyPermissions\x12$.agentflow.v1.CopyPermissionsRequest\x1a%.agentflow.v1.CopyPermissionsResponse\x12\x64\n\x11\x44\x65letePermissions\x12&.agentflow.v1.DeletePermissionsRequest\x1a\'.agentflow.v1.DeletePermissionsResponseB\'Z%agenthub/gen/agentflow/v1;agentflowv1b\x06proto3')
 
 _globals = globals()
 _builder.BuildMessageAndEnumDescriptors(DESCRIPTOR, _globals)
@@ -33,26 +33,38 @@ _builder.BuildTopDescriptorsAndMessages(DESCRIPTOR, 'gen.agentflow.v1.permission
 if not _descriptor._USE_C_DESCRIPTORS:
   _globals['DESCRIPTOR']._loaded_options = None
   _globals['DESCRIPTOR']._serialized_options = b'Z%agenthub/gen/agentflow/v1;agentflowv1'
+  _globals['_LISTPERMISSIONSRESPONSE_TOOLSENTRY']._loaded_options = None
+  _globals['_LISTPERMISSIONSRESPONSE_TOOLSENTRY']._serialized_options = b'8\001'
+  _globals['_UPDATEPERMISSIONSREQUEST_TOOLSENTRY']._loaded_options = None
+  _globals['_UPDATEPERMISSIONSREQUEST_TOOLSENTRY']._serialized_options = b'8\001'
   _globals['_APPROVEFORCONVERSATIONREQUEST']._serialized_start=81
   _globals['_APPROVEFORCONVERSATIONREQUEST']._serialized_end=153
   _globals['_APPROVEFORCONVERSATIONRESPONSE']._serialized_start=155
   _globals['_APPROVEFORCONVERSATIONRESPONSE']._serialized_end=226
   _globals['_LISTPERMISSIONSREQUEST']._serialized_start=228
   _globals['_LISTPERMISSIONSREQUEST']._serialized_end=277
-  _globals['_LISTPERMISSIONSRESPONSE']._serialized_start=279
-  _globals['_LISTPERMISSIONSRESPONSE']._serialized_end=344
-  _globals['_REVOKEPERMISSIONREQUEST']._serialized_start=346
-  _globals['_REVOKEPERMISSIONREQUEST']._serialized_end=419
-  _globals['_REVOKEPERMISSIONRESPONSE']._serialized_start=421
-  _globals['_REVOKEPERMISSIONRESPONSE']._serialized_end=447
-  _globals['_COPYPERMISSIONSREQUEST']._serialized_start=449
-  _globals['_COPYPERMISSIONSREQUEST']._serialized_end=537
-  _globals['_COPYPERMISSIONSRESPONSE']._serialized_start=539
-  _globals['_COPYPERMISSIONSRESPONSE']._serialized_end=564
-  _globals['_DELETEPERMISSIONSREQUEST']._serialized_start=566
-  _globals['_DELETEPERMISSIONSREQUEST']._serialized_end=617
-  _globals['_DELETEPERMISSIONSRESPONSE']._serialized_start=619
-  _globals['_DELETEPERMISSIONSRESPONSE']._serialized_end=646
-  _globals['_PERMISSIONSERVICE']._serialized_start=649
-  _globals['_PERMISSIONSERVICE']._serialized_end=1178
+  _globals['_LISTPERMISSIONSRESPONSE']._serialized_start=280
+  _globals['_LISTPERMISSIONSRESPONSE']._serialized_end=477
+  _globals['_LISTPERMISSIONSRESPONSE_TOOLSENTRY']._serialized_start=433
+  _globals['_LISTPERMISSIONSRESPONSE_TOOLSENTRY']._serialized_end=477
+  _globals['_UPDATEPERMISSIONSREQUEST']._serialized_start=480
+  _globals['_UPDATEPERMISSIONSREQUEST']._serialized_end=701
+  _globals['_UPDATEPERMISSIONSREQUEST_TOOLSENTRY']._serialized_start=433
+  _globals['_UPDATEPERMISSIONSREQUEST_TOOLSENTRY']._serialized_end=477
+  _globals['_UPDATEPERMISSIONSRESPONSE']._serialized_start=703
+  _globals['_UPDATEPERMISSIONSRESPONSE']._serialized_end=730
+  _globals['_REVOKEPERMISSIONREQUEST']._serialized_start=732
+  _globals['_REVOKEPERMISSIONREQUEST']._serialized_end=805
+  _globals['_REVOKEPERMISSIONRESPONSE']._serialized_start=807
+  _globals['_REVOKEPERMISSIONRESPONSE']._serialized_end=833
+  _globals['_COPYPERMISSIONSREQUEST']._serialized_start=835
+  _globals['_COPYPERMISSIONSREQUEST']._serialized_end=923
+  _globals['_COPYPERMISSIONSRESPONSE']._serialized_start=925
+  _globals['_COPYPERMISSIONSRESPONSE']._serialized_end=950
+  _globals['_DELETEPERMISSIONSREQUEST']._serialized_start=952
+  _globals['_DELETEPERMISSIONSREQUEST']._serialized_end=1003
+  _globals['_DELETEPERMISSIONSRESPONSE']._serialized_start=1005
+  _globals['_DELETEPERMISSIONSRESPONSE']._serialized_end=1032
+  _globals['_PERMISSIONSERVICE']._serialized_start=1035
+  _globals['_PERMISSIONSERVICE']._serialized_end=1666
 # @@protoc_insertion_point(module_scope)

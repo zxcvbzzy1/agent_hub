@@ -133,11 +133,26 @@ type ConfirmationGateway interface {
 	AnswerQuestion(ctx context.Context, runID, questionID string, answers []QuestionReply, files []InputFile) (map[string]any, error)
 }
 
-// PermissionGateway 管理会话里已经允许的操作。
+// Permissions 是会话对工具审批的设置。
+type Permissions struct {
+	Items      []map[string]any  `json:"items"`       // 已经允许的操作
+	FullAccess bool              `json:"full_access"` // 完全访问
+	Tools      map[string]string `json:"tools"`       // 工具名称 → allow（不审批）或 ask（每次审批）
+}
+
+// PermissionChanges 是要修改的部分，nil 表示不变。工具的规则为空表示移出名单。
+type PermissionChanges struct {
+	FullAccess *bool             `json:"full_access"`
+	Tools      map[string]string `json:"tools"`
+}
+
+// PermissionGateway 管理会话对工具审批的设置。
 type PermissionGateway interface {
 	// ApproveForConversation 允许一次操作，并在会话里记住。
 	ApproveForConversation(ctx context.Context, runID, confirmationID string) (map[string]any, error)
-	ListPermissions(ctx context.Context, conversationID string) ([]map[string]any, error)
+	ListPermissions(ctx context.Context, conversationID string) (Permissions, error)
+	// UpdatePermissions 的 runID 是进行中的任务，没有时为空。修改后已经允许的等待项一起通过。
+	UpdatePermissions(ctx context.Context, conversationID, runID string, changes PermissionChanges) error
 	RevokePermission(ctx context.Context, conversationID, permissionID string) error
 	// CopyPermissions 只有第一次有效，不会覆盖新会话后来的修改。
 	CopyPermissions(ctx context.Context, sourceID, targetID string) error

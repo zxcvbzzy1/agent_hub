@@ -58,16 +58,26 @@ class MongoInputFiles(_Collection):
 class MongoPermissions(_Collection):
     collection, key = "conversation_permissions", "conversation_id"
 
-    def create(self, conversation_id: str, items: list[Record]) -> None:
+    def create(self, conversation_id: str, fields: Record) -> None:
         try:
-            self._store.insert_one(self.collection, {"conversation_id": conversation_id, "items": items})
+            self._store.insert_one(self.collection, {"items": [], **fields, "conversation_id": conversation_id})
         except DuplicateKeyError:
             pass  # 已经有记录，保留原来的内容。
 
     def add(self, conversation_id: str, item: Record) -> None:
-        self.create(conversation_id, [])
+        self.create(conversation_id, {})
         self._store.update_operators(self.collection, {"conversation_id": conversation_id, "items.id": {"$ne": item["id"]}},
                                      {"$push": {"items": item}})
+
+    def update(self, conversation_id: str, full_access: bool | None, tools: dict[str, str]) -> None:
+        changed = {f"tools.{name}": rule for name, rule in tools.items() if rule}
+        if full_access is not None:
+            changed["full_access"] = full_access
+        removed = {f"tools.{name}": "" for name, rule in tools.items() if not rule}
+        operators = {key: value for key, value in (("$set", changed), ("$unset", removed)) if value}
+        if operators:
+            self.create(conversation_id, {})
+            self._store.update_operators(self.collection, {"conversation_id": conversation_id}, operators)
 
     def remove(self, conversation_id: str, item_id: str) -> None:
         self._store.update_operators(self.collection, {"conversation_id": conversation_id},

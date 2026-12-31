@@ -4,6 +4,7 @@ import (
 	"context"
 
 	pb "agenthub/gen/agentflow/v1"
+	"agenthub/internal/infra/interfaces"
 )
 
 // ApproveForConversation 允许一次操作，并在会话里记住。
@@ -16,13 +17,24 @@ func (c *Client) ApproveForConversation(ctx context.Context, runID, confirmation
 	return object(response.GetItem()), nil
 }
 
-// ListPermissions 返回会话里已经允许的操作。
-func (c *Client) ListPermissions(ctx context.Context, conversationID string) ([]map[string]any, error) {
+// ListPermissions 返回会话对工具审批的设置。
+func (c *Client) ListPermissions(ctx context.Context, conversationID string) (interfaces.Permissions, error) {
 	response, err := c.permissions.ListPermissions(ctx, &pb.ListPermissionsRequest{ConversationId: conversationID})
 	if err != nil {
-		return nil, err
+		return interfaces.Permissions{}, err
 	}
-	return objects(response.GetItems()), nil
+	tools := response.GetTools()
+	if tools == nil {
+		tools = map[string]string{}
+	}
+	return interfaces.Permissions{Items: objects(response.GetItems()), FullAccess: response.GetFullAccess(), Tools: tools}, nil
+}
+
+// UpdatePermissions 修改完全访问和工具名单。
+func (c *Client) UpdatePermissions(ctx context.Context, conversationID, runID string, changes interfaces.PermissionChanges) error {
+	_, err := c.permissions.UpdatePermissions(ctx, &pb.UpdatePermissionsRequest{ConversationId: conversationID,
+		RunId: runID, FullAccess: changes.FullAccess, Tools: changes.Tools})
+	return err
 }
 
 // RevokePermission 撤销一项，已经撤销时不报错。

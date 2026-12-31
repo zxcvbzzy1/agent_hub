@@ -13,7 +13,7 @@ from application.ports.agents import Observer, ToolBinding
 from application.tooling.registry import ToolRegistry
 from domain.agent.agent import Agent
 from domain.execution import ensure_execution_active
-from domain.tool import Tool, ToolContext, ToolError, ToolResult
+from domain.tool import ReviewDecision, Tool, ToolContext, ToolError, ToolResult
 
 log = logging.getLogger(__name__)
 
@@ -89,17 +89,15 @@ class ToolInvoker:
     async def _review(self, agent: Agent, binding: ToolBinding, arguments: dict[str, Any],
                       call_id: str) -> ToolResult | None:
         """允许执行时返回 None。"""
-        if binding.review is None:
-            return None
-        decision = binding.review(agent, arguments)
+        reviewed = binding.review(agent, arguments) if binding.review else ReviewDecision("allow")
+        decision = await self._permissions.judge(agent, binding.tool.name, reviewed)
         if decision.verdict == "allow":
+            if reviewed.verdict != "allow":
+                await self._publish(agent, binding.tool, "permitted", call_id, {
+                    "reason": decision.reason, "permissions": [item.to_dict() for item in decision.permissions]})
             return None
         if decision.verdict == "reject":
             return ToolResult(False, decision.reason)
-        if await self._permissions.allowed(agent, decision.permissions):
-            await self._publish(agent, binding.tool, "permitted", call_id, {
-                "reason": decision.reason, "permissions": [item.to_dict() for item in decision.permissions]})
-            return None
         answer = await self._confirmations.request_approval(agent, binding.tool, arguments, decision.reason,
                                                             decision.permissions)
         return None if answer["approved"] else ToolResult(False, answer["reason"])
