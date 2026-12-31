@@ -99,8 +99,8 @@ class User:
         assert response.is_success, f"{response.request.method} {response.request.url.path} -> {response.status_code} {response.text}"
         return response.json()
 
-    def create_agent(self, *tools: str) -> str:
-        body = {"name": "契约智能体", "role_prompt": "契约测试", "tool_names": list(tools)}
+    def create_agent(self, *tools: str, **metadata) -> str:
+        body = {"name": "契约智能体", "role_prompt": "契约测试", "tool_names": list(tools), "metadata": metadata}
         return self.ok(self.http.post(f"{API}/agents", json=body))["item"]["agent_id"]
 
     def create_conversation(self, agent_id: str = "", title: str = "契约会话", **settings) -> str:

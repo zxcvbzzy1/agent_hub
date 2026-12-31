@@ -66,6 +66,14 @@ class InputFileService:
             prompt = f"{prompt}\n\n用户上传的文件，已放在工作目录里：\n" + "\n".join(lines)
         return prompt, images
 
+    def locate(self, owner_id: str, file_id: str) -> dict[str, Any] | None:
+        """文件的原始内容，name 是它在工作目录里的名称。已经删除或不属于这个用户时返回 None。"""
+        item = self._files.get(file_id)
+        if item is None or item["owner_id"] != owner_id or not self._store.has(item["sha256"]):
+            return None
+        return {"name": self._store.exposed_name(item["sha256"], item["name"]), "mime_type": item["mime_type"],
+                "sha256": item["sha256"], "path": self._store.path(item["sha256"])}
+
     def expose(self, owner_id: str, work_path: str, file_id: str) -> dict[str, Any]:
         item = self._files.get(file_id)
         if item is None or item["owner_id"] != owner_id:

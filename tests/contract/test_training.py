@@ -1,11 +1,15 @@
 """好评差评，以及导出训练数据。"""
 from __future__ import annotations
 
+import base64
 import io
 import json
 import zipfile
 
 from client import API
+
+# 1×1 像素
+PNG = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==")
 
 
 def reply_to(user, chat, run_id):
@@ -39,6 +43,25 @@ def test_export_tool_calls_in_both_formats(user, chat):
     assert row["messages"][-1]["role"] == "user" and len(row["trajectory"]) == 5
     assert [item["success"] for item in row["reference_tool_calls"]] == [True]
     assert row["outcome"]["status"] == "finished" and row["outcome"]["rating"] == "good"
+
+
+def test_export_images_and_files(user):
+    chat = user.create_conversation(user.create_agent(model_kind="vlm"))
+    contents = {"图.png": (PNG, "image/png"), "报告.txt": ("营收 100".encode(), "text/plain")}
+    file_ids = [user.upload(name, *item)["file_id"] for name, item in contents.items()]
+    user.answer_of(chat, user.ask(chat, "[[echo]]", file_ids)[1])
+    query = {"format": "openai_sft", "scope": {"conversation_id": chat}}
+    preview = user.preview_export(query).json()["item"]
+    assert (preview["files"], preview["file_bytes"]) == (2, sum(len(item) for item, _ in contents.values()))
+
+    response = user.export(query)
+    (row,) = rows(response)
+    with zipfile.ZipFile(io.BytesIO(response.content)) as archive:
+        paths = {name.rpartition("/")[2]: name for name in archive.namelist() if name.startswith("files/")}
+        assert {name: archive.read(path) for name, path in paths.items()} == {name: item for name, (item, _) in contents.items()}
+    text, image = row["messages"][1]["content"]
+    assert image == {"type": "image_url", "image_url": {"url": paths["图.png"]}}
+    assert all(f"：{path}" in text["text"] for path in paths.values())
 
 
 def test_export_conversation_and_time_range(user, chat):

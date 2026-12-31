@@ -16,6 +16,7 @@ from typing import Any
 from application.ports.training import Message, Record
 
 MaskText = Callable[[str], str]
+LocateImage = Callable[[str], str]  # 图片在模型服务里的编号，换成导出的路径
 
 
 class Unusable(Exception):
@@ -96,9 +97,24 @@ def _mask_arguments(raw: str, mask: MaskText) -> str:
     return raw if value == original else json.dumps(value, ensure_ascii=False)
 
 
-def mask_message(message: Message, mask: MaskText) -> Message:
+def _no_image(file_id: str) -> str:
+    raise Unusable("没有保存图片内容")
+
+
+def _part(part: Record, mask: MaskText, image: LocateImage) -> Record:
+    """带图片的消息由多项内容组成，图片写成 OpenAI 微调的格式。"""
+    if part["type"] == "file":
+        return {"type": "image_url", "image_url": {"url": image(part["file_id"])}}
+    return _mask_value(part, mask)
+
+
+def mask_message(message: Message, mask: MaskText, image: LocateImage = _no_image) -> Message:
     masked = {key: value if key in {"role", "tool_call_id", "tool_calls"} else _mask_value(value, mask)
-              for key, value in message.items()}
+              for key, value in message.items() if key != "content"}
+    if "content" in message:
+        content = message["content"]
+        masked["content"] = [_part(part, mask, image) for part in content] if isinstance(content, list) \
+            else _mask_value(content, mask)
     if calls := tool_calls(message):
         masked["tool_calls"] = [{**call, "function": {
             **call["function"], "arguments": _mask_arguments(call["function"]["arguments"], mask)}} for call in calls]
@@ -126,13 +142,13 @@ def read_outcomes(events: Iterable[Record]) -> dict[str, Outcome]:
     return outcomes
 
 
-def rebuild(turns: list[Record], mask: MaskText) -> list[Part]:
+def rebuild(turns: list[Record], mask: MaskText, image: LocateImage = _no_image) -> list[Part]:
     """拼回每次调用的完整内容。相邻两次调用的内容连续时合成一份。"""
     parts: list[Part] = []
     previous: list[Message] = []  # 上一次发送的内容，加上模型的回复
     sent, tools = 0, []           # 上一次发送了多少条消息，以及使用的工具
     for turn in turns:
-        messages = [*previous[:turn["shared"]], *(mask_message(item, mask) for item in turn["messages"])]
+        messages = [*previous[:turn["shared"]], *(mask_message(item, mask, image) for item in turn["messages"])]
         continued = bool(parts) and turn["shared"] >= sent
         tools = tools if turn["tools"] is None else turn["tools"]
         sent = len(messages)
@@ -147,8 +163,6 @@ def rebuild(turns: list[Record], mask: MaskText) -> list[Part]:
 
 def _check(part: Part) -> None:
     messages = part.messages
-    if any(not isinstance(message.get("content") or "", str) for message in messages):
-        raise Unusable("过程里包含图片")
     if messages[-1]["role"] != "assistant":
         raise Unusable("模型最后没有回复内容")
     waiting: set[str] = set()
@@ -181,11 +195,11 @@ def segments(run: Record, turns: list[Record], events: list[Record]) -> list[Seg
             for items in sorted(groups, key=lambda items: items[0]["created_at"])]
 
 
-def restore(segment: Segment, mask: MaskText) -> list[Part]:
-    """还原一段执行。不能用来训练时抛出 Unusable。"""
+def restore(segment: Segment, mask: MaskText, image: LocateImage = _no_image) -> list[Part]:
+    """还原一段执行。mask 处理全部文字，image 处理图片。不能用来训练时抛出 Unusable。"""
     if not segment.complete:
         raise Unusable("有模型调用没有保存")
-    parts = rebuild(segment.turns, mask)
+    parts = rebuild(segment.turns, mask, image)
     for part in parts:
         _check(part)
     return parts

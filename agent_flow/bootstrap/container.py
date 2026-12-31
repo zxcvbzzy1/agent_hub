@@ -77,6 +77,7 @@ from infra.runtime.redis_runtime import RedisRuntime
 from infra.skills.files import SkillFileStore
 from infra.storage.history import LocalEditHistory
 from infra.storage.inputs import LocalFileStore
+from infra.storage.training import LocalTrainingImages
 from infra.storage.workspaces import LocalWorkspaceStorage
 from infra.tools.files import file_tool
 from infra.tools.shell import bash_tool
@@ -140,11 +141,14 @@ class Container:
         self.performance = ModelPerformanceService(self.model_calls)
         calls = ModelCallReporter(self.events, questions, snapshots, self.performance)
         turns = MongoTrainingTurns(self.store)
-        self.recorder = TrainingRecorder(turns, enabled=self.settings.training.record)
+        training_images = LocalTrainingImages(self._data / "training")
+        self.recorder = TrainingRecorder(turns, training_images, enabled=self.settings.training.record)
         # 遮盖规则和上报监控数据时相同。
-        self.training = TrainingExportService(self.runs, turns, self.events.list, SecretMask(self.settings.secrets()))
+        self.training = TrainingExportService(self.runs, turns, self.events.list, SecretMask(self.settings.secrets()),
+                                              self.inputs, training_images, self.recorder.flush)
         text = StreamingTextModel(self.models, calls, observer)
-        images = ImageRuntime(self.models.vision, resolve_upload=self.inputs.exposed_path)
+        images = ImageRuntime(self.models.vision, resolve_upload=self.inputs.exposed_path,
+                              keep=self.recorder.keep_image)
         runner = build_agent_runner(self._mode, models=self.models, calls=calls, tools=self.invoker, observer=observer,
                                     recorder=self.recorder, max_turns=limits.max_turns, tracing=bool(self.settings.langfuse.base_url))
         executor = AgentExecutionService(runner, images, self.retriever)

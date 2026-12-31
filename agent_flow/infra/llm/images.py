@@ -7,6 +7,7 @@ import io
 import ipaddress
 import logging
 import socket
+from collections.abc import Awaitable, Callable
 from contextlib import asynccontextmanager
 from contextvars import ContextVar
 from pathlib import Path
@@ -20,6 +21,7 @@ from domain.execution import ensure_execution_active
 from infra.llm.gateway import ModelGateway
 
 log = logging.getLogger(__name__)
+KeepImage = Callable[[str, str, bytes], Awaitable[None]]  # 文件编号、扩展名和内容
 MAX_IMAGE_BYTES = 64 * 1024 * 1024
 _current_session: ContextVar[ImageSession | None] = ContextVar("image_session", default=None)
 
@@ -46,6 +48,8 @@ class ImageSession:
                         expires_after={"anchor": "created_at", "seconds": 86400},
                     )
                     self.files[digest] = uploaded.id
+                    if self.runtime.keep is not None:
+                        await self.runtime.keep(uploaded.id, suffix, raw)
                 results.append(self.files[digest])
             await ensure_execution_active()
         return results
@@ -62,8 +66,8 @@ class ImageSession:
 class ImageRuntime:
     """文件编号属于上传它的账号，所以必须和看图的模型用同一个连接。"""
 
-    def __init__(self, gateway: ModelGateway, *, resolve_upload):
-        self.gateway, self.resolve_upload = gateway, resolve_upload
+    def __init__(self, gateway: ModelGateway, *, resolve_upload, keep: KeepImage | None = None):
+        self.gateway, self.resolve_upload, self.keep = gateway, resolve_upload, keep
 
     @asynccontextmanager
     async def scope(self):

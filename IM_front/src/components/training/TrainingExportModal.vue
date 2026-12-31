@@ -1,5 +1,6 @@
 <script setup>
 import { computed } from 'vue'
+import { fileSize } from '@/api/files'
 import { exportTarget, useTrainingExport } from '@/composables/useTrainingExport'
 import { previewText, trainingFormats } from '@/utils/trainingExport'
 
@@ -29,13 +30,14 @@ const skipped = computed(() => preview.value?.skipped || [])
         <span v-else-if="failed">统计失败 <a-button type="link" size="small" @click="refresh">重试</a-button></span>
         <template v-else-if="preview">
           <strong>{{ previewText(preview) }}</strong>
+          <span v-if="preview.files">包含 {{ preview.files }} 个图片和文件（{{ fileSize(preview.file_bytes) }}），数据里用相对路径引用</span>
           <template v-if="skipped.length">
             <span>没有导出的内容：</span>
             <ul><li v-for="item in skipped" :key="item.reason">{{ item.reason }}（{{ item.count }} 项）</li></ul>
           </template>
         </template>
       </div>
-      <p class="training-export-hint">能识别的密钥和密码会自动遮盖，其他内容原样导出。</p>
+      <p class="training-export-hint">文字里能识别的密钥和密码会自动遮盖，图片、文件和其他内容原样导出。</p>
     </div>
   </a-modal>
 </template>
