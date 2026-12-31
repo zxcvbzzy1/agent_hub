@@ -1,5 +1,6 @@
 // 时间线的坐标换算。位置用 0 到 1 表示，时间是距离任务开始的秒数。
-import { isWorking } from './runTrace.js'
+// span 是显示的时间范围 { start, end }，只看一个智能体时不从 0 开始。
+import { isDelegating, isWorking } from './runTrace.js'
 
 const FOLD_SECONDS = 30 // 空档短于这个时间不压缩
 const FOLD_WIDTH = 0.12
@@ -25,28 +26,29 @@ export function duration(seconds) {
 }
 
 /** 找出没有智能体在工作的空档，例如等待审批。按真实比例会挤掉其他步骤的才压缩。 */
-export function findFolds(items, end) {
+export function findFolds(items, { start, end }) {
   const gaps = []
-  let busy = 0
+  let busy = start
+  const working = items.filter(isWorking)
   const add = (from, to) => {
     if (to - from < FOLD_SECONDS) return
-    const waiting = items.some(item => item.kind === 'wait' && item.start < to && item.end > from)
+    const waiting = items.some(item => (item.kind === 'wait' || isDelegating(item)) && item.start < to && item.end > from)
     gaps.push({ from, to, waiting })
   }
-  for (const item of items.filter(isWorking)) {
+  for (const item of working) {
     if (item.start > busy) add(busy, item.start)
     busy = Math.max(busy, item.end)
   }
-  if (busy) add(busy, end)
-  return chooseFolds(gaps, end)
+  if (working.length) add(busy, end)
+  return chooseFolds(gaps, end - start)
 }
 
 const foldWidth = count => Math.min(FOLD_WIDTH, FOLD_LIMIT / count)
 
 /** 从最长的空档开始，压缩后确实会变窄的才压缩。 */
-function chooseFolds(gaps, end) {
+function chooseFolds(gaps, total) {
   const sizes = gaps.map(gap => ({ gap, size: gap.to - gap.from })).sort((a, b) => b.size - a.size)
-  let rest = end
+  let rest = total
   let count = 0
   sizes.forEach(({ size }, index) => {
     if (size / rest * (1 - foldWidth(index + 1) * index) > foldWidth(index + 1)) count = index + 1
@@ -56,12 +58,12 @@ function chooseFolds(gaps, end) {
 }
 
 /** 压缩段宽度固定，其余部分按真实时间等比例显示。 */
-export function createScale(end, folds) {
+export function createScale({ start, end }, folds) {
   const width = folds.length ? foldWidth(folds.length) : 0
-  const active = end - folds.reduce((sum, fold) => sum + fold.to - fold.from, 0)
+  const active = end - start - folds.reduce((sum, fold) => sum + fold.to - fold.from, 0)
   const room = 1 - width * folds.length
   const parts = []
-  let time = 0
+  let time = start
   let place = 0
   const add = (to, size) => {
     if (to > time) parts.push({ from: time, to, left: place, right: place + size })
@@ -82,19 +84,19 @@ export function createScale(end, folds) {
     time(value) {
       const part = parts.find(item => value <= item.right) || last
       const size = part.right - part.left
-      return clamp(size ? part.from + (value - part.left) / size * (part.to - part.from) : part.to, 0, end)
+      return clamp(size ? part.from + (value - part.left) / size * (part.to - part.from) : part.to, start, end)
     },
   }
 }
 
 /** 刻度之间至少留出一个标签的宽度，压缩段里不放刻度。 */
-export function axisTicks(scale, end, folds, width) {
+export function axisTicks(scale, { start, end }, folds, width) {
   const near = 64 / Math.max(width, 200)
-  const active = end - folds.reduce((sum, fold) => sum + fold.to - fold.from, 0)
+  const active = end - start - folds.reduce((sum, fold) => sum + fold.to - fold.from, 0)
   const step = STEPS.find(value => value / active >= near) || STEPS[STEPS.length - 1]
   const blocked = folds.map(fold => [scale.position(fold.from), scale.position(fold.to)])
   const ticks = []
-  for (let time = 0; time < end; time += step) {
+  for (let time = start; time < end; time = (Math.floor(time / step) + 1) * step) {
     const fold = folds.find(item => time > item.from && time < item.to)
     if (fold) time = Math.ceil(fold.to / step) * step
     const left = scale.position(time)

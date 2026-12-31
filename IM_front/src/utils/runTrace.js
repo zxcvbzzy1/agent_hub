@@ -17,6 +17,7 @@ const EXECUTION_END = /^agent\.execution\.(finished|failed|cancelled)$/
 const RUN_END = /^workflow\.(finished|failed)$/
 const BRIEF_ARGUMENTS = ['command', 'pattern', 'query', 'path', 'file_path', 'url', 'task', 'name']
 const DELEGATE = 'delegate_agent'
+const SHORTEST = 0.1 // 时间线至少这么长，单位秒
 
 const json = value => typeof value === 'string' ? value : JSON.stringify(value, null, 2)
 const firstLine = text => String(text || '').trim().split('\n')[0]
@@ -208,8 +209,17 @@ export function buildRunTrace(events, leadId = '') {
 /** 按当前时间补上还在进行的项的结束位置，界面据此画到“现在”。 */
 export function settleTrace(trace, now) {
   const end = trace.closed ? trace.end : Math.max(trace.end, now - trace.origin)
-  return { ...trace, end: Math.max(end, 0.1), items: trace.items.map(item => ({ ...item, live: item.end == null, end: item.end ?? end })) }
+  return { ...trace, start: 0, end: Math.max(end, SHORTEST), items: trace.items.map(item => ({ ...item, live: item.end == null, end: item.end ?? end })) }
 }
 
-/** 请其他智能体参与时，这个工具一直处于执行中，不算实际的工作。 */
-export function isWorking(item) { return !item.point && (item.kind === 'model' || (item.kind === 'tool' && item.tool !== DELEGATE)) }
+/** 只留一个智能体的步骤，时间从它的第一步开始，到最后一步结束。 */
+export function agentTrace(trace, agentId) {
+  const items = trace.items.filter(item => item.agentId === agentId)
+  if (!items.length) return { ...trace, items }
+  const start = items[0].start
+  return { ...trace, items, start, end: Math.max(start + SHORTEST, ...items.map(item => item.end)) }
+}
+
+/** 正在等其他智能体返回结果。这个工具一直处于执行中，不算实际的工作。 */
+export function isDelegating(item) { return item.kind === 'tool' && item.tool === DELEGATE }
+export function isWorking(item) { return !item.point && (item.kind === 'model' || item.kind === 'tool') && !isDelegating(item) }
