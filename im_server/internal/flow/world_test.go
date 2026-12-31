@@ -45,12 +45,13 @@ func newApp(t *testing.T) *app {
 		Agents: agent.NewService(w.Flow, nil), Workspaces: agent.NewWorkspaceService(w.Flow),
 		Events: notification.NewService(notification.Deps{Events: w.Events, Stream: w.Stream, IDs: w.IDs, Now: w.Clock.Now,
 			Logger: w.Logger}),
-		Logger: w.Logger,
+		Leases: &fake.Leases{}, Logger: w.Logger,
 	}
 	require.NoError(t, registry.Load(plugins.Builtin(plugins.Deps{Messages: services.Messages, Favorites: services.Favorites,
 		Files: services.Files}), nil))
-	a := &app{w: w, tracker: flow.NewTracker(services)}
+	a := &app{w: w}
 	a.Flows = flow.New(services, a)
+	a.tracker = flow.NewTracker(a.Flows)
 	return a
 }
 
@@ -71,6 +72,13 @@ func (a *app) start(t *testing.T, parts []chat.Part) (conversationID string, sta
 		Draft: chat.MessageDraft{ConversationID: conversationID, Parts: parts}})
 	require.NoError(t, err)
 	return conversationID, started
+}
+
+// finish 执行任务直到完成，返回发给 agent_flow 的启动请求。
+func (a *app) finish(t *testing.T, runID, final string) {
+	t.Helper()
+	a.w.Flow.Stream, a.w.Flow.Result = finishedStream(), finished(final)
+	require.NoError(t, a.tracker.Follow(t.Context(), runID))
 }
 
 func emit(id, name string, payload map[string]any) interfaces.StreamItem {

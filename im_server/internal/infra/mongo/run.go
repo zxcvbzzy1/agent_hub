@@ -7,6 +7,7 @@ import (
 
 	"agenthub/internal/infra/interfaces"
 	"agenthub/internal/shared/clock"
+	"agenthub/internal/shared/fault"
 )
 
 type cardDoc struct {
@@ -116,6 +117,18 @@ func (r *Runs) FindOwned(ctx context.Context, id, ownerID string) (interfaces.Ru
 // ListByConversation 返回会话的任务，新的在前。
 func (r *Runs) ListByConversation(ctx context.Context, conversationID string, limit int) ([]interfaces.RunRecord, error) {
 	return r.find(ctx, bson.M{"conversation_id": conversationID}, newestFirst, limit)
+}
+
+// FindActive 返回会话里进行中的任务，有多个时返回最新的。
+func (r *Runs) FindActive(ctx context.Context, conversationID string) (interfaces.RunRecord, error) {
+	items, err := r.find(ctx, bson.M{"conversation_id": conversationID, "status": activeStatuses}, newestFirst, 1)
+	if err != nil {
+		return interfaces.RunRecord{}, err
+	}
+	if len(items) == 0 {
+		return interfaces.RunRecord{}, fault.NotFound(r.missing)
+	}
+	return items[0], nil
 }
 
 // ListByOwner 返回自己进行中或已经结束的任务，新的在前。

@@ -29,11 +29,12 @@ func (h handler) startTask(c *gin.Context) {
 		h.errs.write(c, err)
 		return
 	}
-	response := gin.H{"item": started.Run}
-	if started.Message != nil {
-		response["message"] = started.Message
-	}
-	c.JSON(http.StatusOK, response)
+	c.JSON(http.StatusOK, gin.H{"item": started.Run, "message": started.Message, "queued": started.Queued})
+}
+
+func (h handler) withdrawMessage(c *gin.Context) {
+	value, err := h.deps.Flows.WithdrawMessage(c.Request.Context(), userID(c), c.Param("id"))
+	h.item(c, value, err)
 }
 
 func (h handler) regenerate(c *gin.Context) {

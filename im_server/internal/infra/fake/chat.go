@@ -1,6 +1,7 @@
 package fake
 
 import (
+	"cmp"
 	"context"
 	"maps"
 	"slices"
@@ -144,11 +145,34 @@ func (r *Messages) FindByClientID(_ context.Context, senderID, clientID string) 
 }
 
 func (r *Messages) before(conversationID, id string) []interfaces.MessageRecord {
-	items := r.find(func(one interfaces.MessageRecord) bool { return one.ConversationID == conversationID })
+	items := byTime(r.find(func(one interfaces.MessageRecord) bool { return one.ConversationID == conversationID }))
 	if end := slices.IndexFunc(items, r.is(id)); end >= 0 {
 		return items[:end]
 	}
 	return items
+}
+
+func byTime(items []interfaces.MessageRecord) []interfaces.MessageRecord {
+	slices.SortStableFunc(items, func(a, b interfaces.MessageRecord) int { return cmp.Compare(a.CreatedAt, b.CreatedAt) })
+	return items
+}
+
+// ListQueued 实现 interfaces.MessageRepository。
+func (r *Messages) ListQueued(_ context.Context, conversationID string) ([]interfaces.MessageRecord, error) {
+	return byTime(r.find(func(one interfaces.MessageRecord) bool {
+		return one.ConversationID == conversationID && one.Status == interfaces.MessageQueued
+	})), nil
+}
+
+// QueuedConversations 实现 interfaces.MessageRepository。
+func (r *Messages) QueuedConversations(context.Context) ([]string, error) {
+	ids := []string{}
+	for _, one := range r.All() {
+		if one.Status == interfaces.MessageQueued && !slices.Contains(ids, one.ConversationID) {
+			ids = append(ids, one.ConversationID)
+		}
+	}
+	return ids, nil
 }
 
 // ListWindow 实现 interfaces.MessageRepository。
@@ -166,7 +190,7 @@ func (r *Messages) ListBefore(_ context.Context, record interfaces.MessageRecord
 
 // ListByRun 实现 interfaces.MessageRepository。
 func (r *Messages) ListByRun(_ context.Context, runID string) ([]interfaces.MessageRecord, error) {
-	return r.find(func(one interfaces.MessageRecord) bool { return one.RunID == runID }), nil
+	return byTime(r.find(func(one interfaces.MessageRecord) bool { return one.RunID == runID })), nil
 }
 
 // Counts 实现 interfaces.MessageRepository。
@@ -192,13 +216,18 @@ func (r *Messages) Latest(_ context.Context, ids []string) (map[string]interface
 }
 
 // AssignRun 实现 interfaces.MessageRepository。
-func (r *Messages) AssignRun(_ context.Context, messageID, previous, runID, status string) (bool, error) {
+func (r *Messages) AssignRun(_ context.Context, messageID, previous string, to interfaces.Placement) (bool, error) {
 	if hook := r.BeforeAssign; hook != nil {
 		r.BeforeAssign = nil
 		hook(messageID)
 	}
 	return r.change(func(one interfaces.MessageRecord) bool { return one.ID == messageID && one.RunID == previous },
-		func(one *interfaces.MessageRecord) { one.RunID, one.Status = runID, status }), nil
+		func(one *interfaces.MessageRecord) {
+			one.RunID, one.Status = to.RunID, to.Status
+			if to.CreatedAt != 0 {
+				one.CreatedAt = to.CreatedAt
+			}
+		}), nil
 }
 
 // SetRunStatus 实现 interfaces.MessageRepository。

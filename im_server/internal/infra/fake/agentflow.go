@@ -43,12 +43,16 @@ type AgentFlow struct {
 	// Remembered 是在会话里记住的审批，Permissions 是每个会话已经允许的操作。
 	Remembered  []string
 	Permissions map[string][]map[string]any
+	// Sent 是交给运行的消息；SendErr 让发送失败；Read 是智能体已经读到的消息。
+	Sent    []interfaces.RunMessage
+	SendErr error
+	Read    map[string]bool
 }
 
 // NewAgentFlow 创建只有内置智能体的 agent_flow。
 func NewAgentFlow() *AgentFlow {
 	return &AgentFlow{Questions: map[string]map[string]any{}, Workspaces: map[string]bool{}, Written: map[string]string{},
-		Ratings: map[string]string{}, Permissions: map[string][]map[string]any{},
+		Ratings: map[string]string{}, Permissions: map[string][]map[string]any{}, Read: map[string]bool{},
 		Agents: []interfaces.AgentRecord{{ID: "default_executor", Type: "executor"}, {ID: "default_planner", Type: "planner"},
 			{ID: "helper", Type: "executor"}}}
 }
@@ -104,6 +108,22 @@ func (f *AgentFlow) DeleteRun(_ context.Context, id string) error {
 	}
 	f.Deleted = append(f.Deleted, id)
 	return fault.NotFound("运行不存在")
+}
+
+// SendRunMessage 实现 interfaces.RunGateway。编号相同的只接收一次。
+func (f *AgentFlow) SendRunMessage(_ context.Context, _ string, message interfaces.RunMessage) error {
+	if f.SendErr != nil {
+		return f.SendErr
+	}
+	if !slices.ContainsFunc(f.Sent, func(old interfaces.RunMessage) bool { return old.ID == message.ID }) {
+		f.Sent = append(f.Sent, message)
+	}
+	return nil
+}
+
+// WithdrawRunMessage 实现 interfaces.RunGateway。
+func (f *AgentFlow) WithdrawRunMessage(_ context.Context, _, messageID string) (bool, error) {
+	return !f.Read[messageID], f.SendErr
 }
 
 // RateRun 实现 interfaces.RunGateway。

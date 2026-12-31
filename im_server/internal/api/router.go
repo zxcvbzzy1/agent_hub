@@ -122,6 +122,7 @@ func (h handler) chatRoutes(r *gin.RouterGroup) {
 func (h handler) contentRoutes(r *gin.RouterGroup) {
 	r.POST("/messages/:id/actions", h.recordAction)
 	r.POST("/messages/:id/favorite", h.favoriteMessage)
+	r.POST("/messages/:id/withdraw", h.withdrawMessage)
 	r.PUT("/messages/:id/rating", h.rateMessage)
 	r.GET("/favorites", h.listFavorites)
 	r.POST("/favorites", h.createFavorite)

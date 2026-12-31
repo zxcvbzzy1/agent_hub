@@ -150,6 +150,16 @@ type ActionRecord struct {
 	CreatedAt clock.Seconds
 }
 
+// MessageQueued 是还在等智能体读取的消息的状态。
+const MessageQueued = "queued"
+
+// Placement 是消息属于哪个任务，以及它的状态。CreatedAt 是消息在会话里的时间，为 0 时不修改。
+type Placement struct {
+	RunID     string
+	Status    string
+	CreatedAt clock.Seconds
+}
+
 // MessageRepository 保存消息，操作记录跟随消息保存。
 type MessageRepository interface {
 	// Insert 保存消息。ID 或 ClientID 重复时返回 Conflict。
@@ -162,10 +172,14 @@ type MessageRepository interface {
 	ListBefore(ctx context.Context, record MessageRecord, limit int) ([]MessageRecord, error)
 	// ListByRun 返回一个任务的全部消息，包括启动它的用户消息。
 	ListByRun(ctx context.Context, runID string) ([]MessageRecord, error)
+	// ListQueued 返回会话里排队的消息，按发送的顺序。
+	ListQueued(ctx context.Context, conversationID string) ([]MessageRecord, error)
+	// QueuedConversations 返回有消息在排队的会话。
+	QueuedConversations(ctx context.Context) ([]string, error)
 	Counts(ctx context.Context, conversationIDs []string) (map[string]int, error)
 	Latest(ctx context.Context, conversationIDs []string) (map[string]MessageRecord, error)
 	// AssignRun 只在 run_id 仍是 previous 时修改，返回是否修改。
-	AssignRun(ctx context.Context, messageID, previous, runID, status string) (bool, error)
+	AssignRun(ctx context.Context, messageID, previous string, to Placement) (bool, error)
 	// SetRunStatus 只在消息仍属于这个任务时修改。
 	SetRunStatus(ctx context.Context, messageID, runID, status string) error
 	SetMetadata(ctx context.Context, id string, metadata map[string]any) error
@@ -259,6 +273,8 @@ type RunRepository interface {
 	Get(ctx context.Context, id string) (RunRecord, error)
 	FindOwned(ctx context.Context, id, ownerID string) (RunRecord, error)
 	ListByConversation(ctx context.Context, conversationID string, limit int) ([]RunRecord, error)
+	// FindActive 返回会话里进行中的任务，有多个时返回最新的。
+	FindActive(ctx context.Context, conversationID string) (RunRecord, error)
 	ListByOwner(ctx context.Context, ownerID string, active bool, limit int) ([]RunRecord, error)
 	ListUnfinished(ctx context.Context, limit int) ([]string, error)
 	MarkLaunched(ctx context.Context, id, workspaceID string) error

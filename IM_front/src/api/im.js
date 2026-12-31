@@ -58,6 +58,8 @@ export const favoriteApi = {
 }
 
 export const messageApi = {
+  // 撤回还没有送达的消息，返回它的内容
+  withdraw: messageId => http.post(`${root}/messages/${id(messageId)}/withdraw`),
   // rating: good、bad，或者空表示取消
   rate: (messageId, rating) => http.put(`${root}/messages/${id(messageId)}/rating`, { rating }),
 }

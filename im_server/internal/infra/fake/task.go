@@ -42,6 +42,17 @@ func (r *Runs) ListByConversation(_ context.Context, id string, limit int) ([]in
 	return newest(r.find(func(one interfaces.RunRecord) bool { return one.ConversationID == id }), limit), nil
 }
 
+// FindActive 实现 interfaces.RunRepository。
+func (r *Runs) FindActive(_ context.Context, conversationID string) (interfaces.RunRecord, error) {
+	found := newest(r.find(func(one interfaces.RunRecord) bool {
+		return one.ConversationID == conversationID && unfinished(one.Status)
+	}), 1)
+	if len(found) == 0 {
+		return interfaces.RunRecord{}, fault.NotFound(r.missing)
+	}
+	return found[0], nil
+}
+
 // ListByOwner 实现 interfaces.RunRepository。
 func (r *Runs) ListByOwner(_ context.Context, ownerID string, active bool, limit int) ([]interfaces.RunRecord, error) {
 	return newest(r.find(func(one interfaces.RunRecord) bool {

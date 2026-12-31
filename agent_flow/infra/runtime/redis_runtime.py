@@ -12,8 +12,9 @@ from redis.asyncio import Redis
 
 from application.ports.runtime import FINAL_EVENTS, StreamItem
 from domain.execution import WORKER_SHUTDOWN, current_execution_guard
-from infra.runtime.control import REDIS_FAILURES, RedisExecutionControl
+from infra.runtime.control import REDIS_FAILURES
 from infra.runtime.event_journal import START, EventJournal, ordered
+from infra.runtime.inbox import MessageInbox
 
 HEARTBEAT_MS = 15000
 
@@ -22,7 +23,7 @@ def position(cursor):
     return tuple(map(int, cursor.split('-')))
 
 
-class RedisRuntime(RedisExecutionControl):
+class RedisRuntime(MessageInbox):
     def __init__(self, store, *, url, prefix, retention=86400, maxlen=100000, archive_interval=60,
                  heartbeat_interval=5, heartbeat_ttl=30, probe_delays=(5, 10, 20, 40, 80),
                  redis_retry_delays=(5, 10, 20, 40, 80)):
@@ -210,5 +211,6 @@ class RedisRuntime(RedisExecutionControl):
         for item in await self.confirmations(run_id):
             await self.redis.delete(self.key(f"confirmation:{item['confirmation_id']}"))
         await self.journal.delete(run_id)
-        await self.redis.delete(self.key(f"control:v3:{run_id}"), self.key(f"confirmations:{run_id}"))
+        await self.redis.delete(self.key(f"control:v3:{run_id}"), self.key(f"confirmations:{run_id}"),
+                                *self.inbox_keys(run_id))
         await self.redis.srem(self.key("control:v3:active"), run_id)

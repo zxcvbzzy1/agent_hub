@@ -63,6 +63,11 @@ npm run build     # 生产构建，输出到 dist/
 - 需要允许的操作由 `ApprovalCard.vue` 显示在输入框上方，有多项时逐个处理。按钮上的范围来自后端返回的 `permissions`，没有范围的操作只能允许一次。
 - `ConversationPermissions.vue` 列出本会话已经允许的操作，可以撤销，从会话顶部的“权限”打开。
 
+## 任务进行中的消息
+
+- `status` 为 `queued` 的消息不进入对话，由 `QueuedMessages.vue` 显示在输入框上方。撤回后内容放回空的输入框。
+- `delivered` 的消息按读到的时间排在对话里；`undelivered` 的可以重新发送或删除，重新发送不走“重新生成”。
+
 ## 知识库
 
 - 页面在 `views/KnowledgeView.vue`，地址是 `/knowledge/:baseId`。有资料在处理时定时查询，全部处理完就停止。

@@ -7,6 +7,7 @@ from typing import Any
 import grpc
 
 from application.events import HumanConfirmationService
+from application.execution.guidance import GuidanceService
 from application.runs.answers import QuestionAnswerService
 from application.runs.request import RunRequest
 from application.runs.service import RunService
@@ -19,6 +20,10 @@ Context = grpc.aio.ServicerContext
 RATING_NAMES = {run_pb2.RUN_RATING_UNSPECIFIED: "", run_pb2.RUN_RATING_GOOD: "good", run_pb2.RUN_RATING_BAD: "bad"}
 
 
+def _message_status(status: str) -> run_pb2.RunMessageStatus:
+    return run_pb2.RunMessageStatus.Value(f"RUN_MESSAGE_STATUS_{status.upper()}")
+
+
 def _knowledge_scope(options: run_pb2.RunOptions) -> dict[str, Any] | None:
     if not options.HasField("knowledge"):
         return None
@@ -26,8 +31,9 @@ def _knowledge_scope(options: run_pb2.RunOptions) -> dict[str, Any] | None:
 
 
 class RunServicer(run_pb2_grpc.RunServiceServicer):
-    def __init__(self, runs: RunService, confirmations: HumanConfirmationService, answers: QuestionAnswerService):
-        self._runs, self._confirmations, self._answers = runs, confirmations, answers
+    def __init__(self, runs: RunService, confirmations: HumanConfirmationService, answers: QuestionAnswerService,
+                 guidance: GuidanceService):
+        self._runs, self._confirmations, self._answers, self._guidance = runs, confirmations, answers, guidance
 
     async def StartRun(self, request: run_pb2.StartRunRequest, context: Context) -> run_pb2.StartRunResponse:
         if request.mode not in MODE_NAMES:
@@ -80,6 +86,18 @@ class RunServicer(run_pb2_grpc.RunServiceServicer):
                                  context: Context) -> run_pb2.GetContextSnapshotResponse:
         item = await self._runs.context_snapshot(request.run_id, request.agent_id)
         return run_pb2.GetContextSnapshotResponse(item=struct(item))
+
+    async def SendRunMessage(self, request: run_pb2.SendRunMessageRequest,
+                             context: Context) -> run_pb2.SendRunMessageResponse:
+        status = await self._guidance.send(
+            request.run_id, message_id=request.message_id, text=request.text,
+            file_ids=[item.file_id for item in request.input_files], source=request.source)
+        return run_pb2.SendRunMessageResponse(status=_message_status(status))
+
+    async def WithdrawRunMessage(self, request: run_pb2.WithdrawRunMessageRequest,
+                                 context: Context) -> run_pb2.WithdrawRunMessageResponse:
+        status = await self._guidance.withdraw(request.run_id, request.message_id)
+        return run_pb2.WithdrawRunMessageResponse(status=_message_status(status))
 
     async def RateRun(self, request: run_pb2.RateRunRequest, context: Context) -> run_pb2.RateRunResponse:
         if request.rating not in RATING_NAMES:

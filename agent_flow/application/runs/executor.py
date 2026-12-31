@@ -11,6 +11,7 @@ from typing import Any, Protocol
 from application.events import RunEvents
 from application.execution.assembler import AgentAssembler
 from application.execution.executor import AgentExecutionService
+from application.execution.images import with_image_references
 from application.execution.planning import AgentPlanCrew, PlanProgress
 from application.execution.questions import SystemQuestions
 from application.memory.coordinator import RunMemoryCoordinator
@@ -106,6 +107,7 @@ class RunExecutor:
                         images: list[ImageReference]) -> dict[str, Any]:
         lead = self._assembler.build(self._agents.definition(record["lead_agent_id"]), scope, history=record["history"],
                                      lead=True)
+        lead.guidance = []
         available = [self._agents.definition(agent_id) for agent_id in record["available_agent_ids"]]
         # 没有可选对象时仍可以请临时智能体。
         lead.delegation = DelegationScope(available, required=record["required_agent_ids"],
@@ -121,8 +123,7 @@ class RunExecutor:
     async def _run_plan(self, record: dict[str, Any], scope: RunScope, prompt: str,
                         images: list[ImageReference]) -> dict[str, Any]:
         planner, executors = self._plan_agents(record, scope)
-        if images:
-            prompt += "\n\n图片引用：\n" + "\n".join(f"- {ref.kind}: {ref.value}" for ref in images)
+        prompt = with_image_references(prompt, images)
         progress = PlanProgress(record["run_id"], self._states, self._events)
         crew = AgentPlanCrew(self._runner, self._executor, self._model, self._events, self._observer, progress)
         orchestrator = PlanOrchestrator(
@@ -143,7 +144,9 @@ class RunExecutor:
                      for item in members if item.agent_type == "executor"}
         if not executors:
             raise ValueError("计划模式至少需要一个执行者")
-        return self._assembler.build(lead, scope, history=record["history"]), executors
+        planner = self._assembler.build(lead, scope, history=record["history"])
+        planner.guidance = []
+        return planner, executors
 
     async def _close(self, run_id: str, changes: dict[str, Any], event: str, payload: dict[str, Any]) -> None:
         await self._states.update(run_id, {**changes, "finished_at": time.time()})

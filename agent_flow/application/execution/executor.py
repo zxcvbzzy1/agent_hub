@@ -4,6 +4,7 @@ from __future__ import annotations
 import logging
 from collections.abc import Sequence
 
+from application.execution.images import load_agent_images, with_image_references
 from application.ports.agents import AgentRunner, ImageRuntime
 from domain.agent.agent import Agent
 from domain.agent.images import ImageReference
@@ -20,9 +21,7 @@ class AgentExecutionService:
     async def execute(self, agent: Agent, prompt: str, *, images: Sequence[ImageReference] = (),
                       keep_history: bool = True) -> str:
         """返回最终结果，失败时抛出异常。"""
-        if images:
-            references = "\n".join(f"- {ref.kind}: {ref.value}" for ref in images)
-            prompt = f"{prompt}\n\n图片引用：\n{references}"
+        prompt = with_image_references(prompt, images)
         agent.begin(prompt, keep_history=keep_history)
         if agent.skill_recall_enabled:
             self._recall_skills(agent, prompt)
@@ -33,10 +32,7 @@ class AgentExecutionService:
         return agent.states["final"]
 
     async def load_images(self, agent: Agent, images: Sequence[ImageReference]) -> None:
-        """加载后的图片从下一次推理开始可见。"""
-        pending = [ref for ref in dict.fromkeys(images) if ref not in agent.image_files]
-        file_ids = await self._images.load(pending, agent.work_path)
-        agent.image_files.update(zip(pending, file_ids))
+        await load_agent_images(self._images, agent, images)
 
     def _recall_skills(self, agent: Agent, prompt: str) -> None:
         try:

@@ -135,20 +135,22 @@ func (s *Service) previous(c *domain.Ctx) (*Run, error) {
 	return &Run{data: record}, nil
 }
 
-// UseActive 在消息已经有进行中的任务时，直接使用它并结束流程。
-func (s *Service) UseActive(c *domain.Ctx) error {
+// UseExisting 在消息已经有进行中的任务，或者已经在别的任务里读过时，直接使用那个任务。
+func (s *Service) UseExisting(c *domain.Ctx) error {
 	run, err := s.previous(c)
-	if err != nil || run == nil || !run.Active() {
+	if err != nil || run == nil {
 		return err
 	}
-	c.Task.Run = run
-	return domain.ErrDone
+	if run.Active() || run.MessageID() != c.Chat.Message.ID() {
+		c.Task.Run = run
+	}
+	return nil
 }
 
-// CheckIdle 确认上一次任务已经结束，才能重新生成。
+// CheckIdle 确认会话里没有进行中的任务，才能重新生成。
 func (s *Service) CheckIdle(c *domain.Ctx) error {
-	run, err := s.previous(c)
-	if err == nil && run != nil && run.Active() {
+	run, err := s.Active(c, c.Request.ConversationID)
+	if err == nil && run != nil {
 		return fault.Conflict("任务还在进行，请先取消")
 	}
 	return err
@@ -201,9 +203,9 @@ func (s *Service) Create(c *domain.Ctx) error {
 	return nil
 }
 
-// UseExisting 是 Create 的退回：同一条消息被同时启动两次时，删除没有用上的任务，改用先关联的那一个。
+// UseWinner 是 Create 的退回：同一条消息被同时启动两次时，删除没有用上的任务，改用先关联的那一个。
 // 其他失败保留任务，由后台继续启动。
-func (s *Service) UseExisting(c *domain.Ctx) error {
+func (s *Service) UseWinner(c *domain.Ctx) error {
 	run, err := RunOf(c)
 	if err != nil {
 		return err

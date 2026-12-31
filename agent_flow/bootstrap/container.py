@@ -15,6 +15,7 @@ from application.execution.compaction import ContextCompactor
 from application.execution.context_snapshot import ContextSnapshots
 from application.execution.delegation import DelegationService
 from application.execution.executor import AgentExecutionService
+from application.execution.guidance import GuidanceService
 from application.execution.model_calls import ModelCallReporter
 from application.execution.questions import SystemQuestions
 from application.memory.commands import MemoryCommandService
@@ -152,8 +153,10 @@ class Container:
         text = StreamingTextModel(self.models, calls, observer)
         images = ImageRuntime(self.models.vision, resolve_upload=self.inputs.exposed_path,
                               keep=self.recorder.keep_image)
+        self.guidance = GuidanceService(self.runtime, self.events, self.runs, self.inputs, images)
         runner = build_agent_runner(self._mode, models=self.models, calls=calls, tools=self.invoker, observer=observer,
-                                    recorder=self.recorder, max_turns=limits.max_turns, tracing=bool(self.settings.langfuse.base_url))
+                                    recorder=self.recorder, guidance=self.guidance, max_turns=limits.max_turns,
+                                    tracing=bool(self.settings.langfuse.base_url))
         executor = AgentExecutionService(runner, images, self.retriever)
         assembler = AgentAssembler(self.contexts, ContextCompactor(text, self.events))
         self._register_tools(executor, DelegationService(assembler, executor, self.events, observer))
@@ -185,8 +188,8 @@ class Container:
 
     def services(self) -> Services:
         return Services(
-            runs=self.run_service, confirmations=self.confirmations, permissions=self.permissions,
-            agents=self.agents, contexts=self.contexts,
+            runs=self.run_service, guidance=self.guidance, confirmations=self.confirmations,
+            permissions=self.permissions, agents=self.agents, contexts=self.contexts,
             answers=QuestionAnswerService(self.runs, self.inputs, self.confirmations),
             skills=self.skills, knowledge=self.knowledge.service, retriever=self.knowledge.retriever,
             memory=self.memory_management, performance=self.performance, training=self.training, workspaces=self.workspaces,

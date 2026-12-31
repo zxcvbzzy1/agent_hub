@@ -11,6 +11,7 @@ from application.catalog.agents import AgentCatalogService
 from application.catalog.skills import SkillService
 from application.contexts.service import ContextService
 from application.events import HumanConfirmationService
+from application.execution.guidance import GuidanceService
 from application.knowledge.retrieval import KnowledgeRetriever
 from application.knowledge.service import KnowledgeService
 from application.memory.management import MemoryManagementService
@@ -62,6 +63,7 @@ class Services:
     confirmations: HumanConfirmationService
     permissions: PermissionService
     answers: QuestionAnswerService
+    guidance: GuidanceService
     agents: AgentCatalogService
     contexts: ContextService
     skills: SkillService
@@ -96,7 +98,7 @@ class RpcServer:
 
     def _register(self, item: Services) -> None:
         server = self._server
-        run_pb2_grpc.add_RunServiceServicer_to_server(RunServicer(item.runs, item.confirmations, item.answers), server)
+        run_pb2_grpc.add_RunServiceServicer_to_server(RunServicer(item.runs, item.confirmations, item.answers, item.guidance), server)
         catalog_pb2_grpc.add_CatalogServiceServicer_to_server(
             CatalogServicer(item.agents, item.contexts, item.runs), server)
         knowledge_pb2_grpc.add_KnowledgeServiceServicer_to_server(KnowledgeServicer(item.knowledge, item.retriever), server)

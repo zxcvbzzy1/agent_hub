@@ -115,6 +115,9 @@ class MongoRuns(_Collection):
     def annotate(self, run_id: str, changes: Record) -> None:
         self._store.update_one(self.collection, {"run_id": run_id}, changes)
 
+    def add_guidance(self, run_id: str, item: Record) -> None:
+        self._store.update_operators(self.collection, {"run_id": run_id, "status": ACTIVE}, {"$push": {"guidance": item}})
+
     def save_context_usage(self, run_id: str, agent_id: str, section: str, payload: Record) -> bool:
         # 编号可能包含点号，转成十六进制后才能作为字段名。
         field = f"context_usage.{agent_id.encode().hex()}.{section}"

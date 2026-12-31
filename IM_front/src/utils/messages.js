@@ -26,10 +26,17 @@ export function regenerateTarget(message) {
   return RETRYABLE.has(message.status) ? message.message_id : ''
 }
 
+/** 晚到的排队状态不能覆盖已经读到或已经开始执行的消息。重新发送时会有更晚的时间。 */
+export function isStale(saved, incoming) {
+  return incoming.status === 'queued' && Boolean(saved) && saved.status !== 'queued' && incoming.created_at <= saved.created_at
+}
+
 export function statusTag(status) {
   return {
     pending: { label: '等待执行', color: 'default' }, running: { label: '执行中', color: 'processing' },
     failed: { label: '失败', color: 'error' }, cancelled: { label: '已取消', color: 'warning' },
+    // 任务进行中发送的消息
+    delivered: { label: '运行中发送', color: 'default' }, undelivered: { label: '未送达', color: 'warning' },
   }[status] || null
 }
 

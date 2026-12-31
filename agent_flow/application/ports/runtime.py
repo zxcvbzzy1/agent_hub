@@ -56,6 +56,24 @@ class ExecutionControl(Protocol):
     async def retry(self, operation: Callable[[], Awaitable[Any]], *, revalidate: bool = False) -> Any: ...
 
 
+class RunInbox(Protocol):
+    """发给一次运行、还没有读到的消息。"""
+
+    async def send_message(self, run_id: str, item: State) -> str:
+        """入队并返回消息的状态：queued、delivered、withdrawn 或 closed。运行还没有开始时返回空。重复发送不会重复入队。"""
+        ...
+
+    async def withdraw_message(self, run_id: str, message_id: str) -> str:
+        """返回撤回之后的状态，含义同上。还没有送到的消息撤回后，也不能再入队。"""
+        ...
+
+    async def take_messages(self, run_id: str, batch: str) -> list[State]:
+        """取出全部消息。没有收到结果时用相同的 batch 重试，会得到同一批。"""
+        ...
+
+    async def retry(self, operation: Callable[[], Awaitable[Any]], *, revalidate: bool = False) -> Any: ...
+
+
 class ConfirmationStore(Protocol):
     async def save_confirmation(self, item: State) -> Any: ...
 

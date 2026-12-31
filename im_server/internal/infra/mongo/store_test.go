@@ -10,6 +10,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"agenthub/internal/infra/interfaces"
+	"agenthub/internal/shared/clock"
 	"agenthub/internal/shared/fault"
 )
 
@@ -74,15 +75,48 @@ func TestClientIDIsUniquePerSender(t *testing.T) {
 func TestAssignRunIsAtomic(t *testing.T) {
 	store := NewMessages(connect(t))
 	require.NoError(t, store.Insert(t.Context(), interfaces.MessageRecord{ID: "m"}))
-	first, err := store.AssignRun(t.Context(), "m", "", "r1", "pending")
+	first, err := store.AssignRun(t.Context(), "m", "", interfaces.Placement{RunID: "r1", Status: "pending"})
 	require.NoError(t, err)
-	second, err := store.AssignRun(t.Context(), "m", "", "r2", "pending")
+	second, err := store.AssignRun(t.Context(), "m", "", interfaces.Placement{RunID: "r2", Status: "pending"})
 	require.NoError(t, err)
 	assert.Equal(t, []bool{true, false}, []bool{first, second})
 	require.NoError(t, store.SetRunStatus(t.Context(), "m", "r2", "failed"))
 	saved, err := store.Get(t.Context(), "m")
 	require.NoError(t, err)
 	assert.Equal(t, "pending", saved.Status, "旧任务不能修改已经换了任务的消息")
+}
+
+func TestQueuedMessages(t *testing.T) {
+	store := NewMessages(connect(t))
+	for id, at := range map[string]clock.Seconds{"b": 2, "a": 1, "c": 3} {
+		require.NoError(t, store.Insert(t.Context(), interfaces.MessageRecord{ID: id, ConversationID: "c1", RunID: "r",
+			Status: interfaces.MessageQueued, CreatedAt: at}))
+	}
+	moved, err := store.AssignRun(t.Context(), "a", "r", interfaces.Placement{RunID: "r", Status: "delivered", CreatedAt: 9})
+	require.NoError(t, err)
+	assert.True(t, moved)
+	queued, err := store.ListQueued(t.Context(), "c1")
+	require.NoError(t, err)
+	require.Len(t, queued, 2)
+	assert.Equal(t, []string{"b", "c"}, []string{queued[0].ID, queued[1].ID})
+	page, _, err := store.ListWindow(t.Context(), "c1", "", 10)
+	require.NoError(t, err)
+	assert.Equal(t, "a", page[2].ID, "读到的消息按读到的时间排列")
+	ids, err := store.QueuedConversations(t.Context())
+	require.NoError(t, err)
+	assert.Equal(t, []string{"c1"}, ids)
+}
+
+func TestFindActiveRun(t *testing.T) {
+	store := NewRuns(connect(t))
+	for id, status := range map[string]string{"done": interfaces.RunFinished, "now": interfaces.RunRunning} {
+		require.NoError(t, store.Insert(t.Context(), interfaces.RunRecord{ID: id, ConversationID: "c", Status: status}))
+	}
+	found, err := store.FindActive(t.Context(), "c")
+	require.NoError(t, err)
+	assert.Equal(t, "now", found.ID)
+	_, err = store.FindActive(t.Context(), "other")
+	assert.True(t, fault.Is(err, fault.KindNotFound))
 }
 
 func TestConversationVisibility(t *testing.T) {
