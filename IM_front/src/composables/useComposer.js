@@ -16,11 +16,13 @@ export function useComposer(chat, files) {
 
   // 新会话在第一次发送或导入目录时才创建，草稿随之移到新会话。
   async function ensureConversation() {
-    if (chat.conversation) return chat.conversation.conversation_id
-    const current = draft.value
-    const id = await chat.create(clip(current.text.trim().replace(/\s+/g, ' '), TITLE_LENGTH))
-    files.moveDraft(current, chat.scopeKey)
-    return id
+    if (!chat.conversation) {
+      const current = draft.value
+      await chat.create(clip(current.text.trim().replace(/\s+/g, ' '), TITLE_LENGTH))
+      files.moveDraft(current, chat.scopeKey)
+    }
+    await chat.saveDraftAccess()
+    return chat.conversation.conversation_id
   }
 
   const candidates = computed(() => {

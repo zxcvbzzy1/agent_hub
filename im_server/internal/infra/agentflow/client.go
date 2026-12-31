@@ -68,6 +68,7 @@ const retryPolicy = `{"methodConfig":[{"name":[
 {"service":"agentflow.v1.MetricsService","method":"GetModelPerformance"},
 {"service":"agentflow.v1.PermissionService","method":"ApproveForConversation"},
 {"service":"agentflow.v1.PermissionService","method":"ListPermissions"},
+{"service":"agentflow.v1.PermissionService","method":"UpdatePermissions"},
 {"service":"agentflow.v1.PermissionService","method":"RevokePermission"},
 {"service":"agentflow.v1.PermissionService","method":"CopyPermissions"},
 {"service":"agentflow.v1.PermissionService","method":"DeletePermissions"},

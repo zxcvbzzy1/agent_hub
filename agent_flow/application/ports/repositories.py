@@ -91,12 +91,16 @@ class WorkspaceRepository(Protocol):
 
 
 class PermissionRepository(Protocol):
-    """每个会话一条记录，items 是已经允许的操作。"""
+    """每个会话一条记录：items 是已经允许的操作，full_access 是完全访问，tools 是工具名单。"""
 
     def get(self, conversation_id: str) -> Record | None: ...
 
-    def create(self, conversation_id: str, items: list[Record]) -> None:
+    def create(self, conversation_id: str, fields: Record) -> None:
         """已经有记录时不修改。"""
+        ...
+
+    def update(self, conversation_id: str, full_access: bool | None, tools: dict[str, str]) -> None:
+        """只修改给出的部分。规则为空表示删除这个工具的设置。"""
         ...
 
     def add(self, conversation_id: str, item: Record) -> None:

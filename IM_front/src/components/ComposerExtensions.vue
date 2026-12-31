@@ -7,15 +7,20 @@ import KnowledgeScope from './knowledge/KnowledgeScope.vue'
 const props = defineProps({
   items: { type: Array, default: () => [] }, targetKey: String, disabled: Boolean,
   active: { type: Boolean, default: true },
-  mode: { type: String, default: 'react' }, memoryEnabled: Boolean, saving: Boolean, workspacePath: { type: String, default: '' },
+  mode: { type: String, default: 'react' }, fullAccess: Boolean, memoryEnabled: Boolean, saving: Boolean, workspacePath: { type: String, default: '' },
   knowledge: { type: Object, default: undefined },
   importing: Boolean, importProgress: { type: Number, default: 0 },
 })
-defineEmits(['upload', 'reuse', 'remove', 'retry', 'mode-change', 'memory-change', 'save-path', 'knowledge-change', 'import-drop', 'import-files', 'cancel-import'])
+defineEmits(['upload', 'reuse', 'remove', 'retry', 'mode-change', 'access-change', 'memory-change', 'save-path', 'knowledge-change', 'import-drop', 'import-files', 'cancel-import'])
 // “直接处理”是默认方式，选了“先做计划”才在“+”旁边显示标签。
 const modes = [
   { value: 'react', label: '直接处理', hint: '边做边决定，需要时请其他智能体参与' },
   { value: 'plan', label: '先做计划', hint: '先列出步骤，再由各个智能体执行' },
+]
+// 对会话里所有带审批的工具有效。打开完全访问后，“+”旁边一直显示标签。
+const accesses = [
+  { value: false, label: '逐项询问', hint: '高危命令、部署等操作先由你确认' },
+  { value: true, label: '完全访问', hint: '不再询问，高危命令也直接执行。设为“每次审批”的工具除外' },
 ]
 const folderPicker = ref(null)
 const workspaceOpen = ref(false)
@@ -60,6 +65,14 @@ onUnmounted(() => document.removeEventListener('keydown', escape, true))
               <CheckOutlined v-if="mode === item.value" />
             </button>
           </section>
+          <section role="radiogroup" aria-label="工具权限">
+            <div class="menu-title">工具权限</div>
+            <button v-for="item in accesses" :key="item.label" type="button" class="menu-row mode-row" role="radio" :class="{ active: fullAccess === item.value }"
+              :aria-checked="fullAccess === item.value" :disabled="locked" @click="fullAccess !== item.value && $emit('access-change', item.value)">
+              <span class="menu-main"><strong>{{ item.label }}</strong><small>{{ item.hint }}</small></span>
+              <CheckOutlined v-if="fullAccess === item.value" />
+            </button>
+          </section>
           <section>
             <div class="menu-title">附件</div>
             <ChatAttachments :items="items" :target-key="targetKey" :disabled="disabled" :active="active"
@@ -100,6 +113,9 @@ onUnmounted(() => document.removeEventListener('keydown', escape, true))
     <button v-if="mode === 'plan'" type="button" class="plan-chip" :disabled="locked" title="改回直接处理" aria-label="取消先做计划，改回直接处理" @click="$emit('mode-change', 'react')">
       先做计划<CloseOutlined />
     </button>
+    <button v-if="fullAccess" type="button" class="plan-chip access-chip" :disabled="locked" title="改回逐项询问" aria-label="关闭完全访问，改回逐项询问" @click="$emit('access-change', false)">
+      完全访问<CloseOutlined />
+    </button>
     <span v-if="hint" class="attachment-hint" role="status">{{ hint }}</span>
   </div>
 </template>
@@ -110,6 +126,7 @@ onUnmounted(() => document.removeEventListener('keydown', escape, true))
 .attachment-count { color: var(--muted); font-size: 12px; }
 .attachment-hint { color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
 .plan-chip { display: inline-flex; align-items: center; gap: 8px; height: 32px; padding: 0 10px; border: 0; border-radius: var(--radius-sm); background: var(--accent-soft); color: var(--accent); font-size: 13px; font-weight: 600; white-space: nowrap; cursor: pointer; }
+.access-chip { background: var(--warning-soft); color: var(--warning); }
 .plan-chip :deep(.anticon) { font-size: 10px; }
 .plan-chip:disabled, .menu-row:disabled { cursor: not-allowed; opacity: 0.6; }
 .composer-extension-panel { width: 320px; max-width: calc(100vw - 48px); max-height: min(620px, 72vh); overflow-y: auto; color: var(--text); }

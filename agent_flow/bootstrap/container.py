@@ -109,7 +109,8 @@ class Container:
         self.events = RunEvents(self.runtime, self.runs)
         self.registry = ToolRegistry()
         self.confirmations = HumanConfirmationService(self.runtime, self.events, self.runs)
-        self.permissions = PermissionService(MongoPermissions(self.store), self.confirmations)
+        self.permissions = PermissionService(
+            MongoPermissions(self.store), self.confirmations, lambda name: self.registry.get(name) is not None)
         self.invoker = ToolInvoker(self.registry, self.events, self.confirmations, self.permissions, self.observer)
         self._build_catalog()
         self._build_workspaces()

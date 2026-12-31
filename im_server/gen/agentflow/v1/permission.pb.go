@@ -165,6 +165,8 @@ func (x *ListPermissionsRequest) GetConversationId() string {
 type ListPermissionsResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Items         []*structpb.Struct     `protobuf:"bytes,1,rep,name=items,proto3" json:"items,omitempty"`
+	FullAccess    bool                   `protobuf:"varint,2,opt,name=full_access,json=fullAccess,proto3" json:"full_access,omitempty"`
+	Tools         map[string]string      `protobuf:"bytes,3,rep,name=tools,proto3" json:"tools,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"` // 工具名称 → allow（不审批）或 ask（每次审批）
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -206,6 +208,124 @@ func (x *ListPermissionsResponse) GetItems() []*structpb.Struct {
 	return nil
 }
 
+func (x *ListPermissionsResponse) GetFullAccess() bool {
+	if x != nil {
+		return x.FullAccess
+	}
+	return false
+}
+
+func (x *ListPermissionsResponse) GetTools() map[string]string {
+	if x != nil {
+		return x.Tools
+	}
+	return nil
+}
+
+type UpdatePermissionsRequest struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	ConversationId string                 `protobuf:"bytes,1,opt,name=conversation_id,json=conversationId,proto3" json:"conversation_id,omitempty"`
+	RunId          string                 `protobuf:"bytes,2,opt,name=run_id,json=runId,proto3" json:"run_id,omitempty"` // 会话里进行中的任务，没有时为空。修改后已经允许的等待项一起通过
+	FullAccess     *bool                  `protobuf:"varint,3,opt,name=full_access,json=fullAccess,proto3,oneof" json:"full_access,omitempty"`
+	Tools          map[string]string      `protobuf:"bytes,4,rep,name=tools,proto3" json:"tools,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"` // 规则为空表示移出名单
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *UpdatePermissionsRequest) Reset() {
+	*x = UpdatePermissionsRequest{}
+	mi := &file_agentflow_v1_permission_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpdatePermissionsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpdatePermissionsRequest) ProtoMessage() {}
+
+func (x *UpdatePermissionsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_agentflow_v1_permission_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpdatePermissionsRequest.ProtoReflect.Descriptor instead.
+func (*UpdatePermissionsRequest) Descriptor() ([]byte, []int) {
+	return file_agentflow_v1_permission_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *UpdatePermissionsRequest) GetConversationId() string {
+	if x != nil {
+		return x.ConversationId
+	}
+	return ""
+}
+
+func (x *UpdatePermissionsRequest) GetRunId() string {
+	if x != nil {
+		return x.RunId
+	}
+	return ""
+}
+
+func (x *UpdatePermissionsRequest) GetFullAccess() bool {
+	if x != nil && x.FullAccess != nil {
+		return *x.FullAccess
+	}
+	return false
+}
+
+func (x *UpdatePermissionsRequest) GetTools() map[string]string {
+	if x != nil {
+		return x.Tools
+	}
+	return nil
+}
+
+type UpdatePermissionsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UpdatePermissionsResponse) Reset() {
+	*x = UpdatePermissionsResponse{}
+	mi := &file_agentflow_v1_permission_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpdatePermissionsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpdatePermissionsResponse) ProtoMessage() {}
+
+func (x *UpdatePermissionsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_agentflow_v1_permission_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpdatePermissionsResponse.ProtoReflect.Descriptor instead.
+func (*UpdatePermissionsResponse) Descriptor() ([]byte, []int) {
+	return file_agentflow_v1_permission_proto_rawDescGZIP(), []int{5}
+}
+
 type RevokePermissionRequest struct {
 	state          protoimpl.MessageState `protogen:"open.v1"`
 	ConversationId string                 `protobuf:"bytes,1,opt,name=conversation_id,json=conversationId,proto3" json:"conversation_id,omitempty"`
@@ -216,7 +336,7 @@ type RevokePermissionRequest struct {
 
 func (x *RevokePermissionRequest) Reset() {
 	*x = RevokePermissionRequest{}
-	mi := &file_agentflow_v1_permission_proto_msgTypes[4]
+	mi := &file_agentflow_v1_permission_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -228,7 +348,7 @@ func (x *RevokePermissionRequest) String() string {
 func (*RevokePermissionRequest) ProtoMessage() {}
 
 func (x *RevokePermissionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_agentflow_v1_permission_proto_msgTypes[4]
+	mi := &file_agentflow_v1_permission_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -241,7 +361,7 @@ func (x *RevokePermissionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RevokePermissionRequest.ProtoReflect.Descriptor instead.
 func (*RevokePermissionRequest) Descriptor() ([]byte, []int) {
-	return file_agentflow_v1_permission_proto_rawDescGZIP(), []int{4}
+	return file_agentflow_v1_permission_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *RevokePermissionRequest) GetConversationId() string {
@@ -266,7 +386,7 @@ type RevokePermissionResponse struct {
 
 func (x *RevokePermissionResponse) Reset() {
 	*x = RevokePermissionResponse{}
-	mi := &file_agentflow_v1_permission_proto_msgTypes[5]
+	mi := &file_agentflow_v1_permission_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -278,7 +398,7 @@ func (x *RevokePermissionResponse) String() string {
 func (*RevokePermissionResponse) ProtoMessage() {}
 
 func (x *RevokePermissionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_agentflow_v1_permission_proto_msgTypes[5]
+	mi := &file_agentflow_v1_permission_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -291,7 +411,7 @@ func (x *RevokePermissionResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RevokePermissionResponse.ProtoReflect.Descriptor instead.
 func (*RevokePermissionResponse) Descriptor() ([]byte, []int) {
-	return file_agentflow_v1_permission_proto_rawDescGZIP(), []int{5}
+	return file_agentflow_v1_permission_proto_rawDescGZIP(), []int{7}
 }
 
 type CopyPermissionsRequest struct {
@@ -304,7 +424,7 @@ type CopyPermissionsRequest struct {
 
 func (x *CopyPermissionsRequest) Reset() {
 	*x = CopyPermissionsRequest{}
-	mi := &file_agentflow_v1_permission_proto_msgTypes[6]
+	mi := &file_agentflow_v1_permission_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -316,7 +436,7 @@ func (x *CopyPermissionsRequest) String() string {
 func (*CopyPermissionsRequest) ProtoMessage() {}
 
 func (x *CopyPermissionsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_agentflow_v1_permission_proto_msgTypes[6]
+	mi := &file_agentflow_v1_permission_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -329,7 +449,7 @@ func (x *CopyPermissionsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CopyPermissionsRequest.ProtoReflect.Descriptor instead.
 func (*CopyPermissionsRequest) Descriptor() ([]byte, []int) {
-	return file_agentflow_v1_permission_proto_rawDescGZIP(), []int{6}
+	return file_agentflow_v1_permission_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *CopyPermissionsRequest) GetSourceConversationId() string {
@@ -354,7 +474,7 @@ type CopyPermissionsResponse struct {
 
 func (x *CopyPermissionsResponse) Reset() {
 	*x = CopyPermissionsResponse{}
-	mi := &file_agentflow_v1_permission_proto_msgTypes[7]
+	mi := &file_agentflow_v1_permission_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -366,7 +486,7 @@ func (x *CopyPermissionsResponse) String() string {
 func (*CopyPermissionsResponse) ProtoMessage() {}
 
 func (x *CopyPermissionsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_agentflow_v1_permission_proto_msgTypes[7]
+	mi := &file_agentflow_v1_permission_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -379,7 +499,7 @@ func (x *CopyPermissionsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CopyPermissionsResponse.ProtoReflect.Descriptor instead.
 func (*CopyPermissionsResponse) Descriptor() ([]byte, []int) {
-	return file_agentflow_v1_permission_proto_rawDescGZIP(), []int{7}
+	return file_agentflow_v1_permission_proto_rawDescGZIP(), []int{9}
 }
 
 type DeletePermissionsRequest struct {
@@ -391,7 +511,7 @@ type DeletePermissionsRequest struct {
 
 func (x *DeletePermissionsRequest) Reset() {
 	*x = DeletePermissionsRequest{}
-	mi := &file_agentflow_v1_permission_proto_msgTypes[8]
+	mi := &file_agentflow_v1_permission_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -403,7 +523,7 @@ func (x *DeletePermissionsRequest) String() string {
 func (*DeletePermissionsRequest) ProtoMessage() {}
 
 func (x *DeletePermissionsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_agentflow_v1_permission_proto_msgTypes[8]
+	mi := &file_agentflow_v1_permission_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -416,7 +536,7 @@ func (x *DeletePermissionsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeletePermissionsRequest.ProtoReflect.Descriptor instead.
 func (*DeletePermissionsRequest) Descriptor() ([]byte, []int) {
-	return file_agentflow_v1_permission_proto_rawDescGZIP(), []int{8}
+	return file_agentflow_v1_permission_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *DeletePermissionsRequest) GetConversationId() string {
@@ -434,7 +554,7 @@ type DeletePermissionsResponse struct {
 
 func (x *DeletePermissionsResponse) Reset() {
 	*x = DeletePermissionsResponse{}
-	mi := &file_agentflow_v1_permission_proto_msgTypes[9]
+	mi := &file_agentflow_v1_permission_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -446,7 +566,7 @@ func (x *DeletePermissionsResponse) String() string {
 func (*DeletePermissionsResponse) ProtoMessage() {}
 
 func (x *DeletePermissionsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_agentflow_v1_permission_proto_msgTypes[9]
+	mi := &file_agentflow_v1_permission_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -459,7 +579,7 @@ func (x *DeletePermissionsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeletePermissionsResponse.ProtoReflect.Descriptor instead.
 func (*DeletePermissionsResponse) Descriptor() ([]byte, []int) {
-	return file_agentflow_v1_permission_proto_rawDescGZIP(), []int{9}
+	return file_agentflow_v1_permission_proto_rawDescGZIP(), []int{11}
 }
 
 var File_agentflow_v1_permission_proto protoreflect.FileDescriptor
@@ -473,9 +593,28 @@ const file_agentflow_v1_permission_proto_rawDesc = "" +
 	"\x1eApproveForConversationResponse\x12+\n" +
 	"\x04item\x18\x01 \x01(\v2\x17.google.protobuf.StructR\x04item\"A\n" +
 	"\x16ListPermissionsRequest\x12'\n" +
-	"\x0fconversation_id\x18\x01 \x01(\tR\x0econversationId\"H\n" +
+	"\x0fconversation_id\x18\x01 \x01(\tR\x0econversationId\"\xeb\x01\n" +
 	"\x17ListPermissionsResponse\x12-\n" +
-	"\x05items\x18\x01 \x03(\v2\x17.google.protobuf.StructR\x05items\"g\n" +
+	"\x05items\x18\x01 \x03(\v2\x17.google.protobuf.StructR\x05items\x12\x1f\n" +
+	"\vfull_access\x18\x02 \x01(\bR\n" +
+	"fullAccess\x12F\n" +
+	"\x05tools\x18\x03 \x03(\v20.agentflow.v1.ListPermissionsResponse.ToolsEntryR\x05tools\x1a8\n" +
+	"\n" +
+	"ToolsEntry\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\x93\x02\n" +
+	"\x18UpdatePermissionsRequest\x12'\n" +
+	"\x0fconversation_id\x18\x01 \x01(\tR\x0econversationId\x12\x15\n" +
+	"\x06run_id\x18\x02 \x01(\tR\x05runId\x12$\n" +
+	"\vfull_access\x18\x03 \x01(\bH\x00R\n" +
+	"fullAccess\x88\x01\x01\x12G\n" +
+	"\x05tools\x18\x04 \x03(\v21.agentflow.v1.UpdatePermissionsRequest.ToolsEntryR\x05tools\x1a8\n" +
+	"\n" +
+	"ToolsEntry\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01B\x0e\n" +
+	"\f_full_access\"\x1b\n" +
+	"\x19UpdatePermissionsResponse\"g\n" +
 	"\x17RevokePermissionRequest\x12'\n" +
 	"\x0fconversation_id\x18\x01 \x01(\tR\x0econversationId\x12#\n" +
 	"\rpermission_id\x18\x02 \x01(\tR\fpermissionId\"\x1a\n" +
@@ -486,10 +625,11 @@ const file_agentflow_v1_permission_proto_rawDesc = "" +
 	"\x17CopyPermissionsResponse\"C\n" +
 	"\x18DeletePermissionsRequest\x12'\n" +
 	"\x0fconversation_id\x18\x01 \x01(\tR\x0econversationId\"\x1b\n" +
-	"\x19DeletePermissionsResponse2\x91\x04\n" +
+	"\x19DeletePermissionsResponse2\xf7\x04\n" +
 	"\x11PermissionService\x12s\n" +
 	"\x16ApproveForConversation\x12+.agentflow.v1.ApproveForConversationRequest\x1a,.agentflow.v1.ApproveForConversationResponse\x12^\n" +
-	"\x0fListPermissions\x12$.agentflow.v1.ListPermissionsRequest\x1a%.agentflow.v1.ListPermissionsResponse\x12a\n" +
+	"\x0fListPermissions\x12$.agentflow.v1.ListPermissionsRequest\x1a%.agentflow.v1.ListPermissionsResponse\x12d\n" +
+	"\x11UpdatePermissions\x12&.agentflow.v1.UpdatePermissionsRequest\x1a'.agentflow.v1.UpdatePermissionsResponse\x12a\n" +
 	"\x10RevokePermission\x12%.agentflow.v1.RevokePermissionRequest\x1a&.agentflow.v1.RevokePermissionResponse\x12^\n" +
 	"\x0fCopyPermissions\x12$.agentflow.v1.CopyPermissionsRequest\x1a%.agentflow.v1.CopyPermissionsResponse\x12d\n" +
 	"\x11DeletePermissions\x12&.agentflow.v1.DeletePermissionsRequest\x1a'.agentflow.v1.DeletePermissionsResponseB'Z%agenthub/gen/agentflow/v1;agentflowv1b\x06proto3"
@@ -506,38 +646,46 @@ func file_agentflow_v1_permission_proto_rawDescGZIP() []byte {
 	return file_agentflow_v1_permission_proto_rawDescData
 }
 
-var file_agentflow_v1_permission_proto_msgTypes = make([]protoimpl.MessageInfo, 10)
+var file_agentflow_v1_permission_proto_msgTypes = make([]protoimpl.MessageInfo, 14)
 var file_agentflow_v1_permission_proto_goTypes = []any{
 	(*ApproveForConversationRequest)(nil),  // 0: agentflow.v1.ApproveForConversationRequest
 	(*ApproveForConversationResponse)(nil), // 1: agentflow.v1.ApproveForConversationResponse
 	(*ListPermissionsRequest)(nil),         // 2: agentflow.v1.ListPermissionsRequest
 	(*ListPermissionsResponse)(nil),        // 3: agentflow.v1.ListPermissionsResponse
-	(*RevokePermissionRequest)(nil),        // 4: agentflow.v1.RevokePermissionRequest
-	(*RevokePermissionResponse)(nil),       // 5: agentflow.v1.RevokePermissionResponse
-	(*CopyPermissionsRequest)(nil),         // 6: agentflow.v1.CopyPermissionsRequest
-	(*CopyPermissionsResponse)(nil),        // 7: agentflow.v1.CopyPermissionsResponse
-	(*DeletePermissionsRequest)(nil),       // 8: agentflow.v1.DeletePermissionsRequest
-	(*DeletePermissionsResponse)(nil),      // 9: agentflow.v1.DeletePermissionsResponse
-	(*structpb.Struct)(nil),                // 10: google.protobuf.Struct
+	(*UpdatePermissionsRequest)(nil),       // 4: agentflow.v1.UpdatePermissionsRequest
+	(*UpdatePermissionsResponse)(nil),      // 5: agentflow.v1.UpdatePermissionsResponse
+	(*RevokePermissionRequest)(nil),        // 6: agentflow.v1.RevokePermissionRequest
+	(*RevokePermissionResponse)(nil),       // 7: agentflow.v1.RevokePermissionResponse
+	(*CopyPermissionsRequest)(nil),         // 8: agentflow.v1.CopyPermissionsRequest
+	(*CopyPermissionsResponse)(nil),        // 9: agentflow.v1.CopyPermissionsResponse
+	(*DeletePermissionsRequest)(nil),       // 10: agentflow.v1.DeletePermissionsRequest
+	(*DeletePermissionsResponse)(nil),      // 11: agentflow.v1.DeletePermissionsResponse
+	nil,                                    // 12: agentflow.v1.ListPermissionsResponse.ToolsEntry
+	nil,                                    // 13: agentflow.v1.UpdatePermissionsRequest.ToolsEntry
+	(*structpb.Struct)(nil),                // 14: google.protobuf.Struct
 }
 var file_agentflow_v1_permission_proto_depIdxs = []int32{
-	10, // 0: agentflow.v1.ApproveForConversationResponse.item:type_name -> google.protobuf.Struct
-	10, // 1: agentflow.v1.ListPermissionsResponse.items:type_name -> google.protobuf.Struct
-	0,  // 2: agentflow.v1.PermissionService.ApproveForConversation:input_type -> agentflow.v1.ApproveForConversationRequest
-	2,  // 3: agentflow.v1.PermissionService.ListPermissions:input_type -> agentflow.v1.ListPermissionsRequest
-	4,  // 4: agentflow.v1.PermissionService.RevokePermission:input_type -> agentflow.v1.RevokePermissionRequest
-	6,  // 5: agentflow.v1.PermissionService.CopyPermissions:input_type -> agentflow.v1.CopyPermissionsRequest
-	8,  // 6: agentflow.v1.PermissionService.DeletePermissions:input_type -> agentflow.v1.DeletePermissionsRequest
-	1,  // 7: agentflow.v1.PermissionService.ApproveForConversation:output_type -> agentflow.v1.ApproveForConversationResponse
-	3,  // 8: agentflow.v1.PermissionService.ListPermissions:output_type -> agentflow.v1.ListPermissionsResponse
-	5,  // 9: agentflow.v1.PermissionService.RevokePermission:output_type -> agentflow.v1.RevokePermissionResponse
-	7,  // 10: agentflow.v1.PermissionService.CopyPermissions:output_type -> agentflow.v1.CopyPermissionsResponse
-	9,  // 11: agentflow.v1.PermissionService.DeletePermissions:output_type -> agentflow.v1.DeletePermissionsResponse
-	7,  // [7:12] is the sub-list for method output_type
-	2,  // [2:7] is the sub-list for method input_type
-	2,  // [2:2] is the sub-list for extension type_name
-	2,  // [2:2] is the sub-list for extension extendee
-	0,  // [0:2] is the sub-list for field type_name
+	14, // 0: agentflow.v1.ApproveForConversationResponse.item:type_name -> google.protobuf.Struct
+	14, // 1: agentflow.v1.ListPermissionsResponse.items:type_name -> google.protobuf.Struct
+	12, // 2: agentflow.v1.ListPermissionsResponse.tools:type_name -> agentflow.v1.ListPermissionsResponse.ToolsEntry
+	13, // 3: agentflow.v1.UpdatePermissionsRequest.tools:type_name -> agentflow.v1.UpdatePermissionsRequest.ToolsEntry
+	0,  // 4: agentflow.v1.PermissionService.ApproveForConversation:input_type -> agentflow.v1.ApproveForConversationRequest
+	2,  // 5: agentflow.v1.PermissionService.ListPermissions:input_type -> agentflow.v1.ListPermissionsRequest
+	4,  // 6: agentflow.v1.PermissionService.UpdatePermissions:input_type -> agentflow.v1.UpdatePermissionsRequest
+	6,  // 7: agentflow.v1.PermissionService.RevokePermission:input_type -> agentflow.v1.RevokePermissionRequest
+	8,  // 8: agentflow.v1.PermissionService.CopyPermissions:input_type -> agentflow.v1.CopyPermissionsRequest
+	10, // 9: agentflow.v1.PermissionService.DeletePermissions:input_type -> agentflow.v1.DeletePermissionsRequest
+	1,  // 10: agentflow.v1.PermissionService.ApproveForConversation:output_type -> agentflow.v1.ApproveForConversationResponse
+	3,  // 11: agentflow.v1.PermissionService.ListPermissions:output_type -> agentflow.v1.ListPermissionsResponse
+	5,  // 12: agentflow.v1.PermissionService.UpdatePermissions:output_type -> agentflow.v1.UpdatePermissionsResponse
+	7,  // 13: agentflow.v1.PermissionService.RevokePermission:output_type -> agentflow.v1.RevokePermissionResponse
+	9,  // 14: agentflow.v1.PermissionService.CopyPermissions:output_type -> agentflow.v1.CopyPermissionsResponse
+	11, // 15: agentflow.v1.PermissionService.DeletePermissions:output_type -> agentflow.v1.DeletePermissionsResponse
+	10, // [10:16] is the sub-list for method output_type
+	4,  // [4:10] is the sub-list for method input_type
+	4,  // [4:4] is the sub-list for extension type_name
+	4,  // [4:4] is the sub-list for extension extendee
+	0,  // [0:4] is the sub-list for field type_name
 }
 
 func init() { file_agentflow_v1_permission_proto_init() }
@@ -545,13 +693,14 @@ func file_agentflow_v1_permission_proto_init() {
 	if File_agentflow_v1_permission_proto != nil {
 		return
 	}
+	file_agentflow_v1_permission_proto_msgTypes[4].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_agentflow_v1_permission_proto_rawDesc), len(file_agentflow_v1_permission_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   10,
+			NumMessages:   14,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

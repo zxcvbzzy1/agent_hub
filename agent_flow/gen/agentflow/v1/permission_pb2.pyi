@@ -28,10 +28,44 @@ class ListPermissionsRequest(_message.Message):
     def __init__(self, conversation_id: _Optional[str] = ...) -> None: ...
 
 class ListPermissionsResponse(_message.Message):
-    __slots__ = ("items",)
+    __slots__ = ("items", "full_access", "tools")
+    class ToolsEntry(_message.Message):
+        __slots__ = ("key", "value")
+        KEY_FIELD_NUMBER: _ClassVar[int]
+        VALUE_FIELD_NUMBER: _ClassVar[int]
+        key: str
+        value: str
+        def __init__(self, key: _Optional[str] = ..., value: _Optional[str] = ...) -> None: ...
     ITEMS_FIELD_NUMBER: _ClassVar[int]
+    FULL_ACCESS_FIELD_NUMBER: _ClassVar[int]
+    TOOLS_FIELD_NUMBER: _ClassVar[int]
     items: _containers.RepeatedCompositeFieldContainer[_struct_pb2.Struct]
-    def __init__(self, items: _Optional[_Iterable[_Union[_struct_pb2.Struct, _Mapping]]] = ...) -> None: ...
+    full_access: bool
+    tools: _containers.ScalarMap[str, str]
+    def __init__(self, items: _Optional[_Iterable[_Union[_struct_pb2.Struct, _Mapping]]] = ..., full_access: _Optional[bool] = ..., tools: _Optional[_Mapping[str, str]] = ...) -> None: ...
+
+class UpdatePermissionsRequest(_message.Message):
+    __slots__ = ("conversation_id", "run_id", "full_access", "tools")
+    class ToolsEntry(_message.Message):
+        __slots__ = ("key", "value")
+        KEY_FIELD_NUMBER: _ClassVar[int]
+        VALUE_FIELD_NUMBER: _ClassVar[int]
+        key: str
+        value: str
+        def __init__(self, key: _Optional[str] = ..., value: _Optional[str] = ...) -> None: ...
+    CONVERSATION_ID_FIELD_NUMBER: _ClassVar[int]
+    RUN_ID_FIELD_NUMBER: _ClassVar[int]
+    FULL_ACCESS_FIELD_NUMBER: _ClassVar[int]
+    TOOLS_FIELD_NUMBER: _ClassVar[int]
+    conversation_id: str
+    run_id: str
+    full_access: bool
+    tools: _containers.ScalarMap[str, str]
+    def __init__(self, conversation_id: _Optional[str] = ..., run_id: _Optional[str] = ..., full_access: _Optional[bool] = ..., tools: _Optional[_Mapping[str, str]] = ...) -> None: ...
+
+class UpdatePermissionsResponse(_message.Message):
+    __slots__ = ()
+    def __init__(self) -> None: ...
 
 class RevokePermissionRequest(_message.Message):
     __slots__ = ("conversation_id", "permission_id")

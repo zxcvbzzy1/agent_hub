@@ -78,7 +78,8 @@ type TaskFlows interface {
 
 // PermissionFlows 查看和撤销会话里已经允许的操作。
 type PermissionFlows interface {
-	ListPermissions(ctx context.Context, userID, conversationID string) ([]map[string]any, error)
+	ListPermissions(ctx context.Context, userID, conversationID string) (task.Permissions, error)
+	UpdatePermissions(ctx context.Context, userID, conversationID string, changes task.PermissionChanges) (task.Permissions, error)
 	RevokePermission(ctx context.Context, userID, conversationID, permissionID string) error
 }
 
