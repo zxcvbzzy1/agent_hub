@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { buildRunTrace, settleTrace } from './runTrace.js'
+import { agentTrace, buildRunTrace, settleTrace } from './runTrace.js'
 
 let sequence = 0
 const event = (time, name, payload = {}, agent = 'a') => ({ event_id: `e${++sequence}`, name, payload: { agent_name: agent, ...payload },
@@ -77,4 +77,14 @@ test('进行中的项画到现在，任务结束后不再变长', () => {
   assert.deepEqual([settled.end, settled.items[0].end, settled.items[0].live], [10, 10, true])
   const closed = buildRunTrace([event(0, 'llm.started', { call_id: 'c' }), event(4, 'workflow.finished')])
   assert.deepEqual([settleTrace(closed, 2000).end, settleTrace(closed, 2000).items[0].live], [4, false])
+})
+
+test('只看一个智能体时只留它的步骤，时间从它的第一步开始', () => {
+  const trace = settleTrace(buildRunTrace([
+    event(0, 'tool.called', { call_id: 'd', tool_name: 'delegate_agent' }, 'lead'), event(5, 'llm.started', { call_id: 'c' }, 'b'),
+    event(9, 'llm.completed', { call_id: 'c' }, 'b'), event(20, 'workflow.finished'),
+  ]), 0)
+  const view = agentTrace(trace, 'b')
+  assert.deepEqual([view.start, view.end, view.items.map(item => item.agentId)], [5, 9, ['b']])
+  assert.deepEqual(agentTrace(trace, 'none').items, [])
 })

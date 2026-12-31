@@ -6,7 +6,7 @@ import { axisTicks, clamp, clock, duration, stackItems } from '@/utils/traceScal
 const props = defineProps({
   trace: { type: Object, required: true }, lanes: { type: Array, required: true },
   scale: { type: Object, required: true }, folds: { type: Array, required: true }, range: { type: Object, required: true },
-  visible: { type: Function, required: true }, hovered: { type: String, default: '' }, active: Boolean,
+  visible: { type: Function, required: true }, hovered: { type: String, default: '' }, live: Boolean,
 })
 const emit = defineEmits(['toggle-lane', 'hover'])
 
@@ -49,14 +49,17 @@ const bars = computed(() => rows.value.flatMap(row => row.stacked.map(({ item, l
   const room = (props.scale.position(item.end) - props.scale.position(item.start)) * width.value - 2
   return { item, style: bar(item, level, levels, row.top), label: levels === 1 && !item.point && room > textWidth(text) ? text : '' }
 })))
-const ticks = computed(() => axisTicks(props.scale, props.trace.end, props.folds, width.value))
+const ticks = computed(() => axisTicks(props.scale, props.trace, props.folds, width.value))
 const bands = computed(() => props.folds.map(fold => {
   const left = props.scale.position(fold.from)
   const right = props.scale.position(fold.to)
-  const text = `${fold.waiting ? '等待' : '空闲'} ${duration(fold.to - fold.from)}`
-  const full = `${text}，已压缩`
-  const room = (right - left) * width.value + 48 // 刻度会让开，文字可以比压缩段宽一点
-  return { left, width: right - left, title: full, label: room > textWidth(full) ? full : room > textWidth(text) ? text : '' }
+  const time = duration(fold.to - fold.from)
+  const text = `${fold.waiting ? '等待' : '空闲'} ${time}`
+  // 旁边的刻度会让开，文字可以比压缩段宽一点。两端的刻度不会让开，要避开它们。
+  const from = Math.max(left * width.value - 24, textWidth(clock(props.trace.start)) - 8)
+  const to = Math.min(right * width.value + 24, width.value - textWidth(props.live ? '现在' : clock(props.trace.end)) + 8)
+  const label = [`${text}，已压缩`, text, time].find(value => to - from > textWidth(value)) || ''
+  return { left, width: right - left, title: `${text}，已压缩`, label, center: (from + to) / 2 - left * width.value }
 }))
 const tip = computed(() => {
   const row = rows.value.find(value => value.stacked.some(entry => entry.item.id === props.hovered))
@@ -76,16 +79,16 @@ function hover(event) {
 <template>
   <div class="trace-chart">
     <div class="trace-lanes" :style="{ paddingTop: `${TOP}px` }">
-      <button v-for="row in rows" :key="row.lane.id" type="button" class="trace-lane" :class="{ off: !row.lane.on, picked: row.lane.picked }"
+      <button v-for="row in rows" :key="row.lane.id" type="button" class="trace-lane" :class="{ off: row.lane.on === false }"
         :style="{ height: `${row.height}px` }" :aria-pressed="row.lane.on" :title="row.lane.hint" @click="$emit('toggle-lane', row.lane.id)">
         <span>{{ row.lane.name }}</span>
       </button>
     </div>
     <div ref="plot" class="trace-plot" :style="{ height: `${height}px` }" @pointerdown="range.press($event, plot)" @pointermove="hover" @pointerleave="$emit('hover', '')">
       <div v-for="row in rows" :key="row.lane.id" class="trace-row" :style="{ top: `${row.top}px`, height: `${row.height}px` }" />
-      <div v-for="band in bands" :key="band.left" class="trace-band" :title="band.title" :style="{ left: percent(band.left), width: percent(band.width) }"><span>{{ band.label }}</span></div>
+      <div v-for="band in bands" :key="band.left" class="trace-band" :title="band.title" :style="{ left: percent(band.left), width: percent(band.width) }"><span :style="{ left: `${band.center}px` }">{{ band.label }}</span></div>
       <div v-for="(tick, index) in ticks" :key="tick.time" class="trace-tick" :class="{ first: !index, last: index === ticks.length - 1 }" :style="{ left: percent(tick.left) }">
-        <span>{{ active && index === ticks.length - 1 ? '现在' : clock(tick.time) }}</span>
+        <span>{{ live && index === ticks.length - 1 ? '现在' : clock(tick.time) }}</span>
       </div>
       <div v-for="entry in bars" :key="entry.item.id" class="trace-bar" :data-item="entry.item.id" :style="entry.style"
         :class="[`trace-${entry.item.failed ? 'failed' : entry.item.kind}`, { point: entry.item.point, labelled: entry.label, faded: !visible(entry.item), hovered: hovered === entry.item.id }]">{{ entry.label }}</div>
@@ -109,7 +112,6 @@ function hover(event) {
 .trace-lane span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .trace-lane:hover { text-decoration: underline; text-underline-offset: 3px; }
 .trace-lane.off { color: var(--muted); }
-.trace-lane.picked { font-weight: 600; }
 .trace-plot { position: relative; flex: 1; min-width: 0; cursor: crosshair; touch-action: pan-y; user-select: none; }
 .trace-row { position: absolute; right: 0; left: 0; border-bottom: 1px solid var(--line); }
 .trace-band { position: absolute; top: 16px; bottom: 22px; background: var(--hover); }

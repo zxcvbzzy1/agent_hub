@@ -36,7 +36,7 @@ npm run build     # 生产构建，输出到 dist/
 | `composables/` | 组件共用的逻辑，例如输入草稿、会话设置、任务轨迹 |
 | `components/layout/` | 两级边栏：一级导航、账号菜单，以及各页面放二级内容的 `SubSidebar` |
 | `components/chat/` | 会话页的各个部分：二级边栏、新会话页、消息、创建方案、任务面板、输入区和弹窗 |
-| `components/trace/` | 轨迹弹窗：可以选中时间段的时间线，以及这段时间里的事件 |
+| `components/trace/` | 轨迹弹窗：可以只看一个智能体或看全部，时间线可以选中时间段，下面是这段时间里的事件 |
 | `components/training/` | 导出训练数据的弹窗，从轨迹弹窗和对话菜单打开 |
 | `components/knowledge/` | 知识库页面的各个部分，以及输入框菜单里的范围选择 |
 | `components/agents/` | 智能体的表单和工具选择 |

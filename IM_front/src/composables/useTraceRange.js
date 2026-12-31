@@ -5,11 +5,11 @@ const SMALLEST = 0.004 // 选区的最小宽度，占整条时间线的比例
 const DRAG_PIXELS = 4
 const KEY_STEP = 0.01
 
-/** 时间线上的选区。from、to 为 null 时分别跟随任务的开始和最新时间。 */
-export function useTraceRange(scale, end, pick) {
+/** 时间线上的选区。span 是时间线的起止时间，from、to 为 null 时跟随它。 */
+export function useTraceRange(scale, span, pick) {
   const saved = reactive({ from: null, to: null })
-  const from = computed(() => clamp(saved.from ?? 0, 0, end.value))
-  const to = computed(() => clamp(saved.to ?? end.value, from.value, end.value))
+  const from = computed(() => clamp(saved.from ?? span.value.start, span.value.start, span.value.end))
+  const to = computed(() => clamp(saved.to ?? span.value.end, from.value, span.value.end))
   const left = computed(() => scale.value.position(from.value))
   const right = computed(() => scale.value.position(to.value))
   const full = computed(() => saved.from == null && saved.to == null)

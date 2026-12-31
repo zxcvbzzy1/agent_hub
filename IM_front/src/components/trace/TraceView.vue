@@ -1,16 +1,17 @@
 <script setup>
-import { computed, reactive, ref } from 'vue'
+import { computed, reactive, ref, watch } from 'vue'
 import { LoadingOutlined } from '@ant-design/icons-vue'
 import { useRunTrace } from '@/composables/useRunTrace'
 import { useTraceRange } from '@/composables/useTraceRange'
 import { useAgentStore } from '@/stores/agents'
 import { isActive } from '@/utils/runs'
-import { traceKinds } from '@/utils/runTrace'
+import { agentTrace, traceKinds } from '@/utils/runTrace'
 import { clock, createScale, duration, findFolds, inRange } from '@/utils/traceScale'
+import TraceAgents from './TraceAgents.vue'
 import TraceChart from './TraceChart.vue'
 import TraceEvents from './TraceEvents.vue'
 
-// 一次任务的轨迹：上面选时间，下面看这段时间里的事件。
+// 一次任务的轨迹：先选智能体，再在时间线上选时间，下面是这段时间里的事件。
 const props = defineProps({ run: { type: Object, required: true }, agentId: { type: String, default: '' } })
 const agents = useAgentStore()
 const active = computed(() => isActive(props.run))
@@ -23,35 +24,44 @@ const pickedAgent = ref(props.agentId)
 const hovered = ref('')
 const events = ref(null)
 
-const folds = computed(() => findFolds(trace.value.items, trace.value.end))
-const scale = computed(() => createScale(trace.value.end, folds.value))
-const range = useTraceRange(scale, computed(() => trace.value.end), pick)
-
-const team = computed(() => trace.value.agents.length > 1)
-const agentNames = computed(() => new Map(trace.value.agents.map(agent => {
+// 从智能体卡片打开时，它可能还没有步骤，也要能选中。
+const members = computed(() => {
+  const list = trace.value.agents
+  return !pickedAgent.value || list.some(agent => agent.id === pickedAgent.value) ? list : [...list, { id: pickedAgent.value, name: '', parentId: '' }]
+})
+const team = computed(() => members.value.length > 1)
+const single = computed(() => !team.value || Boolean(pickedAgent.value))
+const names = computed(() => new Map(members.value.map(agent => {
   const card = props.run.agents?.find(item => item.agent_id === agent.id)
   return [agent.id, agents.name(agent.id, card?.agent_name || agent.name)]
 })))
-const lanes = computed(() => team.value
-  ? trace.value.agents.map(agent => ({ id: agent.id, field: 'agentId', name: agentNames.value.get(agent.id),
-    on: !pickedAgent.value || pickedAgent.value === agent.id, picked: pickedAgent.value === agent.id,
-    hint: `${agentNames.value.has(agent.parentId) ? `由 ${agentNames.value.get(agent.parentId)} 请来参与。` : ''}点击只看这个智能体，再点一次取消` }))
-  : traceKinds.map(kind => ({ id: kind, field: 'kind', name: kindNames[kind], on: !hidden.has(kind), hint: '显示或隐藏这一类' })))
+const tabs = computed(() => members.value.map(agent => ({ id: agent.id, name: names.value.get(agent.id),
+  count: trace.value.items.filter(item => item.agentId === agent.id).length,
+  hint: names.value.has(agent.parentId) ? `由 ${names.value.get(agent.parentId)} 请来参与` : '' })))
 
-function visible(item) {
-  return !hidden.has(item.kind) && (!onlyFailed.value || item.failed) && (!team.value || !pickedAgent.value || item.agentId === pickedAgent.value)
-}
-const shown = computed(() => trace.value.items.filter(item => visible(item) && inRange(item, range.from.value, range.to.value)))
-const chips = computed(() => traceKinds.map(kind => ({ kind, name: kindNames[kind], count: trace.value.items.filter(item => item.kind === kind).length })).filter(chip => chip.count))
-const failures = computed(() => trace.value.items.filter(item => item.failed).length)
+const view = computed(() => team.value && pickedAgent.value ? agentTrace(trace.value, pickedAgent.value) : trace.value)
+const folds = computed(() => findFolds(view.value.items, view.value))
+const scale = computed(() => createScale(view.value, folds.value))
+const range = useTraceRange(scale, view, pick)
+watch(pickedAgent, () => { range.reset(); hovered.value = ''; onlyFailed.value = false })
+
+// 看全部时每行是一个智能体，只看一个时每行是一类事件。
+const lanes = computed(() => single.value
+  ? traceKinds.map(kind => ({ id: kind, field: 'kind', name: kindNames[kind], on: !hidden.has(kind), hint: '显示或隐藏这一类' }))
+  : tabs.value.map(tab => ({ id: tab.id, field: 'agentId', name: tab.name, hint: `只看 ${tab.name} 的轨迹` })))
+
+const visible = item => !hidden.has(item.kind) && (!onlyFailed.value || item.failed)
+const shown = computed(() => view.value.items.filter(item => visible(item) && inRange(item, range.from.value, range.to.value)))
+const chips = computed(() => traceKinds.map(kind => ({ kind, name: kindNames[kind], count: view.value.items.filter(item => item.kind === kind).length })).filter(chip => chip.count))
+const failures = computed(() => view.value.items.filter(item => item.failed).length)
 
 function toggleKind(kind) { if (!hidden.delete(kind)) hidden.add(kind) }
 function toggleLane(id) {
-  if (team.value) pickedAgent.value = pickedAgent.value === id ? '' : id
-  else toggleKind(id)
+  if (single.value) toggleKind(id)
+  else pickedAgent.value = id
 }
 function pick(id) {
-  range.select(trace.value.items.find(item => item.id === id))
+  range.select(view.value.items.find(item => item.id === id))
   events.value?.reveal(id)
 }
 </script>
@@ -65,22 +75,26 @@ function pick(id) {
       <template v-else>{{ active ? '等待开始…' : '没有可显示的步骤' }}</template>
     </div>
     <template v-else>
-      <TraceChart :trace="trace" :lanes="lanes" :scale="scale" :folds="folds" :range="range" :visible="visible" :hovered="hovered" :active="active"
-        @toggle-lane="toggleLane" @hover="hovered = $event" />
-      <div class="trace-filters">
-        <p role="status"><strong>{{ range.full.value ? '全部时间' : `${clock(range.from.value)} – ${clock(range.to.value)}` }}</strong>
-          <span v-if="!range.full.value"> · {{ duration(range.to.value - range.from.value) }}</span><span> · {{ shown.length }} 个事件</span></p>
-        <a-button v-if="!range.full.value" size="small" @click="range.reset()">显示全部时间</a-button>
-        <div class="trace-chips">
-          <button v-for="chip in chips" :key="chip.kind" type="button" class="trace-chip" :class="{ on: !hidden.has(chip.kind) }" :aria-pressed="!hidden.has(chip.kind)" @click="toggleKind(chip.kind)">
-            <i class="trace-mark" :class="`trace-${chip.kind}`" />{{ chip.name }} {{ chip.count }}
-          </button>
-          <button v-if="failures" type="button" class="trace-chip" :class="{ on: onlyFailed }" :aria-pressed="onlyFailed" @click="onlyFailed = !onlyFailed">
-            <i class="trace-mark trace-failed" />只看失败 {{ failures }}
-          </button>
+      <TraceAgents v-if="team" v-model:picked="pickedAgent" :tabs="tabs" />
+      <div v-if="!view.items.length" class="trace-empty" role="status">{{ active ? '这个智能体还没有开始' : '这个智能体没有可显示的步骤' }}</div>
+      <template v-else>
+        <TraceChart :trace="view" :lanes="lanes" :scale="scale" :folds="folds" :range="range" :visible="visible" :hovered="hovered" :live="active && view.end === trace.end"
+          @toggle-lane="toggleLane" @hover="hovered = $event" />
+        <div class="trace-filters">
+          <p role="status"><strong>{{ range.full.value ? '全部时间' : `${clock(range.from.value)} – ${clock(range.to.value)}` }}</strong>
+            <span v-if="!range.full.value"> · {{ duration(range.to.value - range.from.value) }}</span><span> · {{ shown.length }} 个事件</span></p>
+          <a-button v-if="!range.full.value" size="small" @click="range.reset()">显示全部时间</a-button>
+          <div class="trace-chips">
+            <button v-for="chip in chips" :key="chip.kind" type="button" class="trace-chip" :class="{ on: !hidden.has(chip.kind) }" :aria-pressed="!hidden.has(chip.kind)" @click="toggleKind(chip.kind)">
+              <i class="trace-mark" :class="`trace-${chip.kind}`" />{{ chip.name }} {{ chip.count }}
+            </button>
+            <button v-if="failures" type="button" class="trace-chip" :class="{ on: onlyFailed }" :aria-pressed="onlyFailed" @click="onlyFailed = !onlyFailed">
+              <i class="trace-mark trace-failed" />只看失败 {{ failures }}
+            </button>
+          </div>
         </div>
-      </div>
-      <TraceEvents ref="events" :items="shown" :origin="trace.origin" :agent-name="team && !pickedAgent ? id => agentNames.get(id) : null" :hovered="hovered" @hover="hovered = $event" />
+        <TraceEvents ref="events" :key="pickedAgent" :items="shown" :origin="trace.origin" :agent-name="single ? null : id => names.get(id)" :hovered="hovered" @hover="hovered = $event" />
+      </template>
     </template>
   </div>
 </template>
