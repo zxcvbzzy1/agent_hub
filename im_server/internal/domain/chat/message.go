@@ -19,7 +19,7 @@ const (
 	SenderAgent = "agent"
 )
 
-// 消息自己的状态。用户消息启动任务以后，状态跟随任务。
+// 消息自己的状态。用户消息启动任务以后，状态跟随任务；任务进行中发送的消息见 queue.go。
 const (
 	StatusSent     = "sent"
 	StatusFinished = "finished"
@@ -226,10 +226,10 @@ func (m *Message) senderName() string {
 	return "智能体 " + m.data.SenderID
 }
 
-// turn 返回作为历史发给智能体的内容。取消的和没有文字的消息不发送。
+// turn 返回作为历史发给智能体的内容。取消的、没有送达的和没有文字的消息不发送。
 func (m *Message) turn() (domain.Turn, bool) {
 	text := m.contextText()
-	if text == "" || m.data.Status == interfaces.RunCancelled {
+	if text == "" || m.data.Status == interfaces.RunCancelled || m.waiting() {
 		return domain.Turn{}, false
 	}
 	role := "user"

@@ -49,7 +49,7 @@ func TestStartingTwiceAtTheSameTimeKeepsOneTask(t *testing.T) {
 	require.NoError(t, err)
 	a.w.Messages.BeforeAssign = func(id string) {
 		require.NoError(t, a.w.Runs.Insert(t.Context(), interfaces.RunRecord{ID: "winner", MessageID: id, Status: interfaces.RunPending}))
-		_, err := a.w.Messages.AssignRun(t.Context(), id, "", "winner", interfaces.RunPending)
+		_, err := a.w.Messages.AssignRun(t.Context(), id, "", interfaces.Placement{RunID: "winner", Status: interfaces.RunPending})
 		require.NoError(t, err)
 	}
 	started, err := a.StartTask(t.Context(), user, flow.Start{ConversationID: conversationID, MessageID: message.ID, Mode: "plan"})
@@ -193,18 +193,19 @@ func TestReplyAndQuoteAreSentWithTheMessage(t *testing.T) {
 	a := newApp(t)
 	fileID := a.upload(t)
 	conversationID, first := a.start(t, append(text("第一条"), chat.Part{Type: chat.PartFile, FileID: fileID}))
+	a.finish(t, first.Run.ID, "收到")
+	a.w.Flow.Uploaded = nil
 	second, err := a.StartTask(t.Context(), user, flow.Start{ConversationID: conversationID, Draft: chat.MessageDraft{
 		ConversationID: conversationID, Parts: text("第二条"), ReplyTo: first.Message.ID, QuoteOf: "gone"}})
 	require.NoError(t, err)
-	a.w.Flow.Stream, a.w.Flow.Result = finishedStream(), finished("好")
-	require.NoError(t, a.tracker.Follow(t.Context(), second.Run.ID))
-	request := a.w.Flow.Started[0]
+	a.finish(t, second.Run.ID, "好")
+	request := a.w.Flow.Started[1]
 	assert.Contains(t, request.Prompt, "【回复 用户】\n第一条\n[附件] a.txt")
 	assert.Contains(t, request.Prompt, "【本条消息】\n第二条")
 	assert.Equal(t, "第二条", request.UserQuestion)
 	assert.Equal(t, []interfaces.InputFile{{FileID: fileID, SHA256: "sha-" + fileID}}, request.Files)
 	assert.Equal(t, []string{fileID}, a.w.Flow.Uploaded)
-	require.Len(t, request.History, 1)
+	require.Len(t, request.History, 2)
 }
 
 func question(status string) map[string]any {

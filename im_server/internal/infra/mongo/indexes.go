@@ -7,6 +7,8 @@ import (
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
+
+	"agenthub/internal/infra/interfaces"
 )
 
 // EnsureIndexes 创建需要的索引，可以重复执行。
@@ -29,7 +31,7 @@ func indexPlan() map[string][]mongo.IndexModel {
 		conversationsCollection: {index("by_owner", "owner_id", "-updated_at", "-_id"), only("deleting", bson.M{"deleting": true})},
 		messagesCollection: {
 			index("by_conversation", "conversation_id", "-created_at", "-_id"),
-			index("by_run", "run_id"),
+			index("by_run", "run_id"), only("status", bson.M{"status": interfaces.MessageQueued}),
 			{Keys: bson.D{{Key: "sender_id", Value: 1}, {Key: "client_message_id", Value: 1}},
 				Options: options.Index().SetUnique(true).SetName("uniq_client_message").
 					SetPartialFilterExpression(bson.M{"client_message_id": bson.M{"$exists": true}})},

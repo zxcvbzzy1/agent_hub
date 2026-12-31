@@ -189,6 +189,11 @@ func (s *FileService) Release(c *domain.Ctx, messageID string) error {
 		return nil
 	}
 	c.Asset.Held = false
+	return s.Detach(c, messageID)
+}
+
+// Detach 去掉附件和一条消息的关系，附件本身保留，可以重新发送。
+func (s *FileService) Detach(c *domain.Ctx, messageID string) error {
 	if err := s.deps.Links.RemoveByMessage(c, messageID); err != nil {
 		return fmt.Errorf("release files: %w", err)
 	}

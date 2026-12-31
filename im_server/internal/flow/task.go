@@ -19,47 +19,96 @@ type Start struct {
 	Draft          chat.MessageDraft
 }
 
-// Started 是启动的任务，以及刚发送的消息。
+// Started 是启动的任务和消息现在的状态。Queued 表示会话里已经有任务在进行，消息在排队，Run 是那个任务。
 type Started struct {
 	Run     task.RunView
 	Message *chat.MessageView
+	Queued  bool
 }
 
-// StartTask 为一条消息启动任务。消息已经有进行中的任务时，直接返回那个任务。
-func (f *Flows) StartTask(ctx context.Context, userID string, start Start) (Started, error) {
-	var started Started
+// StartTask 为一条消息启动任务。会话里已经有任务在进行时，消息排队等它读取；
+// 消息已经有进行中的任务，或者已经被读到时，直接返回那个任务。
+func (f *Flows) StartTask(ctx context.Context, userID string, start Start) (started Started, err error) {
 	if err := f.Tasks.CheckMode(start.Mode); err != nil {
 		return started, err //nolint:wrapcheck // 错误直接返回给用户
 	}
+	if _, err := f.Conversations.Get(ctx, userID, start.ConversationID); err != nil {
+		return started, err //nolint:wrapcheck // 错误里已经写明步骤
+	}
+	err = f.exclusive(ctx, start.ConversationID, func(ctx context.Context) error {
+		started, err = f.startTask(ctx, userID, start)
+		return err
+	})
+	return started, err
+}
+
+func (f *Flows) startTask(ctx context.Context, userID string, start Start) (started Started, err error) {
+	// 先处理以前排队的消息，新消息排在它们后面。
+	state, err := f.advance(ctx, start.ConversationID)
+	if err != nil {
+		return started, err
+	}
 	if start.MessageID == "" {
-		message, err := f.PostMessage(ctx, userID, start.Draft)
+		message, err := f.postMessage(ctx, userID, start.Draft, state.active)
 		if err != nil {
 			return started, err
 		}
 		start.MessageID, started.Message = message.ID, &message
 	}
 	c := domain.NewCtx(ctx, userID, domain.Request{ConversationID: start.ConversationID, MessageID: start.MessageID, Mode: start.Mode})
-	steps := append([]domain.Step{
+	if err := run(c,
 		step("读取会话", f.Conversations.Load),
 		step("读取消息", f.Messages.Load),
-		step("使用进行中的任务", f.Tasks.UseActive),
-	}, f.launchSteps()...)
-	view, err := runView(c, run(c, steps...))
-	if err != nil {
+		step("使用已有的任务", f.Tasks.UseExisting),
+	); err != nil {
 		return Started{}, err
 	}
-	started.Run = view
-	if started.Message != nil {
-		started.Message.RunID, started.Message.Status = view.ID, view.Status
+	if err := f.placeMessage(c, state); err != nil {
+		return Started{}, err
 	}
-	return started, nil
+	return started, f.describeStart(c, state.active, &started)
+}
+
+// placeMessage 让消息排队，或者启动新任务。已经在运行或已经读到的消息不再处理。
+func (f *Flows) placeMessage(c *domain.Ctx, state *lane) error {
+	message, err := chat.MessageOf(c)
+	switch {
+	case err != nil:
+		return err //nolint:wrapcheck // 错误里已经写明缺少的数据
+	case c.Task.Run != nil && !message.Queued():
+		return nil
+	case state.active == nil:
+		return run(c, f.launchSteps()...)
+	case message.RunID() != "" && !message.Queued():
+		return fault.Conflict("会话里还有任务在进行，请等它结束或先取消")
+	}
+	return f.enqueue(c, state)
+}
+
+func (f *Flows) describeStart(c *domain.Ctx, active *task.Run, started *Started) error {
+	message, err := chat.MessageOf(c)
+	if err != nil {
+		return err //nolint:wrapcheck // 错误里已经写明缺少的数据
+	}
+	if started.Queued = message.Queued(); started.Queued && active != nil {
+		started.Run = active.View()
+	} else if started.Run, err = runView(c, nil); err != nil {
+		return err
+	}
+	view := message.View()
+	if started.Message == nil {
+		started.Message = &view
+		return nil
+	}
+	started.Message.RunID, started.Message.Status, started.Message.CreatedAt = view.RunID, view.Status, view.CreatedAt
+	return nil
 }
 
 // launchSteps 创建任务并交给后台。会话和消息要先读取。
 func (f *Flows) launchSteps() []domain.Step {
 	return []domain.Step{
 		step("读取智能体", f.Agents.LoadVisible),
-		{Name: "创建任务", Run: f.Tasks.Create, Undo: f.Tasks.UseExisting},
+		{Name: "创建任务", Run: f.Tasks.Create, Undo: f.Tasks.UseWinner},
 		step("关联消息", f.Messages.Assign),
 		step("通知任务创建", f.Tasks.Created),
 		step("发布事件", f.Events.Publish),
@@ -78,20 +127,32 @@ func runView(c *domain.Ctx, err error) (task.RunView, error) {
 	return current.View(), nil
 }
 
-// Regenerate 删除上一次的回复，用同一条消息重新启动任务。
-func (f *Flows) Regenerate(ctx context.Context, userID, conversationID, messageID, mode string) (task.RunView, error) {
-	c := domain.NewCtx(ctx, userID, domain.Request{ConversationID: conversationID, MessageID: messageID, Mode: mode})
-	steps := append([]domain.Step{
-		step("检查执行方式", func(*domain.Ctx) error { return f.Tasks.CheckMode(mode) }),
-		step("读取会话", f.Conversations.Load),
-		step("读取消息", f.Messages.Load),
-		step("检查上一次任务", f.Tasks.CheckIdle),
-		step("删除回复", f.Messages.RemoveReplies),
-		step("删除上一次任务", f.Tasks.Discard),
-		step("删除事件", f.Events.ForgetRun),
-		step("通知重新生成", f.Messages.Regenerated),
-	}, f.launchSteps()...)
-	return runView(c, run(c, steps...))
+// Regenerate 删除上一次的回复，用同一条消息重新启动任务。任务进行中补充的消息会保留，一起发给新任务。
+func (f *Flows) Regenerate(ctx context.Context, userID, conversationID, messageID, mode string) (view task.RunView, err error) {
+	if _, err := f.Conversations.Get(ctx, userID, conversationID); err != nil {
+		return view, err //nolint:wrapcheck // 错误里已经写明步骤
+	}
+	err = f.exclusive(ctx, conversationID, func(ctx context.Context) error {
+		c := domain.NewCtx(ctx, userID, domain.Request{ConversationID: conversationID, MessageID: messageID, Mode: mode})
+		steps := append([]domain.Step{
+			step("检查执行方式", func(*domain.Ctx) error { return f.Tasks.CheckMode(mode) }),
+			step("处理排队的消息", func(c *domain.Ctx) error {
+				_, err := f.advance(c, conversationID)
+				return err
+			}),
+			step("读取会话", f.Conversations.Load),
+			step("读取消息", f.Messages.Load),
+			step("检查消息", f.Messages.CheckRegenerate),
+			step("检查进行中的任务", f.Tasks.CheckIdle),
+			step("删除回复", f.Messages.RemoveReplies),
+			step("删除上一次任务", f.Tasks.Discard),
+			step("删除事件", f.Events.ForgetRun),
+			step("通知重新生成", f.Messages.Regenerated),
+		}, f.launchSteps()...)
+		view, err = runView(c, run(c, steps...))
+		return err
+	})
+	return view, err
 }
 
 // ListTasks 返回会话里的任务。

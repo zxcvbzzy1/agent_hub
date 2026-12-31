@@ -78,7 +78,7 @@ func (s *Service) Launch(c *domain.Ctx) error {
 		return fmt.Errorf("mark launched: %w", err)
 	}
 	return wrap("start run", s.deps.Gateway.StartRun(c, interfaces.StartRequest{
-		Run: run.data, Prompt: c.Chat.Prompt, UserQuestion: c.Chat.Message.Text(), History: history,
+		Run: run.data, Prompt: c.Chat.Prompt, UserQuestion: c.Chat.Question, History: history,
 		PinnedContext: c.Pinned, Files: inputFiles(c.Asset.Inputs),
 	}))
 }

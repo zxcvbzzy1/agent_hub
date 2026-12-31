@@ -155,8 +155,26 @@ func (r *Messages) ListByRun(ctx context.Context, runID string) ([]interfaces.Me
 }
 
 // AssignRun 把任务关联到消息，只在 run_id 仍是 previous 时修改。
-func (r *Messages) AssignRun(ctx context.Context, messageID, previous, runID, status string) (bool, error) {
-	return r.updateOne(ctx, bson.M{"_id": messageID, "run_id": previous}, bson.M{"run_id": runID, "status": status})
+func (r *Messages) AssignRun(ctx context.Context, messageID, previous string, to interfaces.Placement) (bool, error) {
+	set := bson.M{"run_id": to.RunID, "status": to.Status}
+	if to.CreatedAt != 0 {
+		set["created_at"] = to.CreatedAt
+	}
+	return r.updateOne(ctx, bson.M{"_id": messageID, "run_id": previous}, set)
+}
+
+// ListQueued 返回会话里排队的消息，按发送的顺序。
+func (r *Messages) ListQueued(ctx context.Context, conversationID string) ([]interfaces.MessageRecord, error) {
+	return r.find(ctx, bson.M{"conversation_id": conversationID, "status": interfaces.MessageQueued}, oldestFirst, 0)
+}
+
+// QueuedConversations 返回有消息在排队的会话。
+func (r *Messages) QueuedConversations(ctx context.Context) ([]string, error) {
+	var ids []string
+	if err := r.col.Distinct(ctx, "conversation_id", bson.M{"status": interfaces.MessageQueued}).Decode(&ids); err != nil {
+		return nil, fmt.Errorf("list queued conversations: %w", err)
+	}
+	return ids, nil
 }
 
 // SetRunStatus 更新消息状态，只在消息仍属于这个任务时修改。

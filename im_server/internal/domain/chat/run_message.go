@@ -47,12 +47,19 @@ func (s *MessageService) Assign(c *domain.Ctx) error {
 		return domain.Missing("Task.Run")
 	}
 	runID, status := c.Task.Run.ID(), c.Task.Run.Status()
-	assigned, err := s.deps.Messages.AssignRun(c, message.ID(), message.RunID(), runID, status)
+	previous, waited := message.RunID(), message.waiting()
+	to := interfaces.Placement{RunID: runID, Status: status, CreatedAt: s.arrival(message)}
+	assigned, err := s.deps.Messages.AssignRun(c, message.ID(), previous, to)
 	if err != nil {
 		return fmt.Errorf("assign run: %w", err)
 	}
 	if assigned {
 		message.follow(runID, status)
+		if !waited {
+			return s.carry(c, previous, runID)
+		}
+		message.data.CreatedAt = to.CreatedAt
+		s.Announce(c, message, stateID(message))
 		return nil
 	}
 	saved, err := s.get(c, message.ID())
@@ -63,7 +70,7 @@ func (s *MessageService) Assign(c *domain.Ctx) error {
 	return domain.ErrDone
 }
 
-// RemoveReplies 删除上一次任务产生的消息，准备重新生成。
+// RemoveReplies 删除上一次任务产生的消息，准备重新生成。用户在任务进行中补充的消息会保留。
 func (s *MessageService) RemoveReplies(c *domain.Ctx) error {
 	message, err := MessageOf(c)
 	if err != nil || message.RunID() == "" {
@@ -74,7 +81,7 @@ func (s *MessageService) RemoveReplies(c *domain.Ctx) error {
 		return fmt.Errorf("list replies: %w", err)
 	}
 	for _, record := range records {
-		if record.ID == message.ID() {
+		if record.ID == message.ID() || record.Status == StatusDelivered {
 			continue
 		}
 		if err := s.deps.Messages.Delete(c, record.ID); err != nil {
@@ -95,7 +102,8 @@ func (s *MessageService) Regenerated(c *domain.Ctx) error {
 	return nil
 }
 
-// Prepare 整理发给智能体的内容：之前的消息、被回复和引用的消息，以及用到的附件。
+// Prepare 整理启动任务的内容：之前的消息、被回复和引用的消息，以及用到的附件。
+// 重新执行时，还包括上一次任务进行中补充的消息。
 func (s *MessageService) Prepare(c *domain.Ctx) error {
 	message, err := MessageOf(c)
 	if err != nil {
@@ -110,26 +118,57 @@ func (s *MessageService) Prepare(c *domain.Ctx) error {
 			c.Chat.History = append(c.Chat.History, turn)
 		}
 	}
-	c.Chat.FileIDs = message.FileIDs()
-	var blocks []string
-	for _, ref := range []struct{ label, id string }{{"回复", message.data.ReplyTo}, {"引用", message.data.QuoteOf}} {
-		source, err := s.reference(c, message, ref.id)
+	if err := s.PrepareText(c); err != nil {
+		return err
+	}
+	c.Chat.Question = message.Text()
+	supplements, err := s.supplements(c, message.RunID())
+	if err != nil {
+		return err
+	}
+	for _, one := range supplements {
+		text, files, err := s.quoted(c, one)
 		if err != nil {
 			return err
+		}
+		c.Chat.Prompt += "\n\n" + supplementTitle + "\n" + text
+		c.Chat.Question += "\n\n" + one.Text()
+		c.Chat.FileIDs = append(c.Chat.FileIDs, files...)
+	}
+	return nil
+}
+
+// PrepareText 整理一条消息自己的内容：文字、被回复和引用的消息，以及用到的附件。
+func (s *MessageService) PrepareText(c *domain.Ctx) error {
+	message, err := MessageOf(c)
+	if err != nil {
+		return err
+	}
+	c.Chat.Prompt, c.Chat.FileIDs, err = s.quoted(c, message)
+	return err
+}
+
+// quoted 返回消息的文字，前面加上被回复和引用的内容，以及这些消息用到的附件。
+func (s *MessageService) quoted(ctx context.Context, message *Message) (text string, fileIDs []string, err error) {
+	fileIDs = message.FileIDs()
+	var blocks []string
+	for _, ref := range []struct{ label, id string }{{"回复", message.data.ReplyTo}, {"引用", message.data.QuoteOf}} {
+		source, err := s.reference(ctx, message, ref.id)
+		if err != nil {
+			return "", nil, err
 		}
 		if source == nil {
 			continue
 		}
-		c.Chat.FileIDs = append(c.Chat.FileIDs, source.FileIDs()...)
+		fileIDs = append(fileIDs, source.FileIDs()...)
 		if text := clip(source.contextText()); text != "" {
 			blocks = append(blocks, fmt.Sprintf("【%s %s】\n%s", ref.label, source.senderName(), text))
 		}
 	}
-	c.Chat.Prompt = message.Text()
-	if len(blocks) > 0 {
-		c.Chat.Prompt = strings.Join(blocks, "\n\n") + "\n\n【本条消息】\n" + message.Text()
+	if len(blocks) == 0 {
+		return message.Text(), fileIDs, nil
 	}
-	return nil
+	return strings.Join(blocks, "\n\n") + "\n\n【本条消息】\n" + message.Text(), fileIDs, nil
 }
 
 // reference 读取被回复或引用的消息，已经删除或不在同一个会话时返回 nil。

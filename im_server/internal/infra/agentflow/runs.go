@@ -77,6 +77,19 @@ func (c *Client) DeleteRun(ctx context.Context, runID string) error {
 	return err
 }
 
+// SendRunMessage 把用户的消息交给运行。运行已经结束时不报错，消息留在队列里。
+func (c *Client) SendRunMessage(ctx context.Context, runID string, message interfaces.RunMessage) error {
+	_, err := c.runs.SendRunMessage(ctx, &pb.SendRunMessageRequest{RunId: runID, MessageId: message.ID, Text: message.Text,
+		Source: message.Source, InputFiles: inputFiles(message.Files)})
+	return err
+}
+
+// WithdrawRunMessage 撤回还没有读到的消息，返回 false 表示智能体已经读到。
+func (c *Client) WithdrawRunMessage(ctx context.Context, runID, messageID string) (bool, error) {
+	response, err := c.runs.WithdrawRunMessage(ctx, &pb.WithdrawRunMessageRequest{RunId: runID, MessageId: messageID})
+	return response.GetStatus() != pb.RunMessageStatus_RUN_MESSAGE_STATUS_DELIVERED, err
+}
+
 // WatchRun 先返回历史，再返回实时事件，运行结束后停止。
 func (c *Client) WatchRun(ctx context.Context, runID, cursor, agentID string) iter.Seq2[interfaces.StreamItem, error] {
 	return func(yield func(interfaces.StreamItem, error) bool) {

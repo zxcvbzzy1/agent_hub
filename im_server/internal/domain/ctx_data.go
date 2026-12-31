@@ -21,6 +21,8 @@ type ChatData struct {
 	// Prompt 是发给智能体的问题，包括被回复和引用的内容；History 是之前的消息。
 	Prompt  string
 	History []Turn
+	// Question 是用户自己写的内容，不包括引用。
+	Question string
 	// FileIDs 是这次要用到的附件。
 	FileIDs []string
 	// AgentIDs 是需要确认用户能否使用的智能体。
@@ -87,6 +89,8 @@ type Message interface {
 	Text() string
 	Mentions() []string
 	RunID() string
+	// Source 是系统代发时的来源，用户自己发送的为空。
+	Source() string
 }
 
 // Run 是其他业务能看到的任务。

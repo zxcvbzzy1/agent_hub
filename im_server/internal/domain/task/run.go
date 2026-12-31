@@ -74,6 +74,14 @@ func active(status string) bool {
 	return status == interfaces.RunPending || status == interfaces.RunRunning
 }
 
+// ReaderID 返回能读到新消息的运行编号。正在取消时为空，新消息留给下一轮。
+func (r *Run) ReaderID() string {
+	if r.data.CancelRequested {
+		return ""
+	}
+	return r.data.ID
+}
+
 // apply 把一条运行事件合并到任务，返回界面是否需要更新。
 func (r *Run) apply(e runEvent) bool {
 	switch {

@@ -56,6 +56,8 @@ type ConversationFlows interface {
 type MessageFlows interface {
 	PostMessage(ctx context.Context, userID string, draft chat.MessageDraft) (chat.MessageView, error)
 	ListMessages(ctx context.Context, userID, conversationID, beforeID string, limit int) (flow.MessagePage, error)
+	// WithdrawMessage 撤回还没有送达的消息，返回它的内容。
+	WithdrawMessage(ctx context.Context, userID, messageID string) (chat.MessageView, error)
 	RecordAction(ctx context.Context, userID, messageID, kind string, payload map[string]any) (chat.ActionView, error)
 	RateMessage(ctx context.Context, userID, messageID, rating string) (chat.MessageView, error)
 	CreateFavorite(ctx context.Context, userID, conversationID, title, content string) (chat.FavoriteView, error)
