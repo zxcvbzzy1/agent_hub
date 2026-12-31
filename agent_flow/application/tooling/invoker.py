@@ -8,6 +8,7 @@ import uuid
 from typing import Any
 
 from application.events import HumanConfirmationService, RunEvents
+from application.permissions import PermissionService
 from application.ports.agents import Observer, ToolBinding
 from application.tooling.registry import ToolRegistry
 from domain.agent.agent import Agent
@@ -28,9 +29,9 @@ def respond_text(tool_name: str, result: ToolResult) -> str:
 
 class ToolInvoker:
     def __init__(self, registry: ToolRegistry, events: RunEvents, confirmations: HumanConfirmationService,
-                 observer: Observer):
+                 permissions: PermissionService, observer: Observer):
         self._registry, self._events = registry, events
-        self._confirmations, self._observer = confirmations, observer
+        self._confirmations, self._permissions, self._observer = confirmations, permissions, observer
 
     def available(self, agent: Agent) -> list[Tool]:
         names = set(agent.tool_names())
@@ -71,7 +72,7 @@ class ToolInvoker:
         try:
             if not isinstance(arguments, dict):
                 raise ToolError("工具参数必须是 JSON 对象")
-            rejected = await self._review(agent, binding, arguments)
+            rejected = await self._review(agent, binding, arguments, call_id)
             if rejected is not None:
                 return rejected
             # 等待审批期间权限可能已经失效，执行前再检查一次。
@@ -85,7 +86,8 @@ class ToolInvoker:
             log.exception("Tool failed: run=%s agent=%s tool=%s", agent.run_id, agent.id, tool.name)
             return ToolResult(False, f"工具 {tool.name} 执行异常（{type(exc).__name__}）：{exc}")
 
-    async def _review(self, agent: Agent, binding: ToolBinding, arguments: dict[str, Any]) -> ToolResult | None:
+    async def _review(self, agent: Agent, binding: ToolBinding, arguments: dict[str, Any],
+                      call_id: str) -> ToolResult | None:
         """允许执行时返回 None。"""
         if binding.review is None:
             return None
@@ -94,7 +96,12 @@ class ToolInvoker:
             return None
         if decision.verdict == "reject":
             return ToolResult(False, decision.reason)
-        answer = await self._confirmations.request_approval(agent, binding.tool, arguments, decision.reason)
+        if await self._permissions.allowed(agent, decision.permissions):
+            await self._publish(agent, binding.tool, "permitted", call_id, {
+                "reason": decision.reason, "permissions": [item.to_dict() for item in decision.permissions]})
+            return None
+        answer = await self._confirmations.request_approval(agent, binding.tool, arguments, decision.reason,
+                                                            decision.permissions)
         return None if answer["approved"] else ToolResult(False, answer["reason"])
 
     async def _publish(self, agent: Agent, tool: Tool, phase: str, call_id: str, payload: dict[str, Any]) -> None:

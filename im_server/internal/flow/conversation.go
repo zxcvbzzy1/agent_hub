@@ -72,6 +72,7 @@ func (f *Flows) purge(ctx context.Context, id string) error {
 	return run(c,
 		step("读取会话", f.Conversations.LoadDeleting),
 		step("删除任务", f.Tasks.RemoveAll),
+		step("删除权限", f.Tasks.RemovePermissions),
 		step("删除消息和收藏", f.Conversations.RemoveContent),
 		step("删除附件关系", f.Files.Unlink),
 		step("删除事件", f.Events.RemoveAll),

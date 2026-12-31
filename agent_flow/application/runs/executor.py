@@ -92,7 +92,8 @@ class RunExecutor:
             # 旧的运行记录里没有 knowledge_scope。
             knowledge = await asyncio.to_thread(self._knowledge.sources, record["owner_id"], record.get("knowledge_scope"))
             scope = RunScope(record["run_id"], record["workspace_path"], tuple(record["pinned_context"]), memory,
-                             self._memory.enabled(record), record["owner_id"], record["workspace_id"], knowledge)
+                             self._memory.enabled(record), record["owner_id"], record["workspace_id"], knowledge,
+                             (record["memory_scope"] or {}).get("conversation_id", ""))
             prompt, images = await asyncio.to_thread(self._inputs.prepare, record)
             async with self._images.scope():
                 mode = self._run_plan if record["mode"] == "plan" else self._run_lead

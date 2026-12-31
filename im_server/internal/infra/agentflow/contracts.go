@@ -6,6 +6,7 @@ import "agenthub/internal/infra/interfaces"
 var (
 	_ interfaces.RunGateway          = (*Client)(nil)
 	_ interfaces.ConfirmationGateway = (*Client)(nil)
+	_ interfaces.PermissionGateway   = (*Client)(nil)
 	_ interfaces.AgentCatalog        = (*Client)(nil)
 	_ interfaces.ToolCatalog         = (*Client)(nil)
 	_ interfaces.SkillCatalog        = (*Client)(nil)

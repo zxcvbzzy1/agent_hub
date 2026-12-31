@@ -198,9 +198,13 @@ class User:
         path = f"{API}/runs/{question['run_id']}/confirmations/{question['confirmation_id']}/answer"
         return self.http.post(path, json={"answers": answers, "file_ids": list(file_ids)})
 
-    def resolve(self, item: dict, approved: bool, reason: str = "") -> httpx.Response:
+    def resolve(self, item: dict, approved: bool, reason: str = "", **fields) -> httpx.Response:
+        """remember=True 时，会话里的同类操作不再询问。"""
         path = f"{API}/runs/{item['run_id']}/confirmations/{item['confirmation_id']}"
-        return self.http.post(path, json={"approved": approved, "reason": reason})
+        return self.http.post(path, json={"approved": approved, "reason": reason, **fields})
+
+    def permissions(self, conversation_id: str) -> list[dict]:
+        return self.ok(self.http.get(f"{API}/conversations/{conversation_id}/permissions"))["items"]
 
     def create_plan(self, item: dict, plan: dict) -> httpx.Response:
         """确认创建方案，plan 是用户修改后的内容。"""

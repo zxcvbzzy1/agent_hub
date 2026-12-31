@@ -33,6 +33,8 @@ class RunScope:
     workspace_id: str = ""
     # 这次可以查的知识库，为空时不提供查资料的工具。
     knowledge: tuple[KnowledgeSource, ...] = ()
+    # 所属的会话，用来查找会话里已经允许的操作。
+    conversation_id: str = ""
 
     def __post_init__(self):
         if not self.run_id or not self.work_path:

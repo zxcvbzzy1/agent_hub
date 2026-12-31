@@ -121,6 +121,17 @@ type ConfirmationGateway interface {
 	AnswerQuestion(ctx context.Context, runID, questionID string, answers []QuestionReply, files []InputFile) (map[string]any, error)
 }
 
+// PermissionGateway 管理会话里已经允许的操作。
+type PermissionGateway interface {
+	// ApproveForConversation 允许一次操作，并在会话里记住。
+	ApproveForConversation(ctx context.Context, runID, confirmationID string) (map[string]any, error)
+	ListPermissions(ctx context.Context, conversationID string) ([]map[string]any, error)
+	RevokePermission(ctx context.Context, conversationID, permissionID string) error
+	// CopyPermissions 只有第一次有效，不会覆盖新会话后来的修改。
+	CopyPermissions(ctx context.Context, sourceID, targetID string) error
+	DeletePermissions(ctx context.Context, conversationID string) error
+}
+
 // InputFileGateway 管理 agent_flow 里的附件副本。
 type InputFileGateway interface {
 	// Upload 上传 agent_flow 还没有的附件。

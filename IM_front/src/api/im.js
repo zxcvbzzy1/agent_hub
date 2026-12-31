@@ -21,6 +21,9 @@ export const conversationApi = {
   workspace: conversationId => http.get(`${conversation(conversationId)}/workspace`),
   importWorkspace: (conversationId, form, config) =>
     http.post(`${conversation(conversationId)}/workspace/import`, form, { timeout: 0, ...config }),
+  // 会话里已经允许的操作
+  permissions: conversationId => http.get(`${conversation(conversationId)}/permissions`),
+  revokePermission: (conversationId, permissionId) => http.delete(`${conversation(conversationId)}/permissions/${id(permissionId)}`),
   eventsPath: conversationId => `${conversation(conversationId)}/events`,
 }
 
@@ -31,7 +34,7 @@ export const runApi = {
   // 某个智能体最近一次发给模型的内容，还没有时 item 为 null
   contextContent: (runId, agentId) => http.get(`${run(runId)}/context`, { params: { agent_id: agentId } }),
   confirmations: runId => http.get(`${run(runId)}/confirmations`, { silent: true }),
-  // payload: { approved, reason }
+  // payload: { approved, reason, remember }，remember 表示会话里的同类操作不再询问
   resolve: (runId, confirmationId, payload) => http.post(`${run(runId)}/confirmations/${id(confirmationId)}`, payload),
   // payload: { answers, file_ids }
   answer: (runId, confirmationId, payload) => http.post(`${run(runId)}/confirmations/${id(confirmationId)}/answer`, payload),

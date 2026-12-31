@@ -89,7 +89,7 @@ class AgentDefinition:
 
 def validate_tool_settings(settings: dict[str, Any]) -> None:
     bash = settings.get("bash") or {}
-    if bash.get("danger_policy", "reject") not in DANGER_POLICIES:
+    if bash.get("danger_policy", "confirm") not in DANGER_POLICIES:
         raise ValueError("danger_policy 必须是 reject 或 confirm")
     if bash.get("auto_confirm", "ask") not in AUTO_CONFIRM:
         raise ValueError("auto_confirm 必须是 ask、approve 或 reject")

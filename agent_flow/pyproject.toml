@@ -34,7 +34,7 @@ type = "forbidden"
 source_modules = ["infra"]
 forbidden_modules = [
     "application.catalog", "application.contexts", "application.events", "application.execution",
-    "application.knowledge", "application.memory", "application.metrics", "application.runs", "application.tooling",
+    "application.knowledge", "application.memory", "application.metrics", "application.permissions", "application.runs", "application.tooling",
     "application.training", "application.workspaces", "gen", "grpc"]
 allow_indirect_imports = true
 

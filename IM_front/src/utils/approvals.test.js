@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { approvalRows } from './approvals.js'
+import { approvalRows, rememberScope } from './approvals.js'
 
 test('命令直接显示原文', () => {
   assert.deepEqual(approvalRows({ tool_name: 'bash', arguments: { command: 'rm -rf dist' } }), [{ label: '命令', value: 'rm -rf dist' }])
@@ -23,4 +23,18 @@ test('部署显示启动命令和环境变量', () => {
 
 test('其他工具显示完整参数', () => {
   assert.deepEqual(approvalRows({ tool_name: 'x', arguments: { a: 1 } }), [{ label: '参数', value: '{\n  "a": 1\n}' }])
+})
+
+test('记住的范围写明命令名称，并说明没有沙箱', () => {
+  const scope = rememberScope({ permissions: [{ kind: 'command', value: 'rm', label: '执行 rm 命令' }, { kind: 'command', value: 'sudo', label: '执行 sudo 命令' }] })
+  assert.equal(scope.label, '执行 rm、sudo 命令')
+  assert.match(scope.tip, /没有沙箱/)
+})
+
+test('目录和部署使用服务端给出的说明，没有范围时不能记住', () => {
+  const scope = rememberScope({ permissions: [{ kind: 'directory', value: '/a', label: '修改 /a 里的文件' }] })
+  assert.equal(scope.label, '修改 /a 里的文件')
+  assert.doesNotMatch(scope.tip, /沙箱/)
+  assert.equal(rememberScope({ permissions: [] }), null)
+  assert.equal(rememberScope(null), null)
 })

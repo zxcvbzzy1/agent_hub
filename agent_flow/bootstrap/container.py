@@ -22,6 +22,7 @@ from application.memory.coordinator import RunMemoryCoordinator
 from application.memory.management import MemoryManagementService
 from application.memory.service import LongTermMemoryService
 from application.metrics.service import ModelPerformanceService
+from application.permissions import PermissionService
 from application.ports.agents import Observer
 from application.ports.knowledge import Embedder
 from application.runs.answers import QuestionAnswerService
@@ -74,6 +75,7 @@ from infra.persistence.repositories import (
     MongoContextSnapshots,
     MongoInputFiles,
     MongoMemoryPages,
+    MongoPermissions,
     MongoRuns,
     MongoWorkspaces,
 )
@@ -107,7 +109,8 @@ class Container:
         self.events = RunEvents(self.runtime, self.runs)
         self.registry = ToolRegistry()
         self.confirmations = HumanConfirmationService(self.runtime, self.events, self.runs)
-        self.invoker = ToolInvoker(self.registry, self.events, self.confirmations, self.observer)
+        self.permissions = PermissionService(MongoPermissions(self.store), self.confirmations)
+        self.invoker = ToolInvoker(self.registry, self.events, self.confirmations, self.permissions, self.observer)
         self._build_catalog()
         self._build_workspaces()
         self._build_memory()
@@ -188,7 +191,8 @@ class Container:
 
     def services(self) -> Services:
         return Services(
-            runs=self.run_service, confirmations=self.confirmations, agents=self.agents, contexts=self.contexts,
+            runs=self.run_service, confirmations=self.confirmations, permissions=self.permissions,
+            agents=self.agents, contexts=self.contexts,
             answers=QuestionAnswerService(self.runs, self.inputs, self.confirmations),
             skills=self.skills, knowledge=self.knowledge.service, retriever=self.knowledge.retriever,
             memory=self.memory_management, performance=self.performance, training=self.training, workspaces=self.workspaces,

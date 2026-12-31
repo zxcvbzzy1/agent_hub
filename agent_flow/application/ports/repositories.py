@@ -86,6 +86,24 @@ class WorkspaceRepository(Protocol):
     def delete(self, workspace_id: str) -> int: ...
 
 
+class PermissionRepository(Protocol):
+    """每个会话一条记录，items 是已经允许的操作。"""
+
+    def get(self, conversation_id: str) -> Record | None: ...
+
+    def create(self, conversation_id: str, items: list[Record]) -> None:
+        """已经有记录时不修改。"""
+        ...
+
+    def add(self, conversation_id: str, item: Record) -> None:
+        """编号相同的只保存一次。"""
+        ...
+
+    def remove(self, conversation_id: str, item_id: str) -> None: ...
+
+    def delete(self, conversation_id: str) -> int: ...
+
+
 class InputFileRepository(Protocol):
     def get(self, file_id: str) -> Record | None: ...
 
