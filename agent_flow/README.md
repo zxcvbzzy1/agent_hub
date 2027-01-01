@@ -76,6 +76,7 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 - 消息插在当时的位置，之后保持不变，压缩上下文时也保留原文。
 - 编号相同的消息只接收一次。运行结束或正在取消时返回 `CLOSED`，由 `im_server` 决定怎么处理。
 - 读到的消息记入长期记忆和训练数据。
+- 主智能体用 `send_message` 答复用户，产生 `agent.message.sent` 事件，由 `im_server` 保存到会话里。工具立即返回，不等待用户；需要等待时用 `ask_user`。只输出文字、不调用工具会结束任务。
 
 **取消和故障。** 运行状态以 MongoDB 为准，执行权限和取消信号在 Redis。取消时主智能体和它请来的智能体一起停止。进程异常退出后，超时的运行会标为失败，不会自动重跑。
 
