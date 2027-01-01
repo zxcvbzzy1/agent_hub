@@ -13,6 +13,8 @@
 - ``[[fail]]``    返回 HTTP 400
 - ``[[tool 工具名 {参数}]]``  依次调用这些工具，再结束。可以写多个，只调用这次请求提供的工具
 
+脚本参数里的 ``{{latest}}`` 换成最近创建的一个产物的引用。
+
 也模拟 ``/embeddings``：相同的字越多，向量越接近，用来检查知识库的向量检索。
 
 请求带 ``tools`` 时按原生工具调用格式回复，否则按现有的 JSON 决策格式回复。
@@ -71,6 +73,13 @@ def scripts(messages: list[dict], offered: set[str]) -> tuple[list[dict], int]:
         if found.group(1) in offered:
             calls.append({"tool_name": found.group(1), "arguments": arguments})
     return calls, sum(message.get("role") == "tool" for message in messages[last:])
+
+
+def with_latest(call: dict, context: str) -> dict:
+    """把参数里的 {{latest}} 换成最近创建的产物。"""
+    latest = (ARTIFACT.findall(context) or [""])[-1]
+    return {**call, "arguments": {key: value.replace("{{latest}}", latest) if isinstance(value, str) else value
+                                  for key, value in call["arguments"].items()}}
 
 
 def final_text(scenario: str, context: str) -> str:
@@ -139,7 +148,7 @@ class Handler(BaseHTTPRequestHandler):
         if "submit_decision" in offered:
             final, call = "", {"tool_name": "submit_decision", "arguments": {"action": "continue", "reason": "契约测试"}}
         elif planned:
-            final, call = (final if scenario in {"cite", "show"} else "契约回复：tool", None) if executed >= len(planned) else ("", planned[executed])
+            final, call = (final if scenario in {"cite", "show"} else "契约回复：tool", None) if executed >= len(planned) else ("", with_latest(planned[executed], context))
         deltas, reason = self._deltas(bool(body.get("tools")), scenario, final, call)
         if not body.get("stream"):
             message = {"role": "assistant", "content": "".join(d.get("content") or "" for d in deltas)}
