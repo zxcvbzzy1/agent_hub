@@ -14,15 +14,17 @@ import (
 // 这里是智能体在任务进行中发给用户的消息。它们和最终回复分开保存，任务停止或失败以后仍然保留。
 
 // WriteProgress 处理一条运行事件：智能体给用户发消息时，保存到会话里，时间是发出的时间。重复处理没有影响。
-func (s *MessageService) WriteProgress(c *domain.Ctx, e domain.RunEvent) error {
+// artifacts 是到目前为止的产物，消息里引用了的才显示。
+func (s *MessageService) WriteProgress(c *domain.Ctx, e domain.RunEvent, artifacts []domain.Artifact) error {
 	if e.Name != event.MessageSent {
 		return nil
 	}
-	task, text := c.Task.Run, strings.TrimSpace(TextOf(e.Payload, "text"))
+	task := c.Task.Run
 	if task == nil {
 		return domain.Missing("Task.Run")
 	}
-	if text == "" {
+	parts := s.Compose(strings.TrimSpace(TextOf(e.Payload, "text")), artifacts).Parts
+	if len(parts) == 0 {
 		return nil
 	}
 	replyTo, err := s.answered(c, task.ID(), e.CreatedAt)
@@ -32,7 +34,7 @@ func (s *MessageService) WriteProgress(c *domain.Ctx, e domain.RunEvent) error {
 	message, created, err := s.SaveSystem(c, SystemDraft{
 		ID: ident.Derive("run-message", e.ID), ConversationID: task.ConversationID(), SenderType: SenderAgent,
 		SenderID: task.LeadAgentID(), RunID: task.ID(), ReplyTo: replyTo, Status: StatusFinished, CreatedAt: e.CreatedAt,
-		Parts: []Part{{Type: PartText, Text: text}}, Metadata: map[string]any{"source": SourceProgress},
+		Parts: parts, Metadata: map[string]any{"source": SourceProgress},
 	})
 	if err != nil {
 		return err

@@ -5,6 +5,8 @@ import (
 	"errors"
 
 	"agenthub/internal/domain"
+	"agenthub/internal/domain/task"
+	"agenthub/internal/shared/event"
 )
 
 // Tracker 是后台执行的任务流程：启动、跟踪，并在结束后保存回复。
@@ -76,7 +78,7 @@ func (t *Tracker) handle(c *domain.Ctx) error {
 	return run(c,
 		step("更新消息状态", t.Messages.FollowRun),
 		step("更新排队的消息", func(c *domain.Ctx) error { return t.Messages.Delivered(c, c.Task.Event) }),
-		step("保存运行中的消息", func(c *domain.Ctx) error { return t.Messages.WriteProgress(c, c.Task.Event) }),
+		step("保存运行中的消息", t.writeProgress),
 		step("同步提问", t.Tasks.SyncInteraction),
 		step("处理派发请求", t.serveDispatch),
 		step("更新子会话卡片", t.followDispatch),
@@ -84,6 +86,18 @@ func (t *Tracker) handle(c *domain.Ctx) error {
 		step("发布事件", t.Events.Publish),
 		step("直接创建", t.createUnattended), // 会更新卡片，要等卡片发布以后
 	)
+}
+
+// writeProgress 保存智能体在运行中发给用户的消息，放进它引用的产物。
+func (t *Tracker) writeProgress(c *domain.Ctx) error {
+	if c.Task.Event.Name != event.MessageSent {
+		return nil
+	}
+	events, err := t.Tasks.RunEvents(c)
+	if err != nil {
+		return err //nolint:wrapcheck // 错误里已经写明步骤
+	}
+	return t.Messages.WriteProgress(c, c.Task.Event, task.ArtifactsOf(events)) //nolint:wrapcheck // 同上
 }
 
 // finish 保存回复并发布结束事件，最后才把任务标记为结束，中途失败时会重新执行。
@@ -121,8 +135,9 @@ func (t *Tracker) checkMessages(c *domain.Ctx) error {
 	if err != nil {
 		return err //nolint:wrapcheck // 同上
 	}
+	artifacts := task.ArtifactsOf(events)
 	for _, e := range events {
-		if err := errors.Join(t.Messages.Delivered(c, e), t.Messages.WriteProgress(c, e)); err != nil {
+		if err := errors.Join(t.Messages.Delivered(c, e), t.Messages.WriteProgress(c, e, artifacts)); err != nil {
 			return err //nolint:wrapcheck // 同上
 		}
 	}

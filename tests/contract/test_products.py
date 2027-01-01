@@ -81,6 +81,18 @@ def test_reply_places_the_referenced_artifact(user, chat):
     assert parts == [("text", "改动如下：", False), ("artifact", "定稿", False), ("text", "完成。", False), ("artifact", "草稿", True)]
 
 
+def test_message_during_the_run_places_the_artifact(user, chat):
+    document = ("inline_artifact", {"artifact_type": "document", "document": {"title": "初稿", "content": "初稿"}})
+    said = ("send_message", {"text": "先看初稿：\n\n{{latest}}\n\n{{artifact:nothing}}\n\n继续写。"})
+    _, run_id = user.ask(chat, script(document, said, ("inline_artifact", {
+        "artifact_type": "document", "document": {"title": "其他", "content": "其他"}})))
+    user.answer_of(chat, run_id)
+    message, reply = [m for m in user.messages(chat)["items"] if m["run_id"] == run_id and m["sender_type"] == "agent"]
+    assert [(part["type"], part.get("text")) for part in message["content_parts"]] == [
+        ("text", "先看初稿："), ("artifact", "初稿"), ("text", "继续写。")]
+    assert [part.get("text") for part in reply["content_parts"] if part["type"] == "artifact"] == ["其他"]
+
+
 def test_uploaded_artifact_is_private(user, other):
     body = {"filename": "头像.png", "content_type": "image/png", "content_base64": base64.b64encode(b"png").decode()}
     item = user.ok(user.http.post(f"{API}/artifacts/upload", json=body))["item"]
