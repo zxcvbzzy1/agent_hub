@@ -148,13 +148,21 @@ TOOL_CALL_MODE = ToolCallMode.JSON
 | `file` | 读写、修改、查找文件 | `application/tooling/builtin/file.py` |
 | `diff_editor` | 先展示修改，用户应用后才写入 | `application/tooling/builtin/diff_editor.py` |
 | `deploy` | 运行静态网页或后端服务 | `application/tooling/builtin/deploy.py` |
-| `inline_artifact` | 展示图片、文档、网页等产物 | `application/tooling/builtin/artifacts.py` |
+| `inline_artifact` | 创建图片、文档、网页等产物卡片，见[产物](#产物) | `application/tooling/builtin/artifacts.py` |
 | `ask_user`、`delegate_agent`、`load_images`、`recall_skill`、`manage_memory` | 提问、委派、加载图片、召回技能、修改记忆 | `application/tooling/builtin/agent_tools.py` |
 | `search_knowledge`、`read_knowledge` | 查找资料、阅读前后的内容。只有这次运行有可以查的知识库时才提供 | `application/tooling/builtin/knowledge.py` |
 | `create_agent` | 提出新建智能体的方案，用户确认后由 `im_server` 创建。只提供给内置助手 | `application/tooling/builtin/creation.py` |
 | `create_conversation`、`send_conversation_message`、`read_conversation` | 派发子会话、和同一组的会话互相发消息、查看进展，见[子会话](#子会话) | `application/tooling/builtin/conversations.py` |
 
 工具失败时，错误作为结果返回给智能体，不会自动重跑，也不会中断运行。
+
+### 产物
+
+`inline_artifact`、`diff_editor` 和 `deploy` 会创建产物。每个产物有一个短编号，引用写成 `{{artifact:编号}}`，随工具结果返回。
+
+- 主智能体把引用写进最终回答，`im_server` 保存回答时换成产物卡片，见 [im_server 说明](../im_server/README.md#回答里的产物)。没有引用的产物折叠在回答末尾。
+- 被请来的智能体和计划步骤创建的产物，会以清单附在它们的结果后面，主智能体和计划的总结才能引用。
+- 新增会创建产物的工具时，用 `publish_artifact` 发布，并把它返回的引用写进工具结果。
 
 ### 增加工具
 

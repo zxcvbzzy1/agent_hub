@@ -10,7 +10,14 @@ from application.execution.compaction import ContextCompactor
 from domain.agent.agent import Agent
 from domain.agent.definition import DEFAULT_EXECUTOR_ID, AgentDefinition
 from domain.agent.plan.providers import DelegatesProvider, PeerConversationsProvider
-from domain.agent.prompts import DELEGATION_GUIDE, DISPATCH_GUIDE, PEER_GUIDE, TEMPORARY_ROLE, USER_MESSAGE_GUIDE
+from domain.agent.prompts import (
+    ARTIFACT_GUIDE,
+    DELEGATION_GUIDE,
+    DISPATCH_GUIDE,
+    PEER_GUIDE,
+    TEMPORARY_ROLE,
+    USER_MESSAGE_GUIDE,
+)
 from domain.context.context import ContextEngine
 from domain.ctx import ContextProvider
 from domain.ctx_data import Delegate, MaterialData, PeerConversation, RunScope
@@ -116,7 +123,8 @@ class AgentAssembler:
             Delegate(item.agent_id, item.name, item.description, item.agent_id in scope.required)
             for item in scope.available.values()))
         _insert_after_tools(agent, DelegatesProvider())
-        agent.guides.append(DELEGATION_GUIDE)
+        # 回答由主智能体写，所以只有它需要知道怎样引用产物。
+        agent.guides += [DELEGATION_GUIDE, ARTIFACT_GUIDE]
 
         reminders = 0
 
