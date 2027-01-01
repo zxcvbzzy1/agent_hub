@@ -7,6 +7,7 @@
 - ``[[ask]]``     先调用 ask_user 提问，得到回答后结束
 - ``[[bash]]``    先调用一次 bash，再结束
 - ``[[cite]]``    结束时列出上下文里出现过的知识库引用链接，可以和下面的工具调用一起写
+- ``[[show]]``    结束时在两段文字中间引用最近创建的一个产物，和下面的工具调用一起写
 - ``[[slow]]``    缓慢输出约 60 秒，用来测试取消
 - ``[[linger]]``  缓慢输出约 2 秒，用来在回答写完之前再发消息
 - ``[[fail]]``    返回 HTTP 400
@@ -25,12 +26,13 @@ import re
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-SCENARIO = re.compile(r"\[\[(echo|recall|cite|ask|bash|slow|linger|fail)\]\]")
+SCENARIO = re.compile(r"\[\[(echo|recall|cite|show|ask|bash|slow|linger|fail)\]\]")
 SCRIPT = re.compile(r"\[\[tool (\w+) (?={)")
 CURRENT = "\n用户需求："
 RESULT = "## 运行中收到的新消息（其他会话送回的结果）"
 MEMO = re.compile(r"MEMO-[0-9a-zA-Z]+")
 CITATION = re.compile(r"\[[^\[\]]+\]\(/knowledge/[^)\s]+\)")
+ARTIFACT = re.compile(r"\{\{artifact:[0-9a-f]+\}\}")
 QUESTION = {"questions": [
     {"question": "选哪个颜色？", "type": "single", "options": ["红色", "蓝色"]},
     {"question": "补充说明", "type": "text"},
@@ -76,6 +78,8 @@ def final_text(scenario: str, context: str) -> str:
         return "记得：" + "、".join(sorted(set(MEMO.findall(context))))
     if scenario == "cite":
         return "出处：" + "、".join(dict.fromkeys(CITATION.findall(context)))
+    if scenario == "show":
+        return "\n\n".join(["改动如下：", *ARTIFACT.findall(context)[-1:], "完成。"])
     return f"契约回复：{scenario}"
 
 
@@ -135,7 +139,7 @@ class Handler(BaseHTTPRequestHandler):
         if "submit_decision" in offered:
             final, call = "", {"tool_name": "submit_decision", "arguments": {"action": "continue", "reason": "契约测试"}}
         elif planned:
-            final, call = (final if scenario == "cite" else "契约回复：tool", None) if executed >= len(planned) else ("", planned[executed])
+            final, call = (final if scenario in {"cite", "show"} else "契约回复：tool", None) if executed >= len(planned) else ("", planned[executed])
         deltas, reason = self._deltas(bool(body.get("tools")), scenario, final, call)
         if not body.get("stream"):
             message = {"role": "assistant", "content": "".join(d.get("content") or "" for d in deltas)}
