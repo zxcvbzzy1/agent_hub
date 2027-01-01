@@ -28,7 +28,9 @@ const (
 
 // 系统写入或代发的消息的来源。
 const (
-	SourceReply    = "agent_reply"
+	SourceReply = "agent_reply"
+	// SourceProgress 是智能体在任务进行中发给用户的消息。
+	SourceProgress = "agent_message"
 	SourceQuestion = "human_question"
 	SourceAnswer   = "human_answer"
 	SourceCreation = "creation"

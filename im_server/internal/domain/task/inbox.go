@@ -67,6 +67,12 @@ func (s *Service) WithdrawMessage(c *domain.Ctx) error {
 	return nil
 }
 
+// Disconnected 判断事件流是不是在运行结束之前断开，断开以后的事件没有处理过。
+func (s *Service) Disconnected(c *domain.Ctx) bool {
+	run, err := RunOf(c)
+	return err == nil && run.data.Cursor != "" && run.closedAt == 0
+}
+
 // RunEvents 返回运行的全部事件。没有成功的任务可能没有启动过，读取失败时返回空。
 func (s *Service) RunEvents(c *domain.Ctx) ([]domain.RunEvent, error) {
 	run, err := RunOf(c)

@@ -2,6 +2,7 @@ package flow
 
 import (
 	"context"
+	"errors"
 
 	"agenthub/internal/domain"
 )
@@ -75,6 +76,7 @@ func (t *Tracker) handle(c *domain.Ctx) error {
 	return run(c,
 		step("更新消息状态", t.Messages.FollowRun),
 		step("更新排队的消息", func(c *domain.Ctx) error { return t.Messages.Delivered(c, c.Task.Event) }),
+		step("保存运行中的消息", func(c *domain.Ctx) error { return t.Messages.WriteProgress(c, c.Task.Event) }),
 		step("同步提问", t.Tasks.SyncInteraction),
 		step("处理派发请求", t.serveDispatch),
 		step("更新子会话卡片", t.followDispatch),
@@ -88,7 +90,7 @@ func (t *Tracker) handle(c *domain.Ctx) error {
 func (t *Tracker) finish(c *domain.Ctx) error {
 	publish := step("发布事件", t.Events.Publish)
 	if err := run(c,
-		step("核对排队的消息", t.checkDelivered),
+		step("核对消息", t.checkMessages),
 		step("读取产物", t.Tasks.LoadArtifacts),
 		step("保存回复", t.Messages.WriteReply),
 		publish,
@@ -109,10 +111,10 @@ func (t *Tracker) finish(c *domain.Ctx) error {
 	return nil
 }
 
-// checkDelivered 在任务结束时用完整的事件核对排队的消息，避免断线时漏掉读到的消息，下一轮又发一次。
-func (t *Tracker) checkDelivered(c *domain.Ctx) error {
+// checkMessages 在任务结束时用完整的事件核对消息，避免断线时漏掉智能体读到的和发出的消息。
+func (t *Tracker) checkMessages(c *domain.Ctx) error {
 	awaiting, err := t.Messages.Awaiting(c)
-	if err != nil || !awaiting {
+	if err != nil || !awaiting && !t.Tasks.Disconnected(c) {
 		return err //nolint:wrapcheck // 错误里已经写明步骤
 	}
 	events, err := t.Tasks.RunEvents(c)
@@ -120,7 +122,7 @@ func (t *Tracker) checkDelivered(c *domain.Ctx) error {
 		return err //nolint:wrapcheck // 同上
 	}
 	for _, e := range events {
-		if err := t.Messages.Delivered(c, e); err != nil {
+		if err := errors.Join(t.Messages.Delivered(c, e), t.Messages.WriteProgress(c, e)); err != nil {
 			return err //nolint:wrapcheck // 同上
 		}
 	}

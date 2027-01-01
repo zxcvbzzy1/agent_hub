@@ -77,6 +77,7 @@ npm run build     # 生产构建，输出到 dist/
 
 - `status` 为 `queued` 的消息不进入对话，由 `QueuedMessages.vue` 显示在输入框上方。撤回后内容放回空的输入框。
 - `delivered` 的消息按读到的时间排在对话里；`undelivered` 的可以重新发送或删除，重新发送不走“重新生成”。
+- 智能体在运行中发来的消息（`metadata.source` 为 `agent_message`）和普通消息一样显示，并引用它答复的那条。评价和重新生成只放在最终回复上。
 
 ## 知识库
 
