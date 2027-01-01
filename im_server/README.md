@@ -67,11 +67,11 @@ cmd → api、worker → flow → domain → infra/interfaces ← infra 的各�
 
 ### 回答里的产物
 
-`internal/domain/chat/compose.go` 的 `Compose` 把智能体写的文字和产物排成消息内容，不要求任务已经结束。规则：
+`internal/domain/chat/compose.go` 的 `Compose` 把智能体写的文字和产物排成消息内容，最终回复和智能体在运行中发来的消息都用它，运行中只能引用到目前为止的产物。规则：
 
 - 引用 `{{artifact:编号}}` 单独一行时，产物放在这个位置。写在句子或表格里时，原处显示标题，产物放在这一段后面。
 - 代码块里的引用保持原样，找不到的编号直接去掉。同一个产物只放一次，再次引用时显示标题。
-- 没有引用的产物排在最后，并标记 `metadata.unplaced`。在运行中的消息里已经出现过的不再列出。
+- 最终回复里没有引用的产物排在最后，并标记 `metadata.unplaced`。在运行中的消息里已经出现过的不再列出。
 
 ### 插件
 

@@ -32,7 +32,7 @@ func (s *Service) Stopped(ctx context.Context, id string) (bool, error) {
 	if err != nil {
 		return false, fmt.Errorf("get run: %w", err)
 	}
-	return record.Status == interfaces.RunFailed || record.Status == interfaces.RunCancelled, nil
+	return (&Run{data: record}).stopped(), nil
 }
 
 // SendMessage 把排队的消息交给运行，重复发送没有影响。
@@ -73,14 +73,14 @@ func (s *Service) Disconnected(c *domain.Ctx) bool {
 	return err == nil && run.data.Cursor != "" && run.closedAt == 0
 }
 
-// RunEvents 返回运行的全部事件。没有成功的任务可能没有启动过，读取失败时返回空。
+// RunEvents 返回运行的全部事件。失败和取消的任务可能没有启动过，读取失败时返回空。
 func (s *Service) RunEvents(c *domain.Ctx) ([]domain.RunEvent, error) {
 	run, err := RunOf(c)
 	if err != nil {
 		return nil, err
 	}
 	items, err := s.deps.Gateway.ListRunEvents(c, run.ID())
-	if err != nil && run.Status() != interfaces.RunFinished && c.Err() == nil {
+	if err != nil && run.stopped() && c.Err() == nil {
 		s.deps.Logger.WarnContext(c, "list events of stopped run failed", "run_id", run.ID(), "error", err)
 		return nil, nil
 	}

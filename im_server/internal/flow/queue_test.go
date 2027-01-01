@@ -305,3 +305,20 @@ func TestAgentMessagesAreRestoredAfterDisconnect(t *testing.T) {
 	}
 	assert.Contains(t, contents, "assistant：先说明一下")
 }
+
+func TestAgentMessageShowsTheArtifactsCreatedSoFar(t *testing.T) {
+	a := newApp(t)
+	_, first := a.start(t, text("写报告"))
+	a.w.Flow.EventsErr = fault.New(fault.KindUnavailable, "暂时不可用")
+	message := sent("m1", "先看初稿：\n\n{{artifact:r1}}", readAt)
+	draft := emit("2", "artifacts.created", map[string]any{"ref": "r1", "artifact": map[string]any{"type": "document", "title": "初稿"}})
+	a.working(t, first.Run.ID, draft, message)
+	assert.Empty(t, a.from(chat.SenderAgent), "读不到产物时不保存，由后台重试")
+
+	a.w.Flow.EventsErr = nil
+	a.working(t, first.Run.ID, draft, message)
+	found := a.from(chat.SenderAgent)
+	require.Len(t, found, 1)
+	require.Len(t, found[0].Parts, 2)
+	assert.Equal(t, []string{chat.PartText, chat.PartArtifact}, []string{found[0].Parts[0].Type, found[0].Parts[1].Type})
+}

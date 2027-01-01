@@ -160,7 +160,7 @@ TOOL_CALL_MODE = ToolCallMode.JSON
 
 `inline_artifact`、`diff_editor` 和 `deploy` 会创建产物。每个产物有一个短编号，引用写成 `{{artifact:编号}}`，随工具结果返回。
 
-- 主智能体把引用写进最终回答，`im_server` 保存回答时换成产物卡片，见 [im_server 说明](../im_server/README.md#回答里的产物)。没有引用的产物折叠在回答末尾。
+- 主智能体把引用写进最终回答或 `send_message` 的消息，`im_server` 保存时换成产物卡片，见 [im_server 说明](../im_server/README.md#回答里的产物)。没有引用的产物折叠在回答末尾。
 - 被请来的智能体和计划步骤创建的产物，会以清单附在它们的结果后面，主智能体和计划的总结才能引用。
 - 新增会创建产物的工具时，用 `publish_artifact` 发布，并把它返回的引用写进工具结果。
 
