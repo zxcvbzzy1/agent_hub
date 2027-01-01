@@ -133,7 +133,9 @@
 
 ### 产物
 
-都进入会话流。`payload` 有 `artifact_type` 和 `artifact`。运行结束时，产物也会放进回复消息。
+都进入会话流。`payload` 有 `artifact_type`、`artifact` 和 `ref`。
+
+`ref` 是产物的编号。智能体在回答里写 `{{artifact:编号}}`，`im_server` 保存回答时在这个位置放上产物，所以回复的 `content_parts` 里文字和产物按顺序交替排列。没有引用的产物排在最后，`metadata.unplaced` 为 `true`，前端把它们折叠成一行。
 
 | 名称 | `artifact` 的主要内容 |
 | --- | --- |
