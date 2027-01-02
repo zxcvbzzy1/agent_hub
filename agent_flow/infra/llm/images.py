@@ -10,15 +10,17 @@ import socket
 from collections.abc import Awaitable, Callable
 from contextlib import asynccontextmanager
 from contextvars import ContextVar
+from dataclasses import replace
 from pathlib import Path
 from urllib.parse import urlparse
 
 import httpx
 from PIL import Image
 
-from domain.agent.images import ImageReference
+from domain.agent.images import ImageReference, LoadedImage
 from domain.execution import ensure_execution_active
 from infra.llm.gateway import ModelGateway
+from infra.llm.image_crop import crop, fit_region, image_size
 
 log = logging.getLogger(__name__)
 KeepImage = Callable[[str, str, bytes], Awaitable[None]]  # 文件编号、扩展名和内容
@@ -39,6 +41,12 @@ class ImageSession:
             ref = ImageReference.parse(source)
             raw = await self.runtime.read(ref, work_path)
             mime, suffix = await asyncio.to_thread(self.runtime.validate, raw)
+            size, scale = await asyncio.to_thread(image_size, raw), 1.0
+            if ref.region is not None:
+                ref = replace(ref, region=fit_region(ref.region, size))
+            if ref.region is not None:
+                raw, scale = await asyncio.to_thread(crop, raw, ref.region)
+                mime, suffix = "image/png", "png"
             digest = hashlib.sha256(raw).hexdigest()
             # Concurrent delegates share one upload for identical bytes.
             async with self._lock:
@@ -50,7 +58,7 @@ class ImageSession:
                     self.files[digest] = uploaded.id
                     if self.runtime.keep is not None:
                         await self.runtime.keep(uploaded.id, suffix, raw)
-                results.append(self.files[digest])
+                results.append(LoadedImage(ref, self.files[digest], size, scale))
             await ensure_execution_active()
         return results
 
@@ -107,7 +115,7 @@ class ImageRuntime:
             candidate = Path(ref.value).expanduser()
             path = (candidate if candidate.is_absolute() else root / candidate).resolve()
             if not path.is_relative_to(root):
-                raise ValueError("图片路径必须位于当前工作目录内")
+                raise ValueError("图片路径必须位于当前工作目录内，请先把文件放进工作目录")
         return await asyncio.to_thread(self._read_file, Path(path))
 
     @staticmethod

@@ -7,7 +7,7 @@ from typing import Any, Protocol
 
 from application.ports.metrics import CallMetrics
 from domain.agent.agent import Agent
-from domain.agent.images import ImageReference
+from domain.agent.images import ImageReference, LoadedImage
 from domain.tool import Tool, ToolResult
 
 # 运行中收到的消息都以这段文字开头。
@@ -108,7 +108,7 @@ class ImageRuntime(Protocol):
 
     def scope(self) -> AbstractAsyncContextManager[Any]: ...
 
-    async def load(self, images: list[ImageReference], work_path: str) -> list[str]: ...
+    async def load(self, images: list[ImageReference], work_path: str) -> list[LoadedImage]: ...
 
 
 class Span(Protocol):
