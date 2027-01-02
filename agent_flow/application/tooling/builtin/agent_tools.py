@@ -26,8 +26,8 @@ ASK_USER = Tool(
 
 LOAD_IMAGES = Tool(
     name=LOAD_IMAGES_TOOL, assignable=False,
-    description="按需查看历史或新生成的图片。upload 的 value 是聊天文件 ID；path 是当前工作目录内路径；url 是公网图片地址。"
-                "加载后原图在下一轮推理可见。",
+    description="查看历史或新生成的图片，或者放大图片里的某一块。upload 的 value 是聊天文件 ID；path 是当前工作目录内路径；"
+                "url 是公网图片地址。放大时填写 region，系统会裁剪并放大，不用自己先裁剪。需要看几块时在一次调用里一起提交。",
     input_schema={"type": "object", "properties": {"images": IMAGE_SCHEMA}, "required": ["images"]})
 
 RECALL_SKILL = Tool(
@@ -70,9 +70,11 @@ def load_images_tool(executor: AgentExecutionService) -> ToolBinding:
         images = arguments.get("images")
         if not isinstance(images, list) or not images:
             raise ToolError("images 必须是非空图片引用列表")
-        references = [ImageReference.parse(item) for item in images]
-        await executor.load_images(context.agent, references)
-        return {"status": "loaded", "images": [ref.to_dict() for ref in references], "message": "图片已加入下一轮推理"}
+        try:
+            labels = await executor.load_images(context.agent, [ImageReference.parse(item) for item in images])
+        except (ValueError, OSError) as exc:
+            raise ToolError(f"图片加载失败：{exc}") from exc
+        return {"status": "loaded", "images": labels, "message": "新加载的图片紧跟在这一轮的工具结果后面，可以直接查看"}
     return ToolBinding(LOAD_IMAGES, handle)
 
 

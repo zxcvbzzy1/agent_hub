@@ -2,14 +2,14 @@
 from __future__ import annotations
 
 import json
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import replace
 from typing import Any, Protocol
 
 from domain.agent.artifacts import CreatedArtifact
 from domain.agent.definition import AgentDefinition
 from domain.agent.delegation import DelegationScope
-from domain.agent.images import ImageReference
+from domain.agent.images import LoadedImage, image_label
 from domain.agent.prompts import executor_prompt, planner_role
 from domain.ctx import ContextProvider, Ctx
 from domain.ctx_data import RunScope, TaskData
@@ -47,8 +47,8 @@ class Agent:
         self.guides: list[str] = []
         self.delegation: DelegationScope | None = None
         self.skill_recall_enabled = definition.agent_type == "executor"
-        # 任务内已经加载的图片：引用 -> 模型服务的文件编号。
-        self.image_files: dict[ImageReference, str] = {}
+        # 任务内已经加载的图片，按加载的顺序编号。
+        self.images: list[LoadedImage] = []
         # 这一轮任务里自己创建的产物，不包括被请来的智能体创建的。
         self.artifacts: list[CreatedArtifact] = []
         # 返回文字表示还不能结束，文字会作为提示交给模型。
@@ -115,7 +115,7 @@ class Agent:
         self.memory.clear_field("skill")
         if not keep_history:
             self.memory.clear_field("agent_history")
-        self.image_files.clear()
+        self.images.clear()
         self.artifacts.clear()
         self.ctx.task = TaskData(prompt=prompt)
 
@@ -125,6 +125,18 @@ class Agent:
     def remember_dialogue(self, prompt: str, final: str) -> None:
         if prompt or final:
             self.memory.store("agent_history", "dialogue", f"### 一轮对话\n用户：{prompt}\nAgent：{final}\n")
+
+    def add_images(self, loaded: Iterable[LoadedImage]) -> list[str]:
+        """记下新加载的图片，返回每张的编号和来源。内容相同的图片不重复加入。"""
+        labels = []
+        for image in loaded:
+            number = next((index for index, item in enumerate(self.images, 1) if item.file_id == image.file_id), 0)
+            if number:
+                labels.append(f"图 {number}，之前已经加载，内容相同")
+                continue
+            self.images.append(image)
+            labels.append(image_label(len(self.images), image))
+        return labels
 
     # ── 记忆 ─────────────────────────────────────────────────────
 

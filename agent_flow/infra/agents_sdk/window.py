@@ -1,4 +1,4 @@
-"""每次调用模型前整理历史：插入运行中收到的消息，补上新加载的图片，压缩较早的工具结果，检查上下文容量。"""
+"""每次调用模型前整理历史：插入运行中收到的消息和新加载的图片，压缩较早的工具结果，检查上下文容量。"""
 from __future__ import annotations
 
 import json
@@ -8,6 +8,7 @@ from agents.items import TResponseInputItem
 from agents.run import CallModelData, ModelInputData
 
 from application.ports.agents import Guidance, ModelCalls, ModelLimits
+from domain.agent.images import image_label
 from domain.context.strategy import TOOL_SUMMARY_TITLE, fit_window, history_compaction, summarize_history
 from domain.text import EstimatedTokenCounter
 from infra.agents_sdk.model import chat_messages
@@ -22,14 +23,18 @@ class ConversationWindow:
 
     def __init__(self, session: TurnSession, calls: ModelCalls, limits: ModelLimits, guidance: Guidance):
         self._session, self._calls, self._limits, self._guidance = session, calls, limits, guidance
-        # 收到的消息和它在原始历史里的位置，之后每次都插在同一处。前几次推理里读到的放在最前面。
-        self._received: list[tuple[int, str]] = [(1, text) for text in session.agent.guidance or []]
+        # 收到的消息和图片，以及在原始历史里的位置，之后每次都插在同一处，前面的内容不变，可以使用缓存。
+        # 任务附带的图片和前几次推理里读到的消息放在最前面。
+        self._shown = 0
+        self._received: list[tuple[int, Any]] = [
+            (1, content) for content in (*self._new_images(), *(session.agent.guidance or []))]
         self._rule = history_compaction(session.agent.context_engine.providers)
         self._start, self._summary = 1, ""
 
     async def filter(self, data: CallModelData[Any]) -> ModelInputData:
         items = data.model_data.input
-        self._received += [(len(items), text) for text in await self._guidance.collect(self._session.agent)]
+        received = await self._guidance.collect(self._session.agent)
+        self._received += [(len(items), content) for content in (*received, *self._new_images())]
         instructions = data.model_data.instructions
         prepared = await fit_window(
             self._rule, self._limits.context_window, build=lambda: self._prepare(items),
@@ -39,23 +44,25 @@ class ConversationWindow:
         return ModelInputData(input=prepared, instructions=instructions)
 
     def _prepare(self, items: list[TResponseInputItem]) -> list[TResponseInputItem]:
-        head = [{"role": "user", "content": self._user_content(items[0])}]
+        head = [{"role": "user", "content": items[0]["content"]}]
         if self._summary:
             head.append({"role": "user", "content": TOOL_SUMMARY_TITLE + self._summary})
-        # 压缩掉的历史里收到的消息保留原文，紧跟在摘要后面。
+        # 压缩掉的历史里收到的消息和图片保留原样，紧跟在摘要后面。
         position = self._start
-        for index, text in self._received:
+        for index, content in self._received:
             head += items[position:index]
             position = max(position, index)
-            head.append({"role": "user", "content": text})
+            head.append({"role": "user", "content": content})
         return [*head, *items[position:]]
 
-    def _user_content(self, first: Any) -> Any:
-        text, images = first["content"], self._session.agent.image_files
-        if not images:
-            return text
-        return [{"type": "input_text", "text": text},
-                *({"type": "input_file", "file_id": file_id} for file_id in dict.fromkeys(images.values()))]
+    def _new_images(self) -> list[list[dict[str, Any]]]:
+        """还没有发给模型的图片合成一条消息，每张前面写明编号和来源。"""
+        images, start = self._session.agent.images, self._shown
+        self._shown = len(images)
+        content = [block for number, image in enumerate(images[start:], start + 1) for block in (
+            {"type": "input_text", "text": image_label(number, image)},
+            {"type": "input_file", "file_id": image.file_id})]
+        return [content] if content else []
 
     def _tokens(self, instructions: str | None, items: list[TResponseInputItem]) -> int:
         return self._calls.input_tokens(self._session.agent, chat_messages(instructions, items), self._session.tools)

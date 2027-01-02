@@ -16,6 +16,7 @@ from application.ports.agents import (
     ToolCalls,
 )
 from domain.agent.agent import Agent
+from domain.agent.images import image_label
 from domain.agent.prompts import PLAN_EXPLORATION, REPLAN_TASK, plan_task
 from infra.json_protocol.decision import Decision, parse_decision, record_parse_error
 from infra.json_protocol.prompts import EXPLORATION_FORMAT, PLAN_FORMAT, REACT_FORMAT, REPLAN_FORMAT
@@ -112,11 +113,10 @@ class JsonAgentRunner:
 
     async def _messages(self, agent: Agent, system: str) -> list[dict[str, Any]]:
         await self._guidance.collect(agent)
-        images = _image_blocks(agent)
+        images = [{"role": "user", "content": _image_blocks(agent)}] if agent.images else []
 
         def messages(text: str) -> list[dict[str, Any]]:
-            content = [{"type": "text", "text": text}, *images] if images else text
-            return [{"role": "system", "content": system}, {"role": "user", "content": content},
+            return [{"role": "system", "content": system}, {"role": "user", "content": text}, *images,
                     *({"role": "user", "content": item} for item in agent.guidance or [])]
         return await agent.context_engine.fit(
             agent.ctx, self._models.gateway(agent).context_window, messages,
@@ -125,5 +125,6 @@ class JsonAgentRunner:
 
 
 def _image_blocks(agent: Agent) -> list[dict[str, Any]]:
-    """模型服务接受的图片格式，同一张图只发一次。"""
-    return [{"type": "file", "file_id": file_id} for file_id in dict.fromkeys(agent.image_files.values())]
+    """模型服务接受的图片格式，每张图片前面写明编号和来源。"""
+    return [block for number, image in enumerate(agent.images, 1) for block in (
+        {"type": "text", "text": image_label(number, image)}, {"type": "file", "file_id": image.file_id})]

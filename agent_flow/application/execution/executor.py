@@ -31,8 +31,8 @@ class AgentExecutionService:
         agent.remember_dialogue(prompt, agent.ctx.task.final)
         return agent.ctx.task.final
 
-    async def load_images(self, agent: Agent, images: Sequence[ImageReference]) -> None:
-        await load_agent_images(self._images, agent, images)
+    async def load_images(self, agent: Agent, images: Sequence[ImageReference]) -> list[str]:
+        return await load_agent_images(self._images, agent, images)
 
     def _recall_skills(self, agent: Agent, prompt: str) -> None:
         try:

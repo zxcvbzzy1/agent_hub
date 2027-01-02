@@ -70,6 +70,8 @@ def _message(index: int, message: dict[str, Any], text: str, calls: dict[str, st
         name, title = TOOL_OUTPUT, "较早反馈的摘要"
     elif role == "user" and text.startswith(GUIDANCE_TITLE):
         name = "guidance"
+    elif _images(message.get("content")):
+        title = "图片的编号和来源"
     return Component(str(index), name, _counter.count(text), text, title)
 
 

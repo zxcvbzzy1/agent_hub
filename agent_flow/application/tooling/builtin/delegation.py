@@ -12,8 +12,9 @@ DELEGATE_AGENT = Tool(
     name=DELEGATE_TOOL, assignable=False, field="system",
     description="请另一个智能体完成一项独立任务。马上返回 delegation_id，对方在后台执行，结果用 wait_agents 读取。"
                 "agent_id 请已有的智能体，只能从上下文列出的名单里选；"
-                "agent_type 请临时智能体：react 执行普通任务，vlm 按 task 要求解析图片并返回文字。两者必须且只能提供一个。"
-                "对方看不到聊天历史，请在 task 里写清楚任务、背景和期望的结果，需要图片时用 images 传引用。",
+                "agent_type 请临时智能体：react 执行普通任务，vlm 查看图片并返回文字。两者必须且只能提供一个。"
+                "对方看不到聊天历史，请在 task 里写清楚任务、背景和期望的结果，需要图片时用 images 传引用。"
+                "请对方看图时，写明要回答的问题，让它描述看到的内容和大致位置。不要让它给出精确的像素坐标，需要时自己用工具测量。",
     input_schema={"type": "object", "properties": {
         "agent_id": {"type": "string", "description": "已有智能体的 agent_id"},
         "agent_type": {"type": "string", "enum": ["react", "vlm"], "description": "临时智能体的类型"},

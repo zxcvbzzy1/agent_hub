@@ -76,6 +76,8 @@ class AgentAssembler:
         agent = Agent(definition, self._contexts.build_engine(definition.context_id), parent.run,
                       parent_agent_id=parent.id, temporary=True)
         agent.restrict_tools(set(parent.tool_names()))
+        # 看图任务很少用到技能，自动召回的大多无关。需要时仍可以用 recall_skill 查找。
+        agent.skill_recall_enabled = not agent.visual
         self._finish(agent)
         return agent
 

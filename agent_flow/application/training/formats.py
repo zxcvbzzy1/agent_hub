@@ -100,7 +100,7 @@ class OpenAIRft:
             if not found:
                 raise Unusable("压缩历史时没有保留最近的工具结果")
             messages += part.messages[found[-1] + 1:]
-            # 执行中加载的图片会补到第一条用户消息里，以最后一份为准。
+            # 以前的记录把执行中加载的图片补到第一条用户消息里，以最后一份为准。
             messages[1] = part.messages[1]
         return messages
 
