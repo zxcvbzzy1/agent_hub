@@ -7,8 +7,9 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any
 
-from application.ports.agents import GUIDANCE_TITLE, TOOL_SUMMARY_TITLE, ModelLimits
+from application.ports.agents import GUIDANCE_TITLE, ModelLimits
 from domain.agent.agent import Agent
+from domain.context.strategy import TOOL_SUMMARY_TITLE
 from domain.execution import current_execution_id
 from domain.text import EstimatedTokenCounter
 from domain.tool import Tool
