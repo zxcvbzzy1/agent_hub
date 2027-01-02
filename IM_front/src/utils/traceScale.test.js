@@ -26,6 +26,11 @@ test('请其他智能体参与不算工作，等待仍然压缩', () => {
   assert.deepEqual(findFolds(items, span(1000)).map(fold => [fold.from, fold.to]), [[20, 900]])
 })
 
+test('等待其他智能体的时间可以压缩', () => {
+  const items = [item('model', 0, 5), item('tool', 5, 6, { tool: 'delegate_agent' }), item('tool', 10, 900, { tool: 'wait_agents' }), item('model', 900, 910)]
+  assert.deepEqual(findFolds(items, span(910)), [{ from: 5, to: 900, waiting: true }])
+})
+
 test('压缩段很多时仍然给其他步骤留出位置', () => {
   const items = Array.from({ length: 10 }, (_, index) => item('model', index * 1000, index * 1000 + 5))
   const folds = findFolds(items, span(9005))

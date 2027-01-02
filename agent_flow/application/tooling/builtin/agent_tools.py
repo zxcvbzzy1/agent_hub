@@ -1,16 +1,15 @@
-"""由应用层自己完成的工具：提问、委派、加载图片、召回技能和记忆操作。"""
+"""由应用层自己完成的工具：提问、加载图片、召回技能和记忆操作。"""
 from __future__ import annotations
 
 import json
 from typing import Any, Protocol
 
 from application.events import HumanConfirmationService
-from application.execution.delegation import DelegationService
 from application.execution.executor import AgentExecutionService
 from application.tooling.binding import ToolBinding, ToolContext
 from domain.agent.images import IMAGE_SCHEMA, ImageReference
 from domain.skill.retriever import BaseSkillRetriever
-from domain.tool import ASK_USER_TOOL, DELEGATE_TOOL, LOAD_IMAGES_TOOL, MEMORY_TOOL, Tool, ToolError
+from domain.tool import ASK_USER_TOOL, LOAD_IMAGES_TOOL, MEMORY_TOOL, Tool, ToolError
 
 ASK_USER = Tool(
     name=ASK_USER_TOOL, assignable=False, approval_configurable=False, field="human",
@@ -24,17 +23,6 @@ ASK_USER = Tool(
                 "options": {"type": "array", "items": {"type": "string"},
                             "description": "选择题提供 2～4 个不同选项，不要包含‘其他’；纯文本题省略"}},
             "required": ["question", "type"]}}}, "required": ["questions"]})
-
-DELEGATE_AGENT = Tool(
-    name=DELEGATE_TOOL, assignable=False, field="system",
-    description="请另一个智能体完成一项独立任务，并返回它的结果。agent_id 请已有的智能体，只能从上下文列出的名单里选；"
-                "agent_type 请临时智能体：react 执行普通任务，vlm 查看图片并返回文字。两者必须且只能提供一个。"
-                "对方看不到聊天历史，请在 task 里写清楚任务、背景和期望的结果，需要图片时用 images 传引用。"
-                "请对方看图时，写明要回答的问题，让它描述看到的内容和大致位置。不要让它给出精确的像素坐标，需要时自己用工具测量。",
-    input_schema={"type": "object", "properties": {
-        "agent_id": {"type": "string", "description": "已有智能体的 agent_id"},
-        "agent_type": {"type": "string", "enum": ["react", "vlm"], "description": "临时智能体的类型"},
-        "task": {"type": "string", "minLength": 1}, "images": IMAGE_SCHEMA}, "required": ["task"]})
 
 LOAD_IMAGES = Tool(
     name=LOAD_IMAGES_TOOL, assignable=False,
@@ -73,14 +61,6 @@ def ask_user_tool(confirmations: HumanConfirmationService) -> ToolBinding:
             raise ToolError(str(exc)) from exc
         return json.dumps(answer, ensure_ascii=False)
     return ToolBinding(ASK_USER, handle)
-
-
-def delegate_agent_tool(delegation: DelegationService) -> ToolBinding:
-    async def handle(context: ToolContext, arguments: dict[str, Any]) -> str:
-        return await delegation.delegate(
-            context.agent, task=arguments.get("task", ""), agent_id=arguments.get("agent_id") or "",
-            agent_type=arguments.get("agent_type") or "", images=arguments.get("images"))
-    return ToolBinding(DELEGATE_AGENT, handle)
 
 
 def load_images_tool(executor: AgentExecutionService) -> ToolBinding:

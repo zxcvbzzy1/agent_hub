@@ -67,6 +67,10 @@ class RunInbox(Protocol):
         """返回撤回之后的状态，含义同上。还没有送到的消息撤回后，也不能再入队。"""
         ...
 
+    async def has_messages(self, run_id: str) -> bool:
+        """有没有还没读到的消息，不取出。"""
+        ...
+
     async def take_messages(self, run_id: str, batch: str) -> list[State]:
         """取出全部消息。没有收到结果时用相同的 batch 重试，会得到同一批。"""
         ...

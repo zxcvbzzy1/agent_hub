@@ -55,6 +55,9 @@ class MessageInbox(RedisExecutionControl):
     async def withdraw_message(self, run_id, message_id):
         return await self._inbox(_WITHDRAW, run_id, message_id)
 
+    async def has_messages(self, run_id):
+        return bool(await self.redis.llen(self.inbox_keys(run_id)[0]))
+
     async def take_messages(self, run_id, batch):
         return [json.loads(raw) for raw in await self._inbox(_TAKE, run_id, batch)]
 

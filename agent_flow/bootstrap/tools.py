@@ -10,7 +10,6 @@ from application.memory.commands import MemoryCommandService
 from application.ports.tools import Shell, WorkFiles
 from application.tooling.builtin.agent_tools import (
     ask_user_tool,
-    delegate_agent_tool,
     load_images_tool,
     manage_memory_tool,
     recall_skill_tool,
@@ -23,6 +22,7 @@ from application.tooling.builtin.conversations import (
     send_conversation_message_tool,
 )
 from application.tooling.builtin.creation import create_agent_tool
+from application.tooling.builtin.delegation import delegate_agent_tool, stop_agent_tool, wait_agents_tool
 from application.tooling.builtin.deploy import deploy_tool
 from application.tooling.builtin.diff_editor import diff_editor_tool
 from application.tooling.builtin.file import file_tool
@@ -49,6 +49,8 @@ def register_tools(registry: ToolRegistry, *, shell: Shell, files: WorkFiles, sk
             send_user_message_tool(),
             manage_memory_tool(memory),
             delegate_agent_tool(delegation),
+            wait_agents_tool(delegation),
+            stop_agent_tool(delegation),
             search_knowledge_tool(knowledge),
             read_knowledge_tool(knowledge)):
         registry.add(binding)

@@ -1,4 +1,4 @@
-"""运行中发给主智能体的消息：入队、撤回，以及在调用模型之前取出。"""
+"""运行中发给主智能体的消息：入队、撤回，以及在调用模型之前取出。请来的智能体完成时，也在这里提醒主智能体。"""
 from __future__ import annotations
 
 import asyncio
@@ -72,6 +72,8 @@ class GuidanceService:
         batch = uuid.uuid4().hex
         items = await self._inbox.retry(lambda: self._inbox.take_messages(agent.run_id, batch), revalidate=True)
         texts = [await self._accept(agent, item) for item in items]
+        if agent.delegation and (notice := agent.delegation.notice()):
+            texts.append(f"{GUIDANCE_TITLE}（系统提醒）\n{notice}。需要结果时用 wait_agents 读取。")
         agent.guidance += texts
         return texts
 

@@ -10,6 +10,7 @@ from typing import Any, Protocol
 
 from application.events import RunEvents
 from application.execution.assembler import AgentAssembler
+from application.execution.delegation import DelegationService
 from application.execution.executor import AgentExecutionService
 from application.execution.images import with_image_references
 from application.execution.planning import AgentPlanCrew, PlanProgress
@@ -55,11 +56,13 @@ class RunLimits:
 class RunExecutor:
     def __init__(self, *, states: RunStates, events: RunEvents, control: ExecutionControl,
                  agents: AgentDefinitions, assembler: AgentAssembler, executor: AgentExecutionService,
+                 delegation: DelegationService,
                  runner: AgentRunner, model: AgentTextModel, calls: ModelCalls, images: ImageRuntime, inputs: RunInputs,
                  memory: RunMemoryCoordinator, questions: SystemQuestions, observer: Observer, knowledge: RunKnowledge,
                  limits: RunLimits, build_step_context: Callable[[str], Any]):
         self._states, self._events, self._control = states, events, control
         self._agents, self._assembler, self._executor = agents, assembler, executor
+        self._delegation = delegation
         self._runner, self._model, self._calls, self._images = runner, model, calls, images
         self._inputs, self._memory, self._questions = inputs, memory, questions
         self._observer, self._limits, self._knowledge = observer, limits, knowledge
@@ -121,7 +124,8 @@ class RunExecutor:
         await self._events.publish_agent(lead, "workflow.started", {"mode": "react", "prompt": record["prompt"]})
         async with self._events.execution(lead):
             with self._observer.agent(lead, "execute"):
-                await self._executor.execute(lead, prompt, images=images)
+                async with self._delegation.session(lead):
+                    await self._executor.execute(lead, prompt, images=images)
         return {"final": lead.ctx.task.final, "finish_reason": lead.ctx.task.finish_reason or "执行完成"}
 
     async def _run_plan(self, record: dict[str, Any], scope: RunScope, prompt: str,

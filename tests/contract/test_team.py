@@ -1,5 +1,7 @@
 """一个入口处理全部消息：主智能体自己决定要不要请别人，点名和计划模式也走同一条路。"""
-from client import API, script
+from client import API, script, wait_until
+
+WAIT = ("wait_agents", {"all": True})
 
 
 def cards(user, run_id) -> dict[str, dict]:
@@ -25,7 +27,7 @@ def test_default_agent_answers_when_nothing_is_selected(user):
 
 def test_lead_can_invite_another_agent(user, chat, agent):
     helper = user.create_agent("bash")
-    run_id = user.run_tools(chat, delegate(helper, "[[bash]] 子任务"))
+    run_id = user.run_tools(chat, delegate(helper, "[[bash]] 子任务"), WAIT)
     found = cards(user, run_id)
     assert set(found) == {agent, helper}
     assert {card["status"] for card in found.values()} == {"finished"}
@@ -41,7 +43,7 @@ def test_lead_can_invite_another_agent(user, chat, agent):
 
 def test_run_stream_shows_one_agent(user, chat):
     helper = user.create_agent("bash")
-    run_id = user.run_tools(chat, delegate(helper, "[[bash]] 子任务"))
+    run_id = user.run_tools(chat, delegate(helper, "[[bash]] 子任务"), WAIT)
     with user.run_stream(run_id, helper) as stream:
         stream.wait("stream.ready")
         names = stream.names()
@@ -66,7 +68,7 @@ def test_mentioning_one_agent_makes_it_the_lead(user, chat):
 
 def test_mentioned_agents_must_take_part(user, chat, agent):
     first, second = user.create_agent(), user.create_agent()
-    run_id = user.run_tools(chat, delegate(first), delegate(second), mentions=[first, second])
+    run_id = user.run_tools(chat, delegate(first), delegate(second), WAIT, mentions=[first, second])
     task = user.task(run_id)
     assert task["lead_agent_id"] == agent and task["required_agent_ids"] == [first, second]
     assert set(cards(user, run_id)) == {agent, first, second}
@@ -75,13 +77,55 @@ def test_mentioned_agents_must_take_part(user, chat, agent):
 def test_members_limit_who_can_be_invited(user):
     lead, member, outsider = user.create_agent(), user.create_agent(), user.create_agent()
     chat = user.create_conversation(lead, member_agent_ids=[member])
-    run_id = user.run_tools(chat, delegate(outsider), delegate(member))
+    run_id = user.run_tools(chat, delegate(outsider), delegate(member), WAIT)
     assert user.task(run_id)["available_agent_ids"] == [member]
     assert set(cards(user, run_id)) == {lead, member}
 
 
 def test_unknown_mention_is_rejected(user, chat):
     assert user.post_message(chat, "[[echo]]", mentions=["missing"]).status_code == 400
+
+
+SLOW = script(("bash", {"command": "sleep 4"}))
+
+
+def waiting(user, chat: str, helper: str, *after: tuple[str, dict]) -> str:
+    """主智能体请了 helper 并开始等待，helper 正在执行命令。"""
+    _, run_id = user.ask(chat, script(delegate(helper, SLOW), WAIT, *after))
+    with user.run_stream(run_id) as stream:
+        stream.wait("tool.called", lambda d: d["payload"]["tool_name"] == "wait_agents")
+        stream.wait("tool.called", lambda d: d["payload"]["tool_name"] == "bash")
+    return run_id
+
+
+def test_lead_answers_while_another_agent_works(user, chat):
+    helper = user.create_agent("bash")
+    run_id = waiting(user, chat, helper)
+    with user.events(chat) as stream:
+        stream.wait("stream.ready")
+        user.say(chat, script(("send_message", {"text": "正在处理 MEMO-busy"}), WAIT))
+        stream.wait("message.created", lambda d: d["payload"]["message"]["metadata"].get("source") == "agent_message")
+    names = [e["name"] for e in user.run_events(run_id) if e["agent_id"] == helper]
+    assert "tool.called" in names and "tool.succeeded" not in names, "答复时对方还在执行"
+    user.answer_of(chat, run_id)
+    assert cards(user, run_id)[helper]["status"] == "finished"
+
+
+def test_lead_stops_another_agent(user, chat):
+    helper = user.create_agent("bash")
+    run_id = waiting(user, chat, helper)
+    user.say(chat, script(("stop_agent", {"delegation_id": "d1"})))
+    user.answer_of(chat, run_id)
+    found = cards(user, run_id)
+    assert found[helper]["status"] == "cancelled" and user.task(run_id)["status"] == "finished"
+
+
+def test_cancel_stops_everyone(user, chat):
+    helper = user.create_agent("bash")
+    run_id = waiting(user, chat, helper)
+    user.ok(user.cancel_run(run_id))
+    wait_until(lambda: user.task(run_id)["status"] == "cancelled", "任务停止")
+    assert {card["status"] for card in cards(user, run_id).values()} == {"cancelled"}
 
 
 def test_plan_mode(user, chat, agent):
