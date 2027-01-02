@@ -59,9 +59,11 @@ def test_export_images_and_files(user):
     with zipfile.ZipFile(io.BytesIO(response.content)) as archive:
         paths = {name.rpartition("/")[2]: name for name in archive.namelist() if name.startswith("files/")}
         assert {name: archive.read(path) for name, path in paths.items()} == {name: item for name, (item, _) in contents.items()}
-    text, image = row["messages"][1]["content"]
+    # 图片在提示词后面单独一条消息里，前面写着编号和来源。
+    prompt, (label, image) = (message["content"] for message in row["messages"][1:3])
+    assert label["type"] == "text" and label["text"].startswith("图 1：")
     assert image == {"type": "image_url", "image_url": {"url": paths["图.png"]}}
-    assert all(f"：{path}" in text["text"] for path in paths.values())
+    assert all(f"：{path}" in prompt for path in paths.values())
 
 
 def test_export_conversation_and_time_range(user, chat):

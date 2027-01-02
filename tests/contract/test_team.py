@@ -116,8 +116,9 @@ def test_lead_stops_another_agent(user, chat):
     run_id = waiting(user, chat, helper)
     user.say(chat, script(("stop_agent", {"delegation_id": "d1"})))
     user.answer_of(chat, run_id)
-    found = cards(user, run_id)
-    assert found[helper]["status"] == "cancelled" and user.task(run_id)["status"] == "finished"
+    # 卡片可能比回复晚几毫秒保存。
+    card = wait_until(lambda: cards(user, run_id).get(helper), "被停掉的智能体的卡片")
+    assert card["status"] == "cancelled" and user.task(run_id)["status"] == "finished"
 
 
 def test_cancel_stops_everyone(user, chat):
