@@ -61,10 +61,14 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 
 `StartRun` 传入主智能体、可以参与的智能体、历史消息、文件编号和模式。相同 `run_id` 重复调用不会启动两次。
 
-**普通模式。** 主智能体直接执行。需要时用 `delegate_agent` 工具请其他智能体，一轮里请多个就并行执行，结果返回给主智能体汇总。
+**普通模式。** 主智能体直接执行。需要时用 `delegate_agent` 工具请其他智能体，一轮里请多个就并行执行，最后由主智能体汇总。
 
 - 可以请名单里的智能体（`agent_id`），也可以创建临时智能体（`agent_type` 为 `react` 或 `vlm`）。
 - 被请来的智能体不能再请别人，只能看到交给它的任务和图片，不继承聊天历史。
+- `delegate_agent` 马上返回编号，对方在后台执行（`application/execution/delegation.py`）。主智能体可以继续调用其他工具，每次调用模型前照常读取用户的新消息；有智能体完成时会提醒一次。
+- `wait_agents` 等待并返回结果，默认有一个完成就返回，`all` 为 `true` 时等全部完成。等待时不调用模型，收到新消息会提前返回。对方执行失败时，错误作为结果返回。
+- `stop_agent` 按编号停掉一个，已经做的修改保留。
+- 主智能体准备结束、但还有没完成或没读取的结果时，提醒一次；仍然结束时，没有完成的一起停止。任务取消时也一起停止。
 - 必须参与的智能体没有请到时，主智能体不能直接结束。
 - 数量由 `runner.max_parallel_agents` 和 `runner.max_delegations` 限制。
 
@@ -149,7 +153,8 @@ TOOL_CALL_MODE = ToolCallMode.JSON
 | `diff_editor` | 先展示修改，用户应用后才写入 | `application/tooling/builtin/diff_editor.py` |
 | `deploy` | 运行静态网页或后端服务 | `application/tooling/builtin/deploy.py` |
 | `inline_artifact` | 创建图片、文档、网页等产物卡片，见[产物](#产物) | `application/tooling/builtin/artifacts.py` |
-| `ask_user`、`delegate_agent`、`load_images`、`recall_skill`、`manage_memory` | 提问、委派、加载图片、召回技能、修改记忆 | `application/tooling/builtin/agent_tools.py` |
+| `ask_user`、`load_images`、`recall_skill`、`manage_memory` | 提问、加载图片、召回技能、修改记忆 | `application/tooling/builtin/agent_tools.py` |
+| `delegate_agent`、`wait_agents`、`stop_agent` | 请其他智能体参与、等待结果、停掉其中一个。只提供给普通模式的主智能体 | `application/tooling/builtin/delegation.py` |
 | `search_knowledge`、`read_knowledge` | 查找资料、阅读前后的内容。只有这次运行有可以查的知识库时才提供 | `application/tooling/builtin/knowledge.py` |
 | `create_agent` | 提出新建智能体的方案，用户确认后由 `im_server` 创建。只提供给内置助手 | `application/tooling/builtin/creation.py` |
 | `create_conversation`、`send_conversation_message`、`read_conversation` | 派发子会话、和同一组的会话互相发消息、查看进展，见[子会话](#子会话) | `application/tooling/builtin/conversations.py` |

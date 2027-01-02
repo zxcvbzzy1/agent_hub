@@ -17,6 +17,8 @@ const EXECUTION_END = /^agent\.execution\.(finished|failed|cancelled)$/
 const RUN_END = /^workflow\.(finished|failed)$/
 const BRIEF_ARGUMENTS = ['command', 'pattern', 'query', 'path', 'file_path', 'url', 'task', 'name', 'text']
 const DELEGATE = 'delegate_agent'
+const WAIT_AGENTS = 'wait_agents'
+const titles = { [DELEGATE]: '请智能体参与', [WAIT_AGENTS]: '等待智能体', stop_agent: '停掉智能体' }
 const SHORTEST = 0.1 // 时间线至少这么长，单位秒
 
 const json = value => typeof value === 'string' ? value : JSON.stringify(value, null, 2)
@@ -110,7 +112,7 @@ class TraceBuilder {
     const id = `tool-${p.call_id || event.event_id}`
     const args = p.arguments && typeof p.arguments === 'object' ? p.arguments : {}
     const item = this.items.get(id) || this.put(id, event, { kind: 'tool', tool: p.tool_name,
-      title: p.tool_name === DELEGATE ? '请智能体参与' : p.tool_name || '工具', brief: argumentBrief(args),
+      title: titles[p.tool_name] || p.tool_name || '工具', brief: argumentBrief(args),
       parts: Object.keys(args).length ? [{ label: '参数', text: json(args), code: true }] : [] })
     if (event.name === 'tool.called') return
     if (event.name === 'tool.permitted') {
@@ -230,6 +232,6 @@ export function agentTrace(trace, agentId) {
   return { ...trace, items, start, end: Math.max(start + SHORTEST, ...items.map(item => item.end)) }
 }
 
-/** 正在等其他智能体返回结果。这个工具一直处于执行中，不算实际的工作。 */
-export function isDelegating(item) { return item.kind === 'tool' && item.tool === DELEGATE }
+/** 正在等其他智能体返回结果，不算实际的工作。以前的任务由 delegate_agent 一直等到对方完成。 */
+export function isDelegating(item) { return item.kind === 'tool' && [DELEGATE, WAIT_AGENTS].includes(item.tool) }
 export function isWorking(item) { return !item.point && (item.kind === 'model' || item.kind === 'tool') && !isDelegating(item) }
