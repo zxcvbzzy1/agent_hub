@@ -12,7 +12,7 @@ from typing import Any
 
 from application.events import RunEvents
 from application.execution.context_snapshot import ContextSnapshots
-from application.execution.context_usage import context_components, usage_of
+from application.execution.context_usage import TokenCalibration, context_components, usage_of
 from application.execution.questions import SystemQuestions
 from application.metrics.service import ModelPerformanceService
 from application.ports.agents import ModelLimits
@@ -163,6 +163,7 @@ class ModelCallReporter:
     def __init__(self, events: RunEvents, questions: SystemQuestions, snapshots: ContextSnapshots,
                  performance: ModelPerformanceService | None = None):
         self._events, self._questions, self._snapshots, self._performance = events, questions, snapshots, performance
+        self._calibration = TokenCalibration()
 
     @asynccontextmanager
     async def call(self, agent: Agent, role: str, limits: ModelLimits, messages: list[dict[str, Any]],
@@ -172,7 +173,8 @@ class ModelCallReporter:
         call, status = ReportedCall(self._events, agent, role, limits.model, limits.max_tokens), "failed"
         try:
             if measured:
-                components = context_components(agent, messages, tools)
+                estimated = context_components(agent, messages, tools)
+                components = self._calibration.apply(agent, estimated)
                 usage = usage_of(agent, role, limits, components, tools)
                 # 模型服务要求输入和输出合计不超过上下文容量，固定预留会让接近上限的请求被拒绝。
                 call.max_tokens = max(1, min(limits.max_tokens, limits.context_window - usage["input_tokens"]))
@@ -190,13 +192,15 @@ class ModelCallReporter:
         else:
             status = "finished"
             call.report({"status": None, "terminal": True})
+            if measured:
+                self._calibration.learn(agent, estimated, call.metrics.prompt_tokens)
         finally:
             if self._performance:
                 self._performance.record(call.sample(status))
             await call.close()
 
     def input_tokens(self, agent: Agent, messages: list[dict[str, Any]], tools: Sequence[Tool] = ()) -> int:
-        return sum(item.tokens for item in context_components(agent, messages, tools))
+        return sum(item.tokens for item in self._calibration.apply(agent, context_components(agent, messages, tools)))
 
     async def confirm_retry(self, agent: Agent) -> None:
         answer = await self._questions.ask(agent, CAPACITY_QUESTION)
