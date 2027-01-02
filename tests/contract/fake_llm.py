@@ -31,7 +31,9 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 SCENARIO = re.compile(r"\[\[(echo|recall|cite|show|ask|bash|slow|linger|fail)\]\]")
 SCRIPT = re.compile(r"\[\[tool (\w+) (?={)")
 CURRENT = "\n用户需求："
-RESULT = "## 运行中收到的新消息（其他会话送回的结果）"
+TITLE = "## 运行中收到的新消息"
+# 子会话送回的结果，以及请来的智能体完成时的提醒
+RESULTS = (f"{TITLE}（其他会话送回的结果）", f"{TITLE}（系统提醒）")
 MEMO = re.compile(r"MEMO-[0-9a-zA-Z]+")
 CITATION = re.compile(r"\[[^\[\]]+\]\(/knowledge/[^)\s]+\)")
 ARTIFACT = re.compile(r"\{\{artifact:[0-9a-f]+\}\}")
@@ -64,8 +66,8 @@ def pick(messages: list[dict]) -> tuple[str, bool, str]:
 
 def scripts(messages: list[dict], offered: set[str]) -> tuple[list[dict], int]:
     """返回这次用户需求里写明的工具调用，以及已经执行过几个。"""
-    # 执行中送回的子会话结果不打断脚本
-    last = max((i for i, m in enumerate(messages) if m.get("role") == "user" and not text_of(m).startswith(RESULT)), default=0)
+    # 执行中送回的结果和提醒不打断脚本
+    last = max((i for i, m in enumerate(messages) if m.get("role") == "user" and not text_of(m).startswith(RESULTS)), default=0)
     # 同一条消息里还有对话历史，历史里的脚本已经执行过
     text, calls, position = text_of(messages[last]).rpartition(CURRENT)[2] if messages else "", [], 0
     while found := SCRIPT.search(text, position):

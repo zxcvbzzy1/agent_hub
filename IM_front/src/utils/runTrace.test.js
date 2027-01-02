@@ -75,6 +75,13 @@ test('多个智能体各自归类，再次执行时加一个标记', () => {
   assert.deepEqual(trace.items.map(item => [item.agentId, item.title]), [['lead', '请智能体参与'], ['b', '回复'], ['b', '第 2 次执行']])
 })
 
+test('等待和停掉智能体显示中文名称', () => {
+  const { items } = buildRunTrace([event(0, 'tool.called', { call_id: 'w', tool_name: 'wait_agents', arguments: {} }),
+    event(5, 'tool.succeeded', { call_id: 'w', tool_name: 'wait_agents', respond: '结果' }),
+    event(6, 'tool.called', { call_id: 's', tool_name: 'stop_agent', arguments: { delegation_id: 'd1' } })])
+  assert.deepEqual(items.map(item => [item.title, item.end]), [['等待智能体', 5], ['停掉智能体', null]])
+})
+
 test('压缩上下文有开始和结束', () => {
   const { items } = buildRunTrace([event(0, 'context.compaction.started'), event(2, 'context.compaction.finished')])
   assert.deepEqual(items.map(brief), [['other', '已压缩上下文', 0, 2]])

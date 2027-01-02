@@ -26,7 +26,7 @@ from domain.tool import (
     CONVERSATION_TOOLS,
     CREATE_CONVERSATION_TOOL,
     CREATION_TOOL,
-    DELEGATE_TOOL,
+    DELEGATION_TOOLS,
     KNOWLEDGE_TOOLS,
     LOAD_IMAGES_TOOL,
     MEMORY_TOOL,
@@ -81,7 +81,7 @@ class AgentAssembler:
 
     def _finish(self, agent: Agent, *, creation: bool = False) -> None:
         """创建工具只留给带队的智能体。默认执行者的工具范围包含所有分类，所以要单独排除。"""
-        excluded = {DELEGATE_TOOL, LOAD_IMAGES_TOOL, USER_MESSAGE_TOOL, *KNOWLEDGE_TOOLS, *CONVERSATION_TOOLS}
+        excluded = {*DELEGATION_TOOLS, LOAD_IMAGES_TOOL, USER_MESSAGE_TOOL, *KNOWLEDGE_TOOLS, *CONVERSATION_TOOLS}
         if not creation:
             excluded.add(CREATION_TOOL)
         agent.restrict_tools(set(agent.tool_names()) - excluded)
@@ -117,7 +117,7 @@ class AgentAssembler:
     @staticmethod
     def allow_delegation(agent: Agent) -> None:
         """只给主智能体开放。可选对象写进上下文，规则写进角色提示词。"""
-        agent.grant_tools(DELEGATE_TOOL)
+        agent.grant_tools(*DELEGATION_TOOLS)
         scope = agent.delegation
         agent.ctx.material = replace(agent.ctx.material, delegates=tuple(
             Delegate(item.agent_id, item.name, item.description, item.agent_id in scope.required)
@@ -133,7 +133,7 @@ class AgentAssembler:
             missing = scope.missing()
             # 提醒两次后仍不调用，就接受模型的结果，避免一直循环。
             if not missing or reminders >= MAX_REQUIRED_REMINDERS:
-                return None
+                return scope.reminder()
             reminders += 1
             names = "、".join(f"{item.name}（agent_id: {item.agent_id}）" for item in missing)
             return f"用户点名的智能体还没有参与：{names}。请先用 delegate_agent 请它们完成相应部分，再给出最终结果。"

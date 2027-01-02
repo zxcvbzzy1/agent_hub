@@ -14,7 +14,7 @@ ToolField = Literal["system", "search", "memory", "human", "write_agent", "conve
 # 由系统决定是否提供的工具。组装智能体时按名称授予，所以名称放在这里。
 ASK_USER_TOOL = "ask_user"
 USER_MESSAGE_TOOL = "send_message"
-DELEGATE_TOOL = "delegate_agent"
+DELEGATE_TOOL, WAIT_AGENTS_TOOL, STOP_AGENT_TOOL = DELEGATION_TOOLS = ("delegate_agent", "wait_agents", "stop_agent")
 LOAD_IMAGES_TOOL = "load_images"
 MEMORY_TOOL = "manage_memory"
 CREATION_TOOL = "create_agent"
@@ -34,7 +34,7 @@ class Tool:
     metadata: dict[str, Any] = dataclasses.field(default_factory=dict)
     # False 表示由系统决定是否提供，不能分配给新智能体。
     assignable: bool = True
-    # False 表示不能放进会话的审批名单：这些工具本来就要用户填写或确认内容，或者只是给用户发消息。
+    # False 表示不能放进会话的审批名单：这些工具本来就要用户填写或确认内容，或者只是给用户发消息、等待和停止自己请来的智能体。
     # 完全访问时 im_server 会直接创建智能体，不等用户确认。
     approval_configurable: bool = True
 

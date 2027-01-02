@@ -152,11 +152,12 @@ class Container:
                                     tracing=bool(self.settings.langfuse.base_url))
         executor = AgentExecutionService(runner, images, self.retriever)
         assembler = AgentAssembler(self.contexts, ContextCompactor(text, self.events))
+        delegation = DelegationService(assembler, executor, self.events, self.runtime, observer)
         register_tools(
             self.registry, shell=LocalShell(self.settings.workspace.root), files=LocalWorkFiles(), skills=self.retriever,
             edits=self.edits, deployments=self.deployments, executor=executor, confirmations=self.confirmations,
             memory=MemoryCommandService(self.memory, self.runs),
-            delegation=DelegationService(assembler, executor, self.events, observer), knowledge=self.knowledge.retriever)
+            delegation=delegation, knowledge=self.knowledge.retriever)
         coordinator = RunMemoryCoordinator(self.memory, self.runs, self.events)
         states = RunStates(self.runs, self.runtime, coordinator, snapshots, self.recorder)
         self.run_service = RunService(
@@ -164,7 +165,7 @@ class Container:
             confirmations=self.confirmations, agents=self.agents, workspaces=self.workspaces, snapshots=snapshots,
             executor=RunExecutor(
                 states=states, events=self.events, control=self.runtime, agents=self.agents, assembler=assembler,
-                executor=executor, runner=runner, model=text, calls=calls, images=images, inputs=self.inputs, memory=coordinator,
+                executor=executor, delegation=delegation, runner=runner, model=text, calls=calls, images=images, inputs=self.inputs, memory=coordinator,
                 questions=questions, observer=observer, knowledge=self.knowledge.service,
                 build_step_context=self.contexts.build_engine,
                 limits=RunLimits(limits.max_parallel_agents, limits.max_delegations, limits.max_replan_rounds)))
